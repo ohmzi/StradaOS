@@ -6,13 +6,9 @@
 
 <a href="https://stradaos.ohmz.cloud"><img src="/accord/showcase/previews/hero.webp" width="100%" alt="The home screen: the welcome, the power flow, a speed limit, an open door, a search, a fuel check and a drive replay"></a>
 
-<br><br>
-
 <a href="https://github.com/ohmzi/StradaOS/raw/main/accord/download/StradaOS-Accord.apk"><img src="/accord/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
 <a href="https://stradaos.ohmz.cloud"><img src="/accord/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/accord/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
-
-<br>
 
 <a href="#download"><img src="https://img.shields.io/badge/version-13-FE3211?labelColor=16181d" alt="Version 13"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/CAN_box-type_21-FE3211?labelColor=16181d" alt="CAN box type 21"></a>
