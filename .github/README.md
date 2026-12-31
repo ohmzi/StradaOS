@@ -8,14 +8,14 @@
 
 <br><br>
 
-<a href="https://github.com/ohmzi/StradaOS/releases/latest/download/StradaOS-Accord.apk"><img src="/accord/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
+<a href="https://github.com/ohmzi/StradaOS/raw/main/accord/download/StradaOS-Accord.apk"><img src="/accord/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
 <a href="https://stradaos.ohmz.cloud"><img src="/accord/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/accord/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
 <br>
 
-<a href="https://github.com/ohmzi/StradaOS/releases"><img src="https://img.shields.io/github/v/release/ohmzi/StradaOS?color=FE3211&labelColor=16181d&label=version" alt="Latest version"></a>
-<a href="https://github.com/ohmzi/StradaOS/releases"><img src="https://img.shields.io/github/downloads/ohmzi/StradaOS/total?color=FE3211&labelColor=16181d&label=downloads" alt="Downloads"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-13-FE3211?labelColor=16181d" alt="Version 13"></a>
+<a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/CAN_box-type_21-FE3211?labelColor=16181d" alt="CAN box type 21"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
 </div>
@@ -176,10 +176,10 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 
 | File | What it is |
 |---|---|
-| [**StradaOS-Accord.apk**](https://github.com/ohmzi/StradaOS/releases/latest/download/StradaOS-Accord.apk) | The home screen |
-| [CanProbe.apk](https://github.com/ohmzi/StradaOS/releases/latest/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars |
+| [**StradaOS-Accord.apk**](https://github.com/ohmzi/StradaOS/raw/main/accord/download/StradaOS-Accord.apk) | The home screen |
+| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/accord/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars |
 
-All versions are in [Releases](https://github.com/ohmzi/StradaOS/releases).
+Version 13. A new version installs over the old one, and your data stays.
 
 ### Will it work in my car?
 
@@ -245,13 +245,13 @@ This is a young project. Honest status:
 This is a **fork, not the official app**. StradaOS is made by [lordnordic-debug](https://github.com/lordnordic-debug/StradaOS) and does far more than the Accord part: many
 themes, navigation, engine data by OBD-II, StradaOS Link, and 14 languages. All of that is here because of that work.
 
-| | |
+| Where | Link |
 |---|---|
 | **Original README**, kept here untouched | [English](/README.en.md) · [Español, Português, Türkçe](/README.md) |
 | **Original project** | [GitHub](https://github.com/lordnordic-debug/StradaOS) · [stradaos.org](https://stradaos.org/en/) · [Google Play](https://play.google.com/store/apps/details?id=com.stradaos.launcher) |
 | **What this fork adds** | The [`accord/`](/accord) folder, and changes inside [`app/`](/app). Everything else is the original |
 
-Like StradaOS? Star and support [the original](https://github.com/lordnordic-debug/StradaOS). Problems with this version belong here, not there. Paid themes stay paid, and belong to the original author.
+Like StradaOS? Star and support [the original](https://github.com/lordnordic-debug/StradaOS). Please do not report problems with this version there: it is not theirs. Paid themes stay paid, and belong to the original author.
 
 ## Credits
 

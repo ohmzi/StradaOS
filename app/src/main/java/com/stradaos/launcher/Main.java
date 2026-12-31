@@ -22299,8 +22299,8 @@ public class Main extends Activity {
             row(u, "Instalado desde Google Play", "Las actualizaciones llegan por esa app", null, null);
             row(u, "Canal de actualizaciones", null, "Google Play", null);
         } else if (accord) {
-            row(u, "Buscar actualizaciones", Updates.ACCORD_URL.replace("https://", "") + "/releases", null,
-                new Runnable() { public void run() { linkDialog("Buscar actualizaciones", "Instala la nueva encima de esta: tus datos se quedan.", Updates.ACCORD_URL + "/releases/latest"); } });
+            row(u, "Buscar actualizaciones", Updates.ACCORD_URL.replace("https://", ""), null,
+                new Runnable() { public void run() { linkDialog("Buscar actualizaciones", "Instala la nueva encima de esta: tus datos se quedan.", Updates.ACCORD_URL + "#download"); } });
         } else {
         final boolean fd = Updates.fromFdroid(this);
         if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);

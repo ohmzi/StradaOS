@@ -24,7 +24,7 @@ A build signed with your key does not install over a downloaded one: Android ask
 |---|---|---|
 | Package | `com.stradaos.launcher.accord` | `com.stradaos.launcher` |
 | Car data | On by itself with CAN type 21 | Off until you turn it on |
-| Updates | Links to this fork's Releases | Looks at the original's Releases |
+| Updates | Links to this fork's main page | Looks at the original's Releases |
 | Paid themes | Locked, same as the original | Locked |
 
 ## Tests

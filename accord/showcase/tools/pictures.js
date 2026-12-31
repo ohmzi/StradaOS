@@ -12,7 +12,7 @@ const ff = (...a) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error
 const name = i => String(i).padStart(3, '0') + '.jpg', fresh = d => { fs.rmSync(d, {recursive: true, force: true}); fs.mkdirSync(d, {recursive: true}); return d; };
 const save = (dir, from, l) => l.forEach((d, k) => fs.writeFileSync(path.join(dir, name(from + k)), Buffer.from(d.split(',')[1], 'base64')));
 const webp = (dir, rate, vf, q, out) => ff('-framerate', String(rate), '-i', dir + '/%03d.jpg', ...(vf ? ['-vf', vf] : []), '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(q), '-compression_level', '4', '-loop', '0', '-an', out);
-const HERO = [['welcome', 14, 66], ['power', 30, 52], ['limit', 28, 50], ['doorwarn', 62, 92], ['search', 78, 100], ['fuel', 24, 48], ['replay', 60, 88]];
+const HERO = [['power', 30, 52], ['limit', 28, 50], ['doorwarn', 62, 92], ['search', 78, 100], ['fuel', 24, 48], ['replay', 60, 88], ['welcome', 14, 66]];
 
 (async () => {
   if (what === 'hero') {
