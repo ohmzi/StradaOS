@@ -239,9 +239,14 @@ public class Obd {
      * empieza de nuevo si el auto estuvo apagado (sin datos) más de {@link #TRIP_GAP_MS}, o a mano desde Ajustes.
      */
     static final Sensor AVG = new Sensor("avg_cons", "Consumo promedio", "L/100 km", -4, true, 0, 30);
+    /**
+     * Carga de la batería híbrida (PID 5B): el Accord Hybrid 2020 la entrega por el puerto OBD. La caja CAN no la trae. Es la
+     * escala que da el carro; no se ha comprobado que sea igual a la del tablero de Honda.
+     */
+    static final Sensor HYBRID = new Sensor("hybrid", "Batería híbrida", "%", 0x5B, false, 0, 100);
     static final Sensor[] ALL = {COOLANT, VOLT, RPM, SPEED, LOAD, THROTTLE, INTAKE, FUEL, STFT, LTFT, MAF, MAP, CONSUMPTION, FUEL_H, AVG, OILT, AMBIENT, FUEL_RATE,
         TIMING, O2_1, O2_2, RUN_TIME, MIL_DIST, EGR, WARMUPS, CLEAR_DIST, BARO, CAT1, CAT2, ABS_LOAD, LAMBDA, THROTTLE_REL, THROTTLE_B, PEDAL_D, PEDAL_E,
-        THROTTLE_CMD, MIL_TIME, CLEAR_TIME, O2_TRIM_1, O2_TRIM_2, ODO};
+        THROTTLE_CMD, MIL_TIME, CLEAR_TIME, O2_TRIM_1, O2_TRIM_2, HYBRID, ODO};
 
     /** Todos los demás datos estándar que el auto entrega (PID → bytes), leídos de a poco para no frenar las alertas. */
     static final java.util.TreeMap<Integer, byte[]> extra = new java.util.TreeMap<Integer, byte[]>();

@@ -35,7 +35,8 @@ import java.util.Locale;
  * y rectángulos con degradado y el mapa de bits del logo. Cada degradado tiene su propio objeto (en Android 4.x el
  * dibujo acelerado guarda una sola matriz por degradado y por cuadro). Tocar la pantalla o Atrás la salta.
  */
-final class Welcome extends View {
+final class Welcome extends View implements Floating.Greeting {
+
 
     static final long DUR = 7600;
     // tiempos (ms)
@@ -143,7 +144,7 @@ final class Welcome extends View {
     }
 
     /** Salta al final (se desvanece). Si aún no había empezado la voz, tampoco suena. */
-    void skip() {
+    public void skip() {
         long now = SystemClock.uptimeMillis();
         if (freezeAt >= 0) { freezeAt = -1; impacted = true; outA = HOLD; t0 = now - HOLD; invalidate(); return; }
         long t = t0 < 0 ? 0 : now - t0;
@@ -155,7 +156,7 @@ final class Welcome extends View {
     }
 
     /** Milisegundos que le faltan (para no abrir otras cosas encima). */
-    long remaining() {
+    public long remaining() {
         if (ended) return 0;
         long t = t0 < 0 ? 0 : SystemClock.uptimeMillis() - t0;
         return Math.max(0, outA + OUT - t);

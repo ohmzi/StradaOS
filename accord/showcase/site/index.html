@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>StradaOS Accord demo</title>
+<meta name="claude:search" content="A touchable demo of a car stereo home screen for a Honda Accord Hybrid. Tap the screen or use the controls to try each feature: power flow, speed limits, door warning, 3D car, navigation, fuel check, arrival summary, drive replay, trip computer, year in review, music and more. Dark, wide dashboard look.">
+<meta name="description" content="Touch a working copy of the StradaOS home screen for the Accord Hybrid.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://stradaos.ohmz.cloud/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#08090c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="StradaOS for the Accord Hybrid">
+<meta property="og:description" content="Touch a working copy of a car home screen: power flow, speed limits, a 3D car, navigation and drive replay.">
+<meta property="og:url" content="https://stradaos.ohmz.cloud/">
+<meta property="og:image" content="https://stradaos.ohmz.cloud/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="font/roboto.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"></head><body>
+<script>if(new URLSearchParams(location.search).has('embed'))document.body.className='embed'+(new URLSearchParams(location.search).has('controls')?' with':'')</script>
+<header><b>StradaOS</b><span>for the Accord Hybrid</span><nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#status">What is tested</a></nav></header>
+<main>
+<section id="top">
+<h1>Go ahead, touch the screen</h1>
+<div id="glow"></div>
+<div id="frame"><canvas id="screen" width="1920" height="720" tabindex="0" role="application" aria-label="Working copy of the home screen. Tap it, or use the controls below."></canvas><div id="load">Loading the 3D car…</div><button id="small" aria-label="Leave full screen">×</button></div>
+<div id="line"><i id="bar"></i></div>
+<div id="deck">
+ <div id="about"><h2 id="name"></h2><p id="text"></p><p id="note"></p><div id="play"><button id="demo">Watch it</button><button id="prev">Previous</button><button id="next">Next</button><button id="tour">Play them all</button><button id="full">Full screen</button><a id="more" target="_blank" rel="noopener">Open the full demo</a></div></div>
+ <div id="controls" aria-label="Controls"></div>
+</div>
+</section>
+<section id="features"><h2>Pick a feature</h2><div id="groups"></div></section>
+<section id="how"><h2>How it knows</h2><p>The launcher only listens. It never sends commands to the car.</p>
+<ol><li><b>Your Accord</b><span>Doors, lights, climate, range and trip data on the car’s own network</span></li><li><b>CAN box</b><span>The small box behind the stereo passes some of that on</span></li><li><b>StradaOS</b><span>Reads the box, adds GPS and motion, and draws the home screen</span></li></ol>
+<div class="two"><div><h3>From the car</h3><p>Doors and trunk, headlights, reverse, temperatures, fan, A/C, range, trip distance, average mpg, economy gauge</p></div><div><h3>Worked out on the stereo</h3><p>Power flow, trips and refuels, usual places, the route of each drive, which speed limit applies</p></div><div><h3>Not available from the box</h3><p>Battery level, engine speed, car ahead. A Bluetooth OBD adapter can add the battery level</p></div></div></section>
+<section id="status"><h2>What is tested</h2><table><thead><tr><th>Part</th><th>Where it was tested</th></tr></thead><tbody>
+<tr><td>Power flow, climate pop-up, doors, trip data</td><td>On the car, in early versions</td></tr>
+<tr><td>Floating home, 3D car, navigation, speed limits, replay, year in review</td><td>In a simulator with recorded drives. Not yet on the stereo</td></tr>
+<tr><td>Turn signals, heated seats</td><td>Animation only. Waiting for a recording from the car</td></tr>
+<tr><td>Real battery level</td><td>In the simulator with a pretend adapter</td></tr></tbody></table></section>
+<section id="embed"><h2>Put it on your page</h2><p>These follow the feature you picked above: <b id="which"></b>.</p>
+<div class="snips"><div><h3>GitHub README</h3><p>A moving picture that opens the feature here. GitHub does not run live demos inside a README.</p><pre tabindex="0"><code id="md"></code></pre><button data-copy="md">Copy</button></div>
+<div><h3>Web page or GitHub Pages</h3><p>The feature itself, live and touchable. Leave out <code>controls</code> to show only the screen.</p><pre tabindex="0"><code id="tag"></code></pre><button data-copy="tag">Copy</button></div></div></section>
+<footer>The map, places, song and numbers here are samples. Built on StradaOS, an open source launcher (GPL-3.0). Speed limits and maps © OpenStreetMap contributors. Not affiliated with Honda, Tesla or Google.</footer>
+</main>
+<script src="car-data.js"></script><script src="flat.js"></script><script src="icons-map.js"></script><script src="car3d.js"></script><script src="engine.js"></script><script src="features.js"></script><script src="demo.js"></script><script src="page.js"></script>
+</body></html>

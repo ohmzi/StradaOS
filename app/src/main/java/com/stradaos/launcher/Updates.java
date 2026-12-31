@@ -41,6 +41,10 @@ public class Updates {
     /** Único lugar del que se descarga el APK (los Releases del repositorio). */
     static final String APK_PREFIX = REPO_URL + "/releases/download/v";
 
+    /** Esta versión, no oficial: StradaOS para el Accord Hybrid. Lo suyo se busca y se reporta aquí, no en el proyecto original. */
+    static final String ACCORD_URL = "https://github.com/ohmzi/StradaOS";
+    static boolean accord(Context c) { return c.getPackageName().endsWith(".accord"); }
+
     static final String[] JSON_URLS = {
         "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.json",
         "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.json",

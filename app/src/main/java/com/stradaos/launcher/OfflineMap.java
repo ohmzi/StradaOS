@@ -1178,6 +1178,9 @@ public class OfflineMap {
 
     private static String fold(String s) {
         if (s == null) return "";
+        boolean plain = true;
+        for (int i = 0; plain && i < s.length(); i++) plain = s.charAt(i) < 128;
+        if (plain) return s.toLowerCase(Locale.US).trim();      // casi todos los nombres: sin quitar tildes, que es lento
         String norm = Normalizer.normalize(s, Normalizer.Form.NFD);
         StringBuilder sb = new StringBuilder(norm.length());
         for (int i = 0; i < norm.length(); i++) {
@@ -1196,20 +1199,37 @@ public class OfflineMap {
     }
 
     /** Busca ciudades, POIs o calles dentro del archivo .map sin usar red. */
-    ArrayList<SearchHit> searchOffline(String query, String cat, double nearLat, double nearLon, int limit) {
+    ArrayList<SearchHit> searchOffline(String query, String cat, double nearLat, double nearLon, int limit) { return searchOffline(query, cat, nearLat, nearLon, limit, 1400L); }
+
+    /** Casas del número buscado y tramos de la calle (solo si se buscó una dirección con número). Una búsqueda a la vez. */
+    private Address.Finder finder;
+    /** De la última búsqueda, para el registro: bloques, bytes y tiempo leyendo. */
+    int scanned; long scannedB, readNs;
+    private String wantNumber;
+
+    /** maxMs: hasta cuánto buscar. Con más tiempo llega más lejos (unos 25 km a la redonda). */
+    synchronized ArrayList<SearchHit> searchOffline(String query, String cat, double nearLat, double nearLon, int limit, long maxMs) {
         ArrayList<SearchHit> out = new ArrayList<SearchHit>();
         if (subs == null || subs.length == 0) return out;
         if (Double.isNaN(nearLat) || Double.isNaN(nearLon) || !contains(nearLat, nearLon)) {
             nearLat = (minLat + maxLat) * 0.5;
             nearLon = (minLon + maxLon) * 0.5;
         }
-        String qFold = fold(query);
+        Address ad = Address.parse(fold(query));
+        String qFold = ad.street;
+        wantNumber = cat == null ? ad.number : null;
+        scanned = 0; scannedB = 0; readNs = 0;
+        finder = wantNumber != null ? new Address.Finder() : null;
         String[] tokens = qFold.length() > 0 ? qFold.split("\\s+") : new String[0];
         if (cat == null && tokens.length == 0) return out;
 
         HashMap<String, SearchHit> bestByKey = new HashMap<String, SearchHit>();
         HashSet<Long> visitedSubBlocks = new HashSet<Long>();
-        long deadline = System.currentTimeMillis() + 1400L;
+        long deadline = System.currentTimeMillis() + maxMs;
+
+        // 0. Primero lo de cerca: lo más probable, y así siempre sale aunque la pantalla sea lenta
+        Sub near = subs[zMax];
+        if (near != null) scanSpiral(near, nearLat, nearLon, 3, cat == null, qFold, tokens, cat, bestByKey, visitedSubBlocks, deadline);
 
         // 1. Subarchivos generales (ciudades y pueblos en toda la región/país cuando busca por texto)
         if (cat == null) {
@@ -1234,10 +1254,11 @@ public class OfflineMap {
         // 2. Subarchivo de detalle alrededor de la posición (POIs y calles con nombre)
         Sub detail = subs[zMax];
         if (detail != null) {
-            int rad = cat != null ? 3 : 4; // hasta (2*rad+1)^2 bloques alrededor (~15-22 km)
+            int rad = maxMs > 3000 ? 14 : cat != null ? 3 : 4; // bloques alrededor
             scanSpiral(detail, nearLat, nearLon, rad, cat == null, qFold, tokens, cat, bestByKey, visitedSubBlocks, deadline);
         }
 
+        houses(bestByKey, nearLat, nearLon);
         out.addAll(bestByKey.values());
         Collections.sort(out, new Comparator<SearchHit>() {
             public int compare(SearchHit a, SearchHit b) {
@@ -1255,6 +1276,7 @@ public class OfflineMap {
         int cCol = (int) (tileX(nearLon, s.base) - s.left);
         int cRow = (int) (tileY(nearLat, s.base) - s.top);
         for (int r = 0; r <= maxRad; r++) {
+            if (r > 5 && enough(best, cat)) return;            // ya hay una calle con ese nombre exacto (y su número) cerca
             for (int dr = -r; dr <= r; dr++) {
                 for (int dc = -r; dc <= r; dc++) {
                     if (Math.abs(dr) != r && Math.abs(dc) != r) continue;
@@ -1267,6 +1289,62 @@ public class OfflineMap {
         }
     }
 
+    private boolean enough(HashMap<String, SearchHit> best, String cat) {
+        if (cat != null) return best.size() >= 12;
+        if (finder != null && finder.houses.isEmpty()) return false;
+        for (SearchHit h : best.values()) if (h.score >= 100) return true;
+        return false;
+    }
+
+    /** Junta cada casa del número buscado con el tramo de calle más cercano. */
+    private void houses(HashMap<String, SearchHit> best, double nearLat, double nearLon) {
+        Address.Finder f = finder;
+        finder = null;
+        if (f == null) return;
+        HashMap<String, SearchHit> found = new HashMap<String, SearchHit>();
+        for (Address.Finder.House h : f.houses) {
+            double d = 90; Address.Finder.Seg at = null;       // más lejos de 90 m es de otra calle
+            for (Address.Finder.Seg g : f.segs) {
+                if (Math.abs(g.la - h.lat) > 0.01 && Math.abs(g.lb - h.lat) > 0.01) continue;
+                double x = ptSeg(h.lat, h.lon, g.la, g.lo, g.lb, g.lp)[0];
+                if (x < d) { d = x; at = g; }
+            }
+            if (at == null) continue;
+            SearchHit r = new SearchHit();
+            r.name = wantNumber + " " + at.name; r.tag = "house"; r.lat = h.lat; r.lon = h.lon;
+            r.distM = distM(nearLat, nearLon, h.lat, h.lon);
+            r.score = (at.score >= 80 ? 200 : 0) + at.score - (int) Math.min(at.score >= 80 ? 60 : 30, r.distM / 1000);
+            String k = r.name + Math.round(h.lat * 200) + "," + Math.round(h.lon * 200);          // la misma dirección en dos pueblos son dos resultados
+            SearchHit o = found.get(k);
+            if (o == null || r.distM < o.distM) found.put(k, r);
+        }
+        best.putAll(found);
+        // sin ese número en el mapa: la calle, y se dice
+        if (found.isEmpty()) for (SearchHit h : best.values()) if ("street".equals(h.tag)) h.tag = "street?";
+    }
+
+    private void house(double lat, double lon) { Address.Finder.House h = new Address.Finder.House(); h.lat = lat; h.lon = lon; if (finder.houses.size() < 4000) finder.houses.add(h); }
+
+    private boolean isNumber(String n) {
+        if (n == null || wantNumber == null) return false;
+        for (String x : n.toLowerCase(Locale.US).split("[;,]")) if (x.trim().equals(wantNumber)) return true;
+        return false;
+    }
+
+    /** Los puntos del tramo donde está b (después de la cantidad de bloques), en grados: lat, lon, lat, lon… */
+    private static double[] points(Buf b, boolean dd, double tLat, double tLon, int nc) {
+        double[] o = new double[nc * 2];
+        double la = tLat + b.svar() / 1e6, lo = tLon + b.svar() / 1e6, pa = 0, po = 0;
+        o[0] = la; o[1] = lo;
+        for (int k = 1; k < nc; k++) {
+            double da = b.svar() / 1e6, dn = b.svar() / 1e6;
+            if (dd && k > 1) { da += pa; dn += po; }
+            la += da; lo += dn; pa = da; po = dn;
+            o[k * 2] = la; o[k * 2 + 1] = lo;
+        }
+        return o;
+    }
+
     private void scanSearchBlock(Sub s, int row, int col, boolean scanWays,
                                  String qFold, String[] tokens, String cat,
                                  double nearLat, double nearLon,
@@ -1275,8 +1353,11 @@ public class OfflineMap {
         long bKey = s.start * 1000003L + bn;
         if (!visited.add(bKey)) return;
         byte[] data;
+        long r0 = System.nanoTime();
         try { data = blockRaw(s, bn); } catch (Throwable e) { return; }
+        readNs += System.nanoTime() - r0;
         if (data == null) return;
+        scanned++; scannedB += data.length;
         double tLat = tileLat(s.top + row, s.base);
         double tLon = (double) (s.left + col) / (1L << s.base) * 360 - 180;
         Buf b = new Buf(data);
@@ -1319,8 +1400,9 @@ public class OfflineMap {
                 }
                 int fb = b.byte8();
                 String name = (fb & 0x80) != 0 ? local(b.str()) : null;
-                if ((fb & 0x40) != 0) b.str();
+                String num = (fb & 0x40) != 0 ? b.str() : null;
                 if ((fb & 0x20) != 0) b.svar();
+                if (finder != null && isNumber(num)) house(la, lo);
                 if (!catOk) continue;
                 if (name == null) {
                     if (cat == null) continue;
@@ -1357,10 +1439,19 @@ public class OfflineMap {
                     skipVarValue(b, wayV[id], wayK[id]);
                     if ("highway".equals(wayK[id])) hw = wayV[id];
                 }
-                if (roadRank(hw) < 0) { b.p = end; continue; }
+                if (roadRank(hw) < 0 && finder == null) { b.p = end; continue; }
                 int fb = b.byte8();
                 String name = (fb & 0x80) != 0 ? local(b.str()) : null;
-                if ((fb & 0x40) != 0) b.str();
+                String num = (fb & 0x40) != 0 ? b.str() : null;
+                if (roadRank(hw) < 0) {          // un edificio: puede ser la casa buscada
+                    if (isNumber(num)) {
+                        if ((fb & 0x20) != 0) b.str();
+                        if ((fb & 0x10) != 0) { b.svar(); b.svar(); }
+                        int bc = (fb & 0x08) != 0 ? b.uvar() : 1;
+                        if (bc >= 1 && b.uvar() >= 1) { int nc = b.uvar(); if (nc >= 1 && nc < 5000) { double[] q = points(b, (fb & 0x04) != 0, tLat, tLon, nc); house((q[0] + q[nc / 2 * 2]) / 2, (q[1] + q[nc / 2 * 2 + 1]) / 2); } }
+                    }
+                    b.p = end; continue;
+                }
                 String ref = (fb & 0x20) != 0 ? b.str() : null;
                 if ((fb & 0x10) != 0) { b.svar(); b.svar(); }
                 String label = name != null ? name : (ref != null && ref.trim().length() > 0 ? ref.trim() : null);
@@ -1370,8 +1461,17 @@ public class OfflineMap {
                 if (bc >= 1 && b.p < end) {
                     int nc = b.uvar();
                     if (nc >= 1 && b.p < end) {
-                        b.uvar();
-                        double la = tLat + b.svar() / 1e6, lo = tLon + b.svar() / 1e6;
+                        int np = b.uvar();
+                        if (np < 1 || np > 20000) { b.p = end; continue; }
+                        double[] q = points(b, (fb & 0x04) != 0, tLat, tLon, np);
+                        if (finder != null) for (int k = 0; k + 3 < q.length; k += 2) {
+                            Address.Finder.Seg g = new Address.Finder.Seg();
+                            g.la = q[k]; g.lo = q[k + 1]; g.lb = q[k + 2]; g.lp = q[k + 3]; g.name = label; g.score = matchSc;
+                            finder.segs.add(g);
+                        }
+                        // el punto de la calle más cercano al carro, no el primero del tramo
+                        double la = q[0], lo = q[1], bd = 1e18;
+                        for (int k = 0; k < q.length; k += 2) { double d = distM(nearLat, nearLon, q[k], q[k + 1]); if (d < bd) { bd = d; la = q[k]; lo = q[k + 1]; } }
                         SearchHit h = new SearchHit();
                         h.name = label;
                         h.tag = "street";
@@ -1387,21 +1487,33 @@ public class OfflineMap {
     }
 
     private static void addHit(HashMap<String, SearchHit> best, SearchHit h) {
-        String k = fold(h.name) + "|" + ("street".equals(h.tag) ? "s" : "p");
+        String k = fold(h.name) + "|" + (h.tag.startsWith("street") ? "s" : "p");
         SearchHit prev = best.get(k);
         if (prev == null || h.score > prev.score || (h.score == prev.score && h.distM < prev.distM)) {
             best.put(k, h);
         }
     }
 
+    private static String[] keyOf;
+    private static String keyIs = "";
+
+    /** La palabra que más distingue la búsqueda (la más larga que no sea «street», «north»…), cortada por si el nombre la trae abreviada. */
+    private static String key(String[] tokens) {
+        if (tokens == keyOf) return keyIs;
+        String k = "";
+        for (String t : tokens) if (t.length() > k.length() && !Address.common(t)) k = t;
+        keyIs = k; keyOf = tokens;
+        return k;
+    }
+
     private static int matchScore(String name, String qFold, String[] tokens) {
         String nf = fold(name);
-        if (nf.length() == 0) return 0;
-        if (nf.equals(qFold)) return 140;
-        if (nf.startsWith(qFold)) return 115;
-        if (nf.contains(qFold)) return 95;
+        if (!nf.contains(key(tokens))) return 0;               // descarta casi todo sin más trabajo
+        int a = Address.score(nf, qFold);
+        if (a > 0) return a;
+        if (nf.length() == 0 || qFold.length() == 0) return 0;
         for (String t : tokens) if (!nf.contains(t)) return 0;
-        return 80;
+        return 70;
     }
 
     private static boolean matchesCat(String cat, String k, String v) {
@@ -1911,6 +2023,74 @@ public class OfflineMap {
                         if (isCam && la >= qMinLa && la <= qMaxLa && lo >= qMinLo && lo <= qMaxLo) {
                             long key = (Math.round(la * 1e5) << 32) | (Math.round(lo * 1e5) & 0xFFFFFFFFL);
                             if (seen.add(key)) out.add(new double[]{la, lo, camSp});
+                        }
+                    }
+                } catch (RuntimeException ignored) { }
+            }
+        }
+        return out;
+    }
+
+    /** Gasolineras dentro del rectángulo. */
+    ArrayList<FuelPlan.Station> fuelIn(double minLa, double minLo, double maxLa, double maxLo) {
+        ArrayList<FuelPlan.Station> out = new ArrayList<FuelPlan.Station>();
+        if (subs == null || zMax < 0 || zMax >= subs.length) return out;
+        Sub detail = subs[zMax];
+        if (detail == null) return out;
+        double qMinLa = Math.max(minLat, minLa), qMaxLa = Math.min(maxLat, maxLa);
+        double qMinLo = Math.max(minLon, minLo), qMaxLo = Math.min(maxLon, maxLo);
+        if (qMinLa > qMaxLa || qMinLo > qMaxLo) return out;
+
+        int c0 = Math.max(0, (int) (tileX(qMinLo, detail.base) - detail.left));
+        int c1 = Math.min((int) detail.w - 1, (int) (tileX(qMaxLo, detail.base) - detail.left));
+        int r0 = Math.max(0, (int) (tileY(qMaxLa, detail.base) - detail.top));
+        int r1 = Math.min((int) detail.h - 1, (int) (tileY(qMinLa, detail.base) - detail.top));
+        long deadline = System.currentTimeMillis() + 2500L;
+        HashSet<Long> seen = new HashSet<Long>();
+        int blocks = 0;
+        int[] tagIds = new int[16];
+        for (int row = r0; row <= r1; row++) {
+            for (int col = c0; col <= c1; col++) {
+                if (System.currentTimeMillis() > deadline || blocks++ > 400) return out;
+                long bn = (long) row * detail.w + col;
+                byte[] data;
+                try { data = blockRaw(detail, bn); } catch (Throwable e) { continue; }
+                if (data == null) continue;
+                double tLat = tileLat(detail.top + row, detail.base);
+                double tLon = (double) (detail.left + col) / (1L << detail.base) * 360 - 180;
+                Buf b = new Buf(data);
+                try {
+                    if (debug) b.str(32);
+                    int rows = detail.zMax - detail.zMin + 1;
+                    int totalPois = 0;
+                    for (int z = 0; z < rows; z++) { totalPois += b.uvar(); b.uvar(); }
+                    int firstWay = b.uvar() + b.p;
+                    if (firstWay > b.d.length) continue;
+                    for (int i = 0; i < totalPois; i++) {
+                        if (debug) b.str(32);
+                        double la = tLat + b.svar() / 1e6, lo = tLon + b.svar() / 1e6;
+                        int sp = b.byte8();
+                        int nt = sp & 0x0f;
+                        for (int t = 0; t < nt; t++) {
+                            int id = b.uvar();
+                            if (id < 0 || id >= poiK.length) { nt = -1; break; }
+                            tagIds[t] = id;
+                        }
+                        if (nt < 0) break;
+                        boolean is = false;
+                        for (int t = 0; t < nt; t++) {
+                            int id = tagIds[t];
+                            String k = poiK[id], v = poiV[id];
+                            skipVarValue(b, v, k);
+                            if ("amenity".equals(k) && "fuel".equals(v)) is = true;
+                        }
+                        int fb = b.byte8();
+                        String name = (fb & 0x80) != 0 ? local(b.str()) : null;
+                        if ((fb & 0x40) != 0) b.str();
+                        if ((fb & 0x20) != 0) b.svar();
+                        if (is && la >= qMinLa && la <= qMaxLa && lo >= qMinLo && lo <= qMaxLo) {
+                            long key = (Math.round(la * 1e5) << 32) | (Math.round(lo * 1e5) & 0xFFFFFFFFL);
+                            if (seen.add(key)) { FuelPlan.Station st = new FuelPlan.Station(); st.lat = la; st.lon = lo; st.name = name == null || name.trim().length() == 0 ? I18n.t("Estación de servicio") : name.trim(); out.add(st); }
                         }
                     }
                 } catch (RuntimeException ignored) { }

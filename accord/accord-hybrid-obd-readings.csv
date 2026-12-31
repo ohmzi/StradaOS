@@ -1,0 +1,4 @@
+Name,ShortName,ModeAndPID,Equation,Min Value,Max Value,Units,Header
+Hybrid battery current,HV amps,22202A,SIGNED16(BF*256+BG)/50,-150,250,A,18DA01F1
+Hybrid battery voltage,HV volts,22202A,(BJ*256+BK)/20,200,300,V,18DA01F1
+Hybrid battery level,HV level,22202A,AY,0,100,%,18DA01F1

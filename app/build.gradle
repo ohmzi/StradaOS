@@ -70,6 +70,27 @@ android {
         }
     }
 
+    // StradaOS Accord: la versión pública de esta bifurcación. Otro paquete, para no chocar con la oficial ni con la de prueba.
+    // Sin las opciones de prueba y con los temas de pago como en la normal. La llave llega por el entorno.
+    def accordKey = System.getenv('ACCORD_KEYSTORE')
+    if (accordKey) signingConfigs {
+        accord {
+            storeFile file(accordKey)
+            storePassword System.getenv('ACCORD_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('ACCORD_KEY_ALIAS') ?: 'accord'
+            keyPassword System.getenv('ACCORD_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        accord {
+            initWith release
+            applicationIdSuffix '.accord'
+            versionNameSuffix '-accord.13'
+            manifestPlaceholders = [appLabel: 'StradaOS Accord']
+            signingConfig accordKey ? signingConfigs.accord : null
+        }
+    }
+
     // Canal.java dice en qué versión se está (GitHub o Play); el manifiesto de Play se mezcla encima del principal
     // (quita lo que Play no permite y agrega lo que pide targetSdk 36).
     sourceSets {
@@ -99,7 +120,7 @@ android {
 
     applicationVariants.configureEach { variant ->
         variant.outputs.configureEach {
-            outputFileName = play ? "StradaOS-Play-${variant.versionName}.apk" : "StradaOS-${variant.versionName}.apk"
+            outputFileName = variant.buildType.name == 'accord' ? "StradaOS-Accord.apk" : play ? "StradaOS-Play-${variant.versionName}.apk" : "StradaOS-${variant.versionName}.apk"
         }
     }
 }

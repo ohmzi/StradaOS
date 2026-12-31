@@ -66,6 +66,8 @@
         <!-- 2.58 (#167): Bluetooth de fábrica Microntek / HCT (su servicio no tiene ícono; sin esto no se ve en Android 11+) -->
         <package android:name="android.microntek.mtcser"/>
         <package android:name="com.microntek.btmusic"/>
+        <!-- datos del carro de la caja CAN en pantallas Microntek / HCT -->
+        <package android:name="android.microntek.canbus"/>
     </queries>
 
     <!-- requestLegacyExternalStorage: Android 10 sigue leyendo la memoria como antes (los .map, la copia de seguridad).

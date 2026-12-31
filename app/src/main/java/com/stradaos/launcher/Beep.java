@@ -26,6 +26,8 @@ final class Beep {
     private static final int RATE = 22050;
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static AudioManager am;
+    /** Hasta cuándo lo que suena puede ser un pitido nuestro (elapsedRealtime): no es música. */
+    static volatile long until;
     private static boolean focused;
     private static AudioTrack playing;
 
@@ -37,6 +39,7 @@ final class Beep {
     /** Un pitido: ONE (uno), TWO (doble) o UP (dos tonos subiendo), de unos ms milisegundos. */
     static void play(Context c, int kind, int ms) {
         if (c == null) return;
+        until = android.os.SystemClock.elapsedRealtime() + ms + 2500;
         int route = 0;
         try { route = c.getSharedPreferences("launcher", 0).getInt("beep_route", 0); } catch (Throwable ignored) { }
         // 2.58 (#129): solo pantallas FYT con la radio, el Bluetooth o el AUX sonando: al terminar se les devuelve el sonido

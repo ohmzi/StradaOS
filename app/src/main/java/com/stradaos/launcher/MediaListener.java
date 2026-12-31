@@ -27,14 +27,16 @@ public class MediaListener extends NotificationListenerService {
         try {
             Projection.clear();
             StatusBarNotification[] a = getActiveNotifications();
-            if (a != null) for (StatusBarNotification n : a) note(n);
+            if (a != null) for (StatusBarNotification n : a) { note(n); if (GoogleNav.is(n)) GoogleNav.posted(this, n); }
         } catch (Throwable ignored) { }
     }
-    @Override public void onListenerDisconnected() { connected = false; Projection.clear(); }
+    @Override public void onListenerDisconnected() { connected = false; Projection.clear(); GoogleNav.clear(); }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         try { note(sbn); } catch (Throwable ignored) { }
+        try { if (GoogleNav.is(sbn)) GoogleNav.posted(this, sbn); } catch (Throwable ignored) { }
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+        try { if (GoogleNav.is(sbn)) GoogleNav.removed(sbn); } catch (Throwable ignored) { }
         try {
             String p = sbn.getPackageName();
             if (!Projection.isProjection(p)) return;
