@@ -28,6 +28,10 @@ public class Main extends Activity {
     private Button startB;
     private android.widget.ProgressBar bar2;
     private View live, guided;
+    private LinearLayout row, hold, marks;
+    private Button other;
+    private final Button[] markB = new Button[Sensing.MARKS.length];
+    private long openAt;               // the passenger's buttons, open since; 0 is locked
     private final Runnable tick = new Runnable() { public void run() { draw(); h.postDelayed(this, 300); } };
 
     @Override protected void onCreate(Bundle b) {
@@ -77,6 +81,8 @@ public class Main extends Activity {
         String a = i == null ? null : i.getStringExtra("actions");
         if (i != null && i.hasExtra("go")) app.go(i.getIntExtra("go", 0));
         if (i != null && i.hasExtra("start")) app.start();
+        if (i != null && i.hasExtra("sensing")) app.sensing(i.getBooleanExtra("sensing", true));
+        if (i != null && i.hasExtra("drive")) { if (i.getBooleanExtra("drive", true)) app.startDrive(); else app.stopDrive(); }
         if (a != null) for (String s : a.split(",")) app.listen(s);
     }
 
@@ -99,19 +105,38 @@ public class Main extends Activity {
         bar2 = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar2.setMax(1000);
         a.addView(bar2, new LinearLayout.LayoutParams(-1, p));
-        LinearLayout b = new LinearLayout(this);
-        startB = big(b, "START", 2, 0xFF2E7D32, new Runnable() { public void run() { app.start(); } });
+        LinearLayout b = row = new LinearLayout(this);
+        startB = big(b, "START", 2, 0xFF2E7D32, new Runnable() { public void run() { if (app.sensing && app.step >= app.steps.size()) { openAt = 0; app.startDrive(); } else app.start(); } });
         big(b, "Back", 1, 0xFF333A46, new Runnable() { public void run() { app.go(app.phase >= 0 ? app.step : app.step - 1); } });
         big(b, "Skip", 1, 0xFF333A46, new Runnable() { public void run() { app.go(app.step + 1); } });
         big(b, "Save file", 1, 0xFF1F5FA8, new Runnable() { public void run() { app.save(); Toast.makeText(Main.this, "Downloads: " + app.saved, Toast.LENGTH_LONG).show(); } });
         big(b, "Live view", 1, 0xFF333A46, new Runnable() { public void run() { show(false); } });
         a.addView(b);
+        // while the drive records: one button that needs a long press, so a stray touch does nothing
+        hold = new LinearLayout(this);
+        Button k = big(hold, "Passenger, or parked: hold here", 1, 0xFF333A46, new Runnable() { public void run() { } });
+        k.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { openAt = android.os.SystemClock.elapsedRealtime(); drawGuide(); return true; } });
+        a.addView(hold);
+        marks = new LinearLayout(this);
+        for (int m = 0; m < markB.length; m++) {
+            final int n = m;
+            markB[m] = big(marks, "", 2, 0xFF333A46, new Runnable() { public void run() { openAt = android.os.SystemClock.elapsedRealtime(); app.markSensing(n, app.watch.state[n] != 1); } });
+        }
+        big(marks, "Parked: stop and save", 2, 0xFF9C2B1B, new Runnable() { public void run() { openAt = 0; app.stopDrive(); } });
+        a.addView(marks);
         r.addView(a, new LinearLayout.LayoutParams(0, -1, 1.7f));
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(p, 0, 0, 0);
+        LinearLayout top = new LinearLayout(this);
+        other = big(top, "", 1, 0xFF333A46, new Runnable() { public void run() { app.sensing(!app.sensing); } });
+        side.addView(top);
         list = text(15);
         ScrollView sv = new ScrollView(this);
-        sv.setPadding(p, 0, 0, 0);
+        sv.setPadding(0, p, 0, 0);
         sv.addView(list);
-        r.addView(sv, new LinearLayout.LayoutParams(0, -1, 1));
+        side.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        r.addView(side, new LinearLayout.LayoutParams(0, -1, 1));
         return r;
     }
 
@@ -132,12 +157,21 @@ public class Main extends Activity {
         int n = app.steps.size(), k = app.step;
         boolean raw = app.raw != null && "listening".equals(app.raw.state);
         String link = raw ? "CAN box: connected, " + app.total + " messages" : "CAN box: " + (app.raw == null ? "-" : app.raw.state);
+        boolean rec = app.recording;
+        if (openAt > 0 && android.os.SystemClock.elapsedRealtime() - openAt > 60000) openAt = 0;       // locks itself again
+        row.setVisibility(rec ? View.GONE : View.VISIBLE);
+        hold.setVisibility(rec && openAt == 0 ? View.VISIBLE : View.GONE);
+        marks.setVisibility(rec && openAt > 0 ? View.VISIBLE : View.GONE);
+        other.setVisibility(rec ? View.INVISIBLE : View.VISIBLE);
+        other.setText(app.sensing ? "Back to the body test" : "Honda Sensing (not tested yet)");
+        startB.setText(app.sensing && k >= n ? "START THE DRIVE" : "START");
+        if (app.sensing && k >= n) { drawDrive(link, raw, rec); return; }
         if (k >= n) { small.setText(link); big.setText("All done. Thank you!\n\nFile in Downloads:\n" + app.saved); bar2.setProgress(1000); startB.setVisibility(View.INVISIBLE); }
         else {
             Guide.Step s = app.steps.get(k);
             startB.setVisibility(app.phase < 0 ? View.VISIBLE : View.INVISIBLE);
             if (app.phase < 0) {
-                small.setText(link + "\nStep " + (k + 1) + " of " + n + (s.extra ? "  (extra: helps, but you can stop here)" : "") + (app.saved.length() > 0 ? "\nSaved so far: " + app.saved : ""));
+                small.setText((app.sensing ? "NOT TESTED YET. Only useful once the camera is repaired and the dash shows no warning.\n" : "") + link + (app.sensing && app.moving() ? "   The car is moving: park first" : "") + "\nStep " + (k + 1) + " of " + n + (s.extra ? "  (extra: helps, but you can stop here)" : "") + (app.saved.length() > 0 ? "\nSaved so far: " + app.saved : ""));
                 big.setText(s.name + "\n"); SpannableStringBuilder b = new SpannableStringBuilder(s.name + "\n");
                 int at = b.length(); b.append(s.prepare + ". Then tap START."); b.setSpan(new android.text.style.RelativeSizeSpan(0.45f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
                 big.setText(b); big.setTextColor(Color.WHITE); bar2.setProgress(0);
@@ -157,6 +191,44 @@ public class Main extends Activity {
             if (s.result.length() > 0 && !none && i > 0) add(b, "      " + s.result.replace("\n", "\n      ") + "\n", GREY);
         }
         list.setText(b);
+    }
+
+    /** The drive: big and still, so there is no reason to look at it. */
+    private void drawDrive(String link, boolean raw, boolean rec) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        String s, t;
+        if (!rec) {
+            s = app.watch == null ? "The drive" : "Drive saved";
+            t = app.watch == null ? "Tap START while parked, then drive as usual for 15 minutes or more, with cruise and lane keeping if the road allows. It records by itself: do not touch the screen."
+                : "In Downloads:\n" + app.saved + "\nSend that file, whatever it says.";
+            if (!raw) t = "The CAN box is not connected, so there is nothing to record.";
+            else if (app.moving()) t = "The car is moving. Park first.";
+            startB.setVisibility(raw && !app.moving() ? View.VISIBLE : View.INVISIBLE);
+            bar2.setProgress(0);
+        } else {
+            long m = (now - app.driveAt) / 60000;
+            s = "Recording by itself";
+            t = openAt > 0 ? "Passenger: tap when the dash shows it, and again when it goes away." : "Driver: nothing to do here. It saves by itself when you stop.\n" + m + " min";
+            bar2.setProgress(0);
+            for (int i = 0; i < markB.length; i++) {
+                boolean on = app.watch.state[i] == 1;
+                markB[i].setText(Sensing.MARKS[i] + (on ? ": ON" : ": off"));
+                ((android.graphics.drawable.GradientDrawable) markB[i].getBackground()).setColor(on ? 0xFF2E7D32 : 0xFF333A46);
+            }
+        }
+        small.setText("NOT TESTED YET. Only useful once the camera is repaired and the dash shows no warning.\n" + link);
+        SpannableStringBuilder b = new SpannableStringBuilder(s + "\n");
+        int at = b.length(); b.append(t); b.setSpan(new android.text.style.RelativeSizeSpan(0.42f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
+        big.setText(b); big.setTextColor(rec ? GREEN : Color.WHITE);
+        SpannableStringBuilder l = new SpannableStringBuilder();
+        for (Guide.Step x : app.steps) add(l, "   " + x.name + (x.result.length() == 0 ? "" : x.result.startsWith("nothing") ? ": nothing changed" : x == app.steps.get(0) ? ": done" : ": FOUND") + "\n", GREY);
+        add(l, "> The drive\n", Color.WHITE);
+        if (app.watch != null) {
+            String n = app.watch.news(), k = app.watch.links(now);
+            add(l, "\n" + (n.length() == 0 ? "Nothing new from the box so far" : "Worth a look:\n" + n) + "\n", n.length() == 0 ? GREY : GREEN);
+            if (k.length() > 0) add(l, "\nFollows the marks:\n" + k + "\n", GREEN);
+        }
+        list.setText(l);
     }
 
     private TextView text(int sp) {

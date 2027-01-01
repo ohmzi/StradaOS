@@ -173,7 +173,7 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 | File | What it is |
 |---|---|
 | [**StradaOS-Accord.apk**](https://github.com/ohmzi/StradaOS/raw/main/accord/download/StradaOS-Accord.apk) | The home screen |
-| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/accord/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars |
+| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/accord/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
 
 Version 13. A new version installs over the old one, and your data stays.
 
@@ -215,7 +215,9 @@ flowchart LR
 |---|---|
 | [How each feature works](/accord/guide/features.md) | The rules behind every feature, and its source file |
 | [What the CAN box sends](/accord/guide/can-box.md) | Every message understood so far, byte by byte |
-| [Build and test](/accord/guide/build.md) | Build the app, run the tests, remake the 3D car and the speed limit files |
+| [Test version 13 in the car](/accord/guide/test-v13.md) | The checklist, step by step. Not done yet |
+| [Honda Sensing test](/accord/guide/test-sensing.md) | Does the CAN box know about cruise, lanes, or the car ahead? Not tried in the car yet |
+| [Build and test](/accord/guide/build.md) | Where development happens: build the app, run the tests, play a drive in an emulator |
 | [The live demo](/accord/showcase/README.md) | Host it, or put one feature on your own page |
 
 ## What is tested
@@ -228,7 +230,7 @@ This is a young project. Honest status:
 | The new home screen, 3D car, navigation, speed limits, warnings, replay, year in review | In a simulator with recorded drives. **Not in the car yet** |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
 | Turn signals, heated seats | Drawn only. Their messages have not been found yet |
-| Car ahead, lane lines | Not built |
+| Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |
 
 ## Safety and privacy
 

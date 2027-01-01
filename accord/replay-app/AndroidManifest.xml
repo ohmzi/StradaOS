@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EMULATOR ONLY. Stands in for the head unit's own CAN app and replays a recorded drive. The car's unit refuses to
+     install it, because the real android.microntek.canbus is a system app signed by its maker. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="android.microntek.canbus"
+    android:versionCode="1" android:versionName="1.0-replay">
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <application android:label="CAN Replay" android:theme="@android:style/Theme.Material">
+        <activity android:name="replay.Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name="replay.Player" android:exported="true"/>
+        <!-- same name, action and callback as the real CAN app, so raw listeners can be tested -->
+        <service android:name="android.microntek.canbus.CanBusServer" android:exported="true">
+            <intent-filter><action android:name="com.microntek.canbusserver"/></intent-filter>
+        </service>
+    </application>
+</manifest>

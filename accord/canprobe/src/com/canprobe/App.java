@@ -108,6 +108,10 @@ public class App extends Application {
     Raw raw;
     /** GPS speed in km/h, or -1. */
     volatile float kmh = -1;
+    private volatile long kmhAt;
+
+    /** GPS says it is moving, and said so just now. */
+    boolean moving() { return kmh >= 5 && android.os.SystemClock.elapsedRealtime() - kmhAt < 5000; }
     private float loggedKmh = -9;
     private boolean speedOn;
 
@@ -119,7 +123,8 @@ public class App extends Application {
             lm.requestLocationUpdates("gps", 500, 0, new android.location.LocationListener() {
                 @Override public void onLocationChanged(android.location.Location l) {
                     if (!l.hasSpeed()) return;
-                    kmh = l.getSpeed() * 3.6f;
+                    kmh = l.getSpeed() * 3.6f; kmhAt = android.os.SystemClock.elapsedRealtime();
+                    moved();
                     if (Math.abs(kmh - loggedKmh) >= 0.5f) { loggedKmh = kmh; log("SPEED " + String.format(Locale.US, "%.1f", kmh)); }
                 }
                 @Override public void onStatusChanged(String p, int st, Bundle b) { }
@@ -146,6 +151,7 @@ public class App extends Application {
         Frames.Row r = rows.get(key);
         if (r == null) rows.put(key, r = new Frames.Row(key));
         guide.frame(key, b);
+        if (watch != null && recording) watch.frame(key, b, android.os.SystemClock.elapsedRealtime());
         if (r.add(b, System.currentTimeMillis())) log(key.replace(' ', '_') + " " + Frames.hex(b));
     }
 
@@ -155,33 +161,23 @@ public class App extends Application {
     String export() throws java.io.IOException {
         String name = "canprobe-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
         java.io.OutputStream o;
-        if (Build.VERSION.SDK_INT >= 29) {
-            android.content.ContentValues v = new android.content.ContentValues();
-            v.put("_display_name", name);
-            v.put("mime_type", "text/plain");
-            v.put("relative_path", "Download/");
-            android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (u == null) throw new java.io.IOException("no Downloads folder");
-            o = getContentResolver().openOutputStream(u);
-        } else o = new FileOutputStream(new File(getExternalFilesDir(null), name));
+        if (Build.VERSION.SDK_INT >= 29) o = getContentResolver().openOutputStream(download(name));
+        else o = new FileOutputStream(new File(getExternalFilesDir(null), name));
         if (o == null) throw new java.io.IOException("cannot write");
         try {
             File[] all = getFilesDir().listFiles();
             java.util.Arrays.sort(all);
-            byte[] b = new byte[65536];
-            for (File f : all) {
-                if (!f.getName().endsWith(".txt")) continue;
-                o.write(("FILE " + f.getName() + "\n").getBytes("UTF-8"));
-                java.io.FileInputStream in = new java.io.FileInputStream(f);
-                try { for (int n; (n = in.read(b)) > 0;) o.write(b, 0, n); } finally { in.close(); }
-            }
+            for (File f : all) if (f.getName().endsWith(".txt")) copy(f, o);
         } finally { o.close(); }
         return name;
     }
 
     /** The guided test lives here, so it goes on while another app (the car's own climate screen) is in front. */
     final Guide guide = new Guide();
-    final List<Guide.Step> steps = Guide.steps();
+    private final List<Guide.Step> body = Guide.steps(), sense = Sensing.steps();
+    List<Guide.Step> steps = body;
+    boolean sensing;                   // which of the two tests is on the screen
+    private int other_;                // the step where the other one was left
     int step, phase = -1;              // phase: -1 waiting for Start
     long phaseAt, phaseMs;
     String saved = "";
@@ -196,9 +192,9 @@ public class App extends Application {
     }
 
     void start() {
-        if (step >= steps.size() || phase >= 0) return;
+        if (step >= steps.size() || phase >= 0 || sensing && moving()) return;
         Guide.Step s = steps.get(step);
-        log("STEP ===== " + s.name + " =====");
+        log("STEP ===== " + (sensing ? "Sensing: " : "") + s.name + " =====");
         guide.begin();
         guide.quiet(step == 0);
         phase = -1;
@@ -234,6 +230,107 @@ public class App extends Application {
     void save() {
         try { saved = export(); } catch (Throwable e) { saved = "NOT SAVED: " + e; }
         log("EXPORT " + saved);
+    }
+
+    // ── Honda Sensing ──
+    volatile Sensing.Watch watch;
+    volatile boolean recording;
+    long driveAt;
+    private android.net.Uri driveUri;
+    private String driveName;
+    private long stillAt;
+    private boolean rolled;
+
+    /** Between the two tests; each keeps its place. Not in the middle of a drive. */
+    void sensing(boolean on) {
+        if (on == sensing || recording) return;
+        if (phase >= 0) go(step);
+        int s = step; step = other_; other_ = s;
+        sensing = on; steps = on ? sense : body;
+        log("TEST " + (on ? "Honda Sensing, not tested in the car yet" : "body signals"));
+    }
+
+    boolean linked() { return raw != null && "listening".equals(raw.state); }
+
+    /** One tap while parked. From here on it needs nobody. */
+    void startDrive() {
+        if (recording || moving() || !linked()) return;
+        sensing(true); if (phase >= 0) go(step); step = steps.size();       // the drive has its own screen, after the steps
+        watch = new Sensing.Watch(); driveUri = null; driveAt = android.os.SystemClock.elapsedRealtime(); stillAt = 0; rolled = false;
+        driveName = "canprobe-sensing-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+        recording = true;
+        log("SENSING ===== drive starts =====");
+        Intent i = new Intent(this, Keep.class);
+        try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); } catch (Throwable e) { log("no notification: " + e); }
+        worker.postDelayed(autosave, 120000);
+    }
+
+    void stopDrive() {
+        if (!recording) return;
+        recording = false;
+        worker.removeCallbacks(autosave);
+        log("SENSING ===== drive ends =====");
+        worker.post(new Runnable() { public void run() { saveDrive(); } });
+        stopService(new Intent(this, Keep.class));
+    }
+
+    void markSensing(int m, boolean on) {
+        if (!recording) return;
+        watch.mark(m, on, android.os.SystemClock.elapsedRealtime());
+        log("MARK ===== " + Sensing.MARKS[m] + (on ? " ON" : " OFF") + " =====");
+    }
+
+    /** Every two minutes, and 20 s after stopping: turning the car off loses nothing that matters. Gives up after 3 hours. */
+    private final Runnable autosave = new Runnable() { public void run() {
+        if (!recording) return;
+        if (android.os.SystemClock.elapsedRealtime() - driveAt > 3 * 3600000L) { ui.post(new Runnable() { public void run() { stopDrive(); } }); return; }
+        saveDrive();
+        worker.postDelayed(this, 120000);
+    }};
+
+    /** With each GPS speed. A step that was going stops if the car moves: those are for parked. */
+    private void moved() {
+        if (sensing && phase >= 0 && kmh >= 5) ui.post(new Runnable() { public void run() { if (phase >= 0) go(step); } });
+        if (!recording) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (kmh >= 5) { rolled = true; stillAt = 0; }
+        else if (stillAt == 0) stillAt = now;
+        else if (rolled && now - stillAt > 20000) { rolled = false; saveDrive(); }
+    }
+
+    /** Always the same file in Downloads, written again each time. On the worker thread. */
+    private void saveDrive() {
+        String news = watch.news(), links = watch.links(android.os.SystemClock.elapsedRealtime());
+        log("SENSING new | " + (news.length() == 0 ? "nothing" : news.replace("\n", " ; ")));
+        log("SENSING marks | " + (links.length() == 0 ? "nothing" : links.replace("\n", " ; ")));
+        try {
+            java.io.OutputStream o;
+            if (Build.VERSION.SDK_INT >= 29) {
+                if (driveUri == null) driveUri = download(driveName);
+                o = getContentResolver().openOutputStream(driveUri, "wt");
+            } else o = new FileOutputStream(new File(getExternalFilesDir(null), driveName));
+            if (o == null) throw new java.io.IOException("cannot write");
+            try { copy(file, o); } finally { o.close(); }
+            saved = driveName;
+        } catch (Throwable e) { saved = "NOT SAVED: " + e; }
+        log("EXPORT " + saved);
+    }
+
+    private android.net.Uri download(String name) throws java.io.IOException {
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put("_display_name", name);
+        v.put("mime_type", "text/plain");
+        v.put("relative_path", "Download/");
+        android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (u == null) throw new java.io.IOException("no Downloads folder");
+        return u;
+    }
+
+    private static void copy(File f, java.io.OutputStream o) throws java.io.IOException {
+        byte[] b = new byte[65536];
+        o.write(("FILE " + f.getName() + "\n").getBytes("UTF-8"));
+        java.io.FileInputStream in = new java.io.FileInputStream(f);
+        try { for (int n; (n = in.read(b)) > 0;) o.write(b, 0, n); } finally { in.close(); }
     }
 
     void mark(String label) { log("MARK ===== " + label + " ====="); }

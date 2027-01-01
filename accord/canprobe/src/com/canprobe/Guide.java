@@ -20,9 +20,9 @@ final class Guide {
         Step(boolean extra, String name, String prepare, Phase... p) { this.extra = extra; this.name = name; this.prepare = prepare; phases = p; }
     }
 
-    private static Phase on(String s, int sec) { return new Phase(s, sec, true); }
-    private static Phase off(String s, int sec) { return new Phase(s, sec, false); }
-    private static Step twice(boolean extra, String name, String prepare, String on, String off, int a, int b) { return new Step(extra, name, prepare, on(on, a), off(off, b), on(on, a), off(off, b)); }
+    static Phase on(String s, int sec) { return new Phase(s, sec, true); }
+    static Phase off(String s, int sec) { return new Phase(s, sec, false); }
+    static Step twice(boolean extra, String name, String prepare, String on, String off, int a, int b) { return new Step(extra, name, prepare, on(on, a), off(off, b), on(on, a), off(off, b)); }
     private static Step seat(String who) {
         return new Step(false, who + " seat heat", "Find the " + who.toLowerCase(java.util.Locale.US) + " seat heat button. Start with it OFF. If it is an on-screen button, you may need to come back here after each press",
             on("Press seat heat ONCE", 9), on("Press it AGAIN", 9), on("Press it AGAIN", 9), off("Press until it is OFF", 9));

@@ -1,0 +1,10 @@
+# This repo is public: signing keys and recorded drives stay out of it
+signing/
+drives/
+private/
+*.keystore
+*.password
+canprobe*.txt
+StradaOS-drive-*
+replay-app/*.apk
+canprobe/*.apk
