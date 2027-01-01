@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>StradaOS live car demo</title>
-<meta name="claude:search" content="A touchable demo of a car stereo home screen that shows what the car is doing. It opens with one whole drive, from the welcome to the mpg summary. Tap the screen or use the controls to try each feature: power flow, speed limits, door warning, 3D car, navigation, fuel check, arrival summary, drive replay, trip computer, year in review, music and more. It looks like the view from the driver's seat at dusk, with a road that moves as the car does.">
+<meta name="claude:search" content="A touchable demo of a car stereo home screen that shows what the car is doing. It opens with one whole drive, from the welcome to the mpg summary. Tap the screen or use the controls to try each feature: power flow, speed limits, door warning, 3D car, navigation, fuel check, arrival summary, drive replay, trip computer, year in review, music, volume and more. It looks like the view from the driver's seat at dusk, with a road that moves as the car does.">
 <meta name="description" content="Touch a working copy of the StradaOS home screen that follows your car.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="canonical" href="https://stradaos.ohmz.cloud/">
@@ -40,10 +40,11 @@
 <section id="status"><div class="in"><h2>What is tested</h2><table><thead><tr><th>Part</th><th class="steps"><span>Drawn</span><span>Simulator</span><span>On a car</span></th><th>Where it was tested</th></tr></thead><tbody>
 <tr><td>Power flow, climate pop-up, doors, trip data</td><td class="steps s3"><i></i><i></i><i></i></td><td>On one Honda hybrid, in early versions, the only car data mapped so far</td></tr>
 <tr><td>Floating home, 3D car, navigation, speed limits, replay, year in review</td><td class="steps s2"><i></i><i></i><i></i></td><td>In a simulator with recorded drives. Not yet on the stereo</td></tr>
+<tr><td>Volume pop-up</td><td class="steps s2"><i></i><i></i><i></i></td><td>In an emulator, over a stand-in for the stereo’s own pop-up. Not yet on the stereo</td></tr>
 <tr><td>Turn signals, heated seats</td><td class="steps s1"><i></i><i></i><i></i></td><td>Animation only. Waiting for a recording from the car</td></tr>
 <tr><td>Real battery level</td><td class="steps s2"><i></i><i></i><i></i></td><td>In the simulator with a pretend adapter</td></tr></tbody></table></div></section>
 <footer><div class="in"><div id="credit"><p>© 2026 <a href="https://home.ohmz.cloud">Omar Iqbal</a></p><p class="go"><a href="https://github.com/ohmzi/StradaOS">See the project on GitHub</a></p></div>
 <p>The map, places, song and numbers here are samples. Built on <a href="https://github.com/lordnordic-debug/StradaOS">StradaOS by lordnordic-debug</a>, an open source launcher (GPL-3.0). Speed limits and maps © OpenStreetMap contributors. Not affiliated with any car maker or Google.</p></div></footer>
 </main>
-<script src="car-data.js"></script><script src="flat.js"></script><script src="icons-map.js"></script><script src="car3d.js"></script><script src="engine.js"></script><script src="features.js"></script><script src="demo.js"></script><script src="road.js"></script><script src="sound.js"></script><script src="page.js"></script>
+<script src="car-data.js"></script><script src="flat.js"></script><script src="icons-map.js"></script><script src="car3d.js"></script><script src="engine.js"></script><script src="features.js"></script><script src="volume.js"></script><script src="demo.js"></script><script src="road.js"></script><script src="sound.js"></script><script src="page.js"></script>
 </body></html>

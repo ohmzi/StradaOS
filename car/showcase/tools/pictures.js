@@ -15,8 +15,8 @@ const name = i => String(i).padStart(3, '0') + '.jpg', fresh = d => { fs.rmSync(
 const save = (dir, from, l) => l.forEach((d, k) => fs.writeFileSync(path.join(dir, name(from + k)), Buffer.from(d.split(',')[1], 'base64')));
 const webp = (dir, rate, vf, q, out) => ff('-framerate', String(rate), '-i', dir + '/%03d.jpg', ...(vf ? ['-vf', vf] : []), '-c:v', 'libwebp', '-lossless', '0', '-q:v', String(q), '-compression_level', '4', '-loop', '0', '-an', out);
 // the steps of the full drive, as [from, to] in its own time
-const STEPS = {welcome: [[900, 5400]], in: [[6400, 10200]], place: [[11700, 17900]], climate: [[18400, 23900]], go: [[25200, 31200]], stop: [[38600, 44400]],
-  alert: [[45300, 50200], [54000, 57200]], trunk: [[69000, 72800]], summary: [[72800, 78800]], mpg: [[81400, 85400]]};
+const STEPS = {welcome: [[900, 5400]], in: [[6400, 10200]], place: [[11700, 17900]], climate: [[18400, 23900]], go: [[25200, 31200]], volume: [[34200, 43400]], stop: [[46000, 51800]],
+  alert: [[52700, 57600], [61400, 64600]], trunk: [[76400, 80200]], summary: [[80200, 86200]], mpg: [[88800, 92800]]};
 
 (async () => {
   if (what === 'hero') {

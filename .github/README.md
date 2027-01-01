@@ -108,7 +108,7 @@ This is how it goes on a normal evening: 32 minutes from work to home. **[Play t
 Every picture is the real design, playing in the demo. The drive and its numbers are made up, and the whole of it has not been run in a car yet: see [what is tested](#what-is-tested).
 
 <details>
-<summary><b>Twelve more</b>: speed limits, drive replay, fuel check, smart destinations, year in review and others</summary>
+<summary><b>Thirteen more</b>: speed limits, drive replay, fuel check, smart destinations, year in review, volume and others</summary>
 
 <br>
 
@@ -195,6 +195,14 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 <h3>Heated seats</h3>
 <p>One to three waves for the level. Drawn, not connected yet.</p>
 <a href="https://stradaos.ohmz.cloud#seats"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Heated seats"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/previews/volume.webp" width="100%" alt="Volume"></a>
+<h3>Volume</h3>
+<p>Turn the knob, and the dash appears with sound in place of air. Blue is quiet, orange is loud. In the demo, the music follows it.</p>
+<a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Volume"></a>
 </td>
 </tr>
 </table>
