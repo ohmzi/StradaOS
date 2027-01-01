@@ -2009,8 +2009,10 @@ public class Main extends Activity {
         }
     };
 
+    private final Redraw redraw = SDK >= 21 ? new Redraw() : null;
     private final Runnable ticker = new Runnable() {
         public void run() {
+            if (redraw != null && redraw.check(Main.this)) Guard.log("La pantalla dejó de dibujarse; se pidió otra superficie");
             if (lastFix > 0 && SystemClock.elapsedRealtime() - lastFix > 6000) setGps(false, 0);
             else if (lastFix == 0) setGps(false, 0);
             if (++usbTick % 5 == 0) guardUsb();
