@@ -53,13 +53,15 @@ The site writes both snippets for the feature you picked, under **Put it on your
 | `site/features.js` | Panels: search, fuel check, warnings, replay, trips, year |
 | `site/engine.js`, `flat.js`, `icons-map.js` | Home screen, the flat car, icons and the made-up map |
 | `site/car3d.js`, `car-data.js` | The 3D car |
-| `site/page.js`, `style.css` | The page around the screen, and the small version used inside other pages |
+| `site/page.js`, `style.css` | The page around the screen, the strip of the whole drive, and the small version used inside other pages |
+| `site/road.js` | The dusk road over the dashboard. It passes at the speed of the demo car |
 | `site/embed.js` | The `<stradaos-demo>` tag for other pages |
 | `site/thumb/` | Tile pictures and their moving versions |
 | `tools/` | Makes the pictures and the 3D car's file. Not part of the site |
 | `previews/`, `buttons/` | Used by the main page, `.github/README.md`. The previews are also served at `/previews/` |
 
-It loads nothing from other sites; the Roboto font (SIL Open Font License) is in `site/font/`. The 3D car and the
+It loads nothing from other sites; the fonts are in `site/font/`, both under the SIL Open Font License: Roboto for the
+stereo screen, and Overpass, drawn from road sign letters, for the page. The 3D car and the
 steering wheel carry a plain ring instead of a car maker's badge.
 
 ## Make the pictures again
