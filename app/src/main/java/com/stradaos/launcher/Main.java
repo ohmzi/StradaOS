@@ -209,6 +209,9 @@ public class Main extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        // StradaOS Accord: si la pantalla trae la caja CAN de Honda, sus datos vienen encendidos. Solo la primera vez
+        if (Updates.accord(this) && !prefs.contains("hw") && !prefs.contains("mtc_data") && Mtc.known(Mtc.canType(this)) && Mtc.detect(this))
+            prefs.edit().putString("hw", "mtc").putBoolean("mtc_data", true).apply();
         I18n.init(this, prefs);
         Mirage.init(this, prefs);
         Trial.refresh(this, false);              // 2.51: interruptor de la prueba de temas (prueba.json)
@@ -257,7 +260,7 @@ public class Main extends Activity {
         loadApps();
         h.postDelayed(new Runnable() { public void run() { try { warmIcons(); } catch (Throwable ignored) { } } }, 12000);
         startOdo();
-        if ("internal".equals(prefs.getString("nav_app", null)) && Nav.restore(this)) LiveMapView.headingUp = true;
+        if (navInside() && Nav.restore(this)) LiveMapView.headingUp = true;
         // mapa sin conexión: aviso al terminar la descarga y, si quedó a medias (se apagó el carro), continuarla
         MapDownload.onFinish = new Runnable() { public void run() { onMapDownloadFinished(); } };
         if (MapDownload.paused(this) && !prefs.getBoolean("map_dl_user_paused", false)) {
@@ -278,6 +281,7 @@ public class Main extends Activity {
             getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(Fyt.CAR_MODE), false, lightsObs);
         } catch (Throwable ignored) { }
         startFyt();
+        startMtc();
         IntentFilter t = new IntentFilter(Intent.ACTION_TIME_TICK);
         t.addAction(Intent.ACTION_TIME_CHANGED);
         t.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -517,6 +521,7 @@ public class Main extends Activity {
         }}, "StradaObsOff").start();
         h.removeCallbacks(themeRecheck);
         stopFyt();
+        stopMtc();
         try { unregisterReceiver(screenReceiver); } catch (Throwable ignored) { }
         try { prefs.unregisterOnSharedPreferenceChangeListener(backupWatch); } catch (Throwable ignored) { }
         try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
@@ -774,7 +779,7 @@ public class Main extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) immersive();
+        if (hasFocus) { immersive(); woke(); }
     }
 
     private java.util.Locale appsLocale;
@@ -1008,6 +1013,26 @@ public class Main extends Activity {
                 else if (v.startsWith("explorar:")) { if (liveMap != null) { if (v.endsWith("1")) liveMap.explore(); else liveMap.follow(); } }
                 else if (v.startsWith("explorar-zoom:")) { if (liveMap != null) { int d = Integer.parseInt(v.substring(14)); for (int k = 0; k < Math.abs(d); k++) liveMap.zoomBy(d > 0 ? 1 : -1); } }
                 else if ("obd-panel".equals(v)) openVehiclePanel();
+                else if ("flujo".equals(v)) openFlow();
+                else if ("viajes".equals(v)) openTrips();
+                else if ("clima-fijo".equals(v)) ClimaView.stay = 120000;
+                else if ("suena".equals(v) || "pausa".equals(v)) { playingState = "suena".equals(v); posBaseAt = SystemClock.elapsedRealtime(); renderTrack(); }
+                else if (v.startsWith("direccional:") && mtc != null) { mtc.car.turn = Integer.parseInt(v.substring(12)); if (cardFlow != null) outside(cardFlow); }
+                else if (v.startsWith("ver-ruta")) { Trips.Drive d = trips.last(); if (v.length() > 9) for (Trips.Drive x : trips.drives) if (x.id == Long.parseLong(v.substring(9))) d = x; if (d != null) openReplay(d); }
+                else if (v.startsWith("ver-fijo:") && replayView != null) replayView.hold(Float.parseFloat(v.substring(9)));
+                else if (v.startsWith("anio-demo")) { showYear(YearStats.of(Demo.year(2026), 2026), null); if (v.length() > 10) yearView.freeze = Float.parseFloat(v.substring(10)); }
+                else if (v.startsWith("limite-kmh:")) RoadInfo.metric = v.endsWith("1");
+                else if (v.startsWith("limite-sigue:")) RoadInfo.nextKmh = Integer.parseInt(v.substring(13));
+                else if (v.startsWith("autonomia:") && mtc != null) mtc.car.range = Double.parseDouble(v.substring(10));
+                else if (v.startsWith("costumbre:")) { String[] a = v.substring(10).split(","); Habits.Guess g = new Habits.Guess(); g.lat = Double.parseDouble(a[0]); g.lon = Double.parseDouble(a[1]); smartFor = -2; propose(g, -9); }
+                else if ("llegada".equals(v) && arrival != null) showArrival(Arrival.ARRIVED, System.currentTimeMillis(), trips);
+                else if ("llegada-demo".equals(v) && arrival != null) showArrival(Arrival.ARRIVED, System.currentTimeMillis(), Arrival.demo(System.currentTimeMillis()));
+                else if ("buscar".equals(v)) openFloatSearch(false);
+                else if (v.startsWith("buscar:")) { openFloatSearch(false); navSearch.say(v.substring(7).replace('_', ' ')); }
+                else if (v.startsWith("google-demo:")) { String[] a = v.substring(12).replace('_', ' ').split("\\|"); GoogleNav.info = a.length < 3 ? null : GoogleNav.parse(a[0], a[1], a[2]); updateNavHud(); }
+                else if (v.startsWith("asiento:") && mtc != null) { String[] a = v.substring(8).split(","); mtc.car.seatL = Integer.parseInt(a[0]); mtc.car.seatR = Integer.parseInt(a[1]); updateFloatTemps(); }
+                else if ("grabar".equals(v)) { if (rec == null) { DriveLog d = new DriveLog(); if (d.open(Main.this, SystemClock.elapsedRealtime())) rec = d; } else recStop(); }
+                else if ("vehiculo".equals(v)) showSettings(C_VEHICLE);
                 // 2.52 (#105): datos del motor en la barra de arriba («obd-barra:1» / «obd-barra:0»), el botón y el promedio
                 else if (v.startsWith("obd-barra:")) { prefs.edit().putBoolean("obd_bar", v.endsWith("1")).apply(); obdBarChanged(); }
                 else if ("obd-barra-boton".equals(v)) toggleObdBar();
@@ -1432,6 +1457,7 @@ public class Main extends Activity {
                     else e.putString(k, val);
                     e.apply();
                     if (k.startsWith("fyt_data") || "hw".equals(k)) { stopFyt(); startFyt(); }
+                    if (k.startsWith("mtc_data") || "hw".equals(k)) { stopMtc(); startMtc(); }
                     if (k.startsWith("link_")) syncLink();
                     applyThemeNow(); applyAccent(); rebuild();
                 }
@@ -1832,6 +1858,12 @@ public class Main extends Activity {
         if (mirageWallOpen()) { closeMirageWall(); return; }   // 2.46: la ventana del fondo de Mirage Glass
         if (videoBig != null && videoCard != null) { videoMode(videoCard, 0); return; }
         if (liveMap != null && liveMap.isExploring()) { liveMap.follow(); return; }
+        if (replayView != null) { closeReplay(); return; }
+        if (yearView != null) { closeYear(); return; }
+        if (tripsView != null) { closeTrips(); return; }
+        if (navSearch != null) { navSearch.done(); return; }
+        if (arrivalView != null) { arrivalView.leave(); return; }
+        if (flow != null) { closeFlow(); return; }
         if (vpanel != null && vpanel.isOpen()) { vpanel.close(); return; }
         if (ppanel != null && ppanel.isOpen()) { if (ppanel.isExpanded()) ppanel.setExpanded(false); else ppanel.close(); return; }
         if (settingsView != null) {
@@ -2003,6 +2035,14 @@ public class Main extends Activity {
         winBtn = null;
         build0(W, H);
         attachVehicle();
+        boolean tv = tripsView != null;
+        tripsView = null;
+        ArrivalView av = arrivalView;
+        arrivalView = null;
+        navSearch = null;
+        if (av != null && !av.leaving() && !tv) { showArrival(av.kind, av.wall, av.trips); if (arrivalView != null) arrivalView.follow(av); }
+        if (flow != null) { flow = null; flowHid.clear(); openFlow(); }   // se rearmó el inicio con el flujo abierto
+        if (tv) openTrips();
         attachPhone();
         winSoon(160);
     }
@@ -2038,7 +2078,7 @@ public class Main extends Activity {
         playerLeft = "left".equals(prefs.getString("player_side", "right"));
         showCar = prefs.getBoolean("show_car", true);
         showMap = true;   // «ocultar el mapa» del PR #35 queda para más adelante
-        if (Nav.active != null && !"internal".equals(prefs.getString("nav_app", null))) {
+        if (Nav.active != null && !navInside()) {
             Nav.stop(this);
             LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
         }
@@ -2077,6 +2117,8 @@ public class Main extends Activity {
         }
         String lmode = prefs.getString("layout_mode", "auto");
         vertical = "vertical".equals(lmode) ? canVertical(W, H) : !"horizontal".equals(lmode) && H >= W * 1.05f;
+        floatHome = !premium && !vertical && flowInCard() && prefs.getBoolean("home_float", true) && W >= H * 2.2f;
+        if (floatHome) { sideDock = false; compactDock = false; showCar = true; }     // la barra se quita igual que siempre, en Ajustes
         if (vertical) sideDock = false;   // en vertical la barra va abajo (la lateral le quitaría ancho al mapa)
         if (premium) sideDock = false;
         // Vertical bajo (2.22, Jorge Morales: Tesla con barra de clima, ~768×880): menos de 900 de alto en el lienzo de
@@ -2111,6 +2153,7 @@ public class Main extends Activity {
         }
         if (vertical) dh = boardH;
         if (premium) premiumMetrics(); else layoutColumns();
+        if (floatHome) { mapX = 0; mapY = 0; mapW = 1024 + ex; mapH = boardH; }     // el mapa, de borde a borde
         getWindow().setBackgroundDrawable(new ColorDrawable(sim > 0 ? Color.BLACK : premium ? Prem.base(LIGHT) : BG));
         if (premium) {
             // fondo con el arco difuminado y el grano (pintado una vez, a media resolución)
@@ -2124,7 +2167,7 @@ public class Main extends Activity {
         blp.gravity = Gravity.CENTER;
         root.addView(board, blp);
 
-        if (!sideDock && !noDock && !premium) {
+        if (!sideDock && !noDock && !premium && !floatHome) {
             // franja del dock a todo el ancho (aunque la pantalla no sea 1024x600)
             View dockBg = new View(this);
             dockBg.setBackgroundColor(DOCK);
@@ -2156,6 +2199,7 @@ public class Main extends Activity {
         hlClear();
         if (liveMap != null) { liveMap.clearHoleFocus(); liveMap.clearBottomBlock(); }
         if (premium) buildPremium();
+        else if (floatHome) buildFloat();
         else {
             buildTop();
             buildCarCard();
@@ -2641,7 +2685,8 @@ public class Main extends Activity {
         chip.setVisibility(prefs.getString("car_tag", "").trim().length() == 0 ? View.GONE : View.VISIBLE);
         placeWrap(card, chip, 20, 46);
 
-        Bitmap photo = CarPhoto.load(this);
+        cardFlow = null;
+        Bitmap photo = flowInCard() ? null : CarPhoto.load(this);
         if (photo != null) {
             ImageView car = new ImageView(this);
             // 2.18: una foto con fondo (sin recortar) llena el recuadro con esquinas redondas; la recortada, como siempre
@@ -2729,6 +2774,10 @@ public class Main extends Activity {
         }
         if (oilHome && speedo == 0) buildOilBadge(box, 0, 0);
         if (!oilHome) { oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null; }
+        if (flowInCard() && !floatHome) {     // una sola pieza con el carro y la velocidad; lo demás queda armado, pero no se ve
+            for (int i = 0; i < card.getChildCount(); i++) card.getChildAt(i).setVisibility(View.GONE);
+            place(card, newCardFlow(), 0, 0, 300, cardH);
+        }
         // Oculta: se arma igual (la velocidad y el aceite siguen actualizándose sin fallar) pero no se muestra.
         if (!showCar) board.removeView(card);
         setGps(false, 0);
@@ -3817,10 +3866,11 @@ public class Main extends Activity {
             card = crStage;
         }
         // fondo decorativo mientras no hay GPS; encima, el mapa en vivo (Faro: sin dibujo de relleno, el área queda limpia)
-        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : 20 * s), new FrameLayout.LayoutParams(-1, -1));
+        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT || floatHome ? 0 : 20 * s), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); if (crT) return; buildAaCardRest(card); startCenterPager(); return; }
-        liveMap = new LiveMapView(this, s, crT ? 0 : 20 * s);
-        liveMap.soft = crT && SDK >= 21;
+        liveMap = new LiveMapView(this, s, crT || floatHome ? 0 : 20 * s);
+        if (floatHome) { liveMap.soft = true; liveMap.ahead = true; liveMap.setPads(450 * s, 450 * s, 0); liveMap.setAttributionCentered(mapW / 2 * s, (mapH - (noDock ? 60 : 74)) * s); }
+        liveMap.soft = (crT || floatHome) && SDK >= 21;
         card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
         // Aurora: esquinas redondas de verdad sobre el fondo y el mapa un poco translúcido
         // (Mirage Glass: el mapa va nítido dentro del vidrio; sus esquinas las tapa Mirage.Corners)
@@ -3833,7 +3883,7 @@ public class Main extends Activity {
         // integrada, «Navegar hasta aquí» al punto tocado (también explorando); si no, el diagnóstico de siempre
         liveMap.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                double[] p = "internal".equals(prefs.getString("nav_app", null)) && liveMap != null ? liveMap.pressedLatLon() : null;
+                double[] p = navInside() && liveMap != null ? liveMap.pressedLatLon() : null;
                 if (p != null) askNavHere(p[0], p[1]);
                 else showMapDiag();
                 return true;
@@ -3844,6 +3894,7 @@ public class Main extends Activity {
         liveMap.exploreListener = new LiveMapView.Listener() { public void onExplore(boolean on) { applyCenterOverlays(); } };
         seedLastLocation();
         if (crT) return;   // Cristal pone lo suyo encima (buildCristal)
+        if (floatHome) card.addView(new Floating.Veil(this, BG, true), new FrameLayout.LayoutParams(-1, -1));
 
         buildAaCardRest(card);
         startCenterPager();
@@ -3933,6 +3984,18 @@ public class Main extends Activity {
         mapTagBox = topRow;
         // Mirage Glass: la ventana es angosta; arriba solo «Ir a…» (con la navegación integrada) y sin la etiqueta del GPS
         if (premium && (Prem.mirage() || Prem.halo())) { tag.setVisibility(View.GONE); ((LinearLayout.LayoutParams) goBtn.getLayoutParams()).leftMargin = 0; }
+        if (floatHome) {
+            tag.setVisibility(View.GONE);
+            goBtn.setBackground(null);
+            tag.setBackground(null);
+            goBtn.setVisibility(View.GONE);         // en su lugar va la barra de FloatNav
+            goBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (prefs.getBoolean("map_live", true) && "internal".equals(prefs.getString("nav_app", null))) openNavSearch(); else openNavApp();
+            }});
+            goBtn.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { pickFor("nav_app", "Navegación"); return true; } });
+            topRow.setGravity(Gravity.CENTER);
+            place(card, topRow, (mapW - 480) / 2, 64, 480, 40);
+        } else
         placeWrap(card, topRow, premium && (Prem.mirage() || Prem.halo()) ? 10 : 16, premium && (Prem.mirage() || Prem.halo()) ? 10 : 16);
         }
 
@@ -3983,16 +4046,17 @@ public class Main extends Activity {
             public void onClick(View v) { openNavMenu(); }
         });
         navHud = hud;
-        place(card, hud, 12, 12, mapW - 24, 72);
+        if (floatHome) { hud.setBackground(null); place(card, hud, (mapW - 460) / 2, 8, 460, 72); }
+        else place(card, hud, 12, 12, mapW - 24, 72);
 
         // 2.18: qué botones de conexión se ven (Reinaldo, MIGSGx #12). Con uno o ninguno, el clima usa el espacio libre.
         String cm = prefs.getString("conn_buttons", "both");
         // Carbono: Android Auto y CarPlay van en la barra de arriba (el reproductor y el clima flotan abajo del mapa)
-        boolean carbT = premium && (Prem.carb() || Prem.cards() || Prem.cockpit() || Prem.mirage() || Prem.halo() || Prem.arco());   // Arco: van en su columna
+        boolean carbT = premium && (Prem.carb() || Prem.cards() || Prem.cockpit() || Prem.mirage() || Prem.halo() || Prem.arco()) || floatHome;   // Arco: van en su columna; sobre el mapa, en un botón de la barra
         boolean showAa = !carbT && ("both".equals(cm) || "aa".equals(cm)), showCp = !carbT && ("both".equals(cm) || "cp".equals(cm));
         int nBtn = (showAa ? 1 : 0) + (showCp ? 1 : 0);
         // Aurora con su cabecera: el clima ya tiene su tarjeta arriba (con «Solo mapa» vuelve al panel)
-        boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true) && !(premium && !mapOnly);
+        boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true) && !(premium && !mapOnly) && !floatHome;
         boolean hasPanel = nBtn > 0 || wx;
         final float panelY = hasPanel ? mapH - 96 : mapH, panelW = mapW - 24 - insL - insR;
         final FrameLayout panel = new FrameLayout(this);
@@ -4007,7 +4071,7 @@ public class Main extends Activity {
         boolean nbLeft = "left".equals(nbSide) || ("auto".equals(nbSide) && playerLeft);
         final View navBtn = circleIcon("map", nb, nb / 2, (CARD & 0x00FFFFFF) | 0xEB000000);
         place(card, navBtn, nbLeft ? 12 + insL : mapW - 12 - nb - insR, panelY - 12 - nb, nb, nb);
-        if (nbSize == 3 || faroT || (premium && (Prem.mirage() || Prem.halo()))) navBtn.setVisibility(View.GONE);   // Faro: el buscador de arriba abre la navegación
+        if (nbSize == 3 || faroT || floatHome || (premium && (Prem.mirage() || Prem.halo()))) navBtn.setVisibility(View.GONE);   // Faro: el buscador de arriba abre la navegación
         // 2.20 (Daniel): mini velocímetro sobre el mapa cuando la tarjeta del vehículo está oculta
         mapGauge = null;
         ctlTopEdge = 0; ctlBottomEdge = 9999;
@@ -4075,14 +4139,15 @@ public class Main extends Activity {
         speedSignTv.setGravity(Gravity.CENTER);
         speedSignTv.setVisibility(View.GONE);
         float sdx = gaugeTopLeft ? mapW - 58 : 12;
-        place(card, speedSignTv, sdx, 92, 46, 46);
+        if (floatHome) place(card, speedSignTv, mapW / 2 - 300, 20, 46, 46);
+        else place(card, speedSignTv, sdx, 92, 46, 46);
         // Faro: el límite va en su velocímetro (paintLimitSign oculta la señal cuando está); Carbono y Premium Cards sí la usan
 
         camBadgeTv = tv("", 11, Color.WHITE, true);
         camBadgeTv.setBackground(round(0xFFD92B2B, 10));
         camBadgeTv.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
         camBadgeTv.setVisibility(View.GONE);
-        placeWrap(card, camBadgeTv, gaugeTopLeft ? Math.max(12, mapW - 108) : 12, 144);
+        placeWrap(card, camBadgeTv, floatHome ? mapW / 2 - 300 : gaugeTopLeft ? Math.max(12, mapW - 108) : 12, floatHome ? 74 : 144);
 
         updateNavHud();
         navBtn.setOnClickListener(new View.OnClickListener() {
@@ -4132,7 +4197,7 @@ public class Main extends Activity {
         for (View v : moving) v.setTranslationY(open0 ? 0 : shift);
         chev.setRotation(open0 ? 90 : -90);
         // #68: lo que tapan abajo el panel y su flechita (abierto / plegado), para el carro «Abajo»
-        final float coverOpen = hasPanel ? (mapH - panelY + 28) * s : 0, coverShut = hasPanel ? 28 * s : 0;
+        final float coverOpen = floatHome ? (noDock ? 30 : 100) * s : hasPanel ? (mapH - panelY + 28) * s : 0, coverShut = floatHome ? (noDock ? 30 : 100) * s : hasPanel ? 28 * s : 0;
         if (liveMap != null) liveMap.setBottomCover(open0 ? coverOpen : coverShut);
         final Runnable[] setOpen = new Runnable[2];   // [0] mostrar, [1] esconder
         for (int k = 0; k < 2; k++) {
@@ -4649,10 +4714,13 @@ public class Main extends Activity {
         else if (liveMap.usingFile()) mapTagTv.setText(I18n.t(live ? "Mapa sin conexión" : "Sin señal GPS · mapa sin conexión"));
         else if (liveMap.offline()) mapTagTv.setText(I18n.t(live ? "En vivo · sin internet" : "Sin señal GPS ni internet"));
         else mapTagTv.setText(I18n.t(live ? "Mapa en vivo" : "Sin señal GPS · última posición"));
+        // sobre el mapa el aviso solo sale si algo anda mal
+        if (floatHome && mapTagTv.getParent() instanceof View) ((View) mapTagTv.getParent()).setVisibility(live && liveMap != null && liveMap.hasFix() && !liveMap.offline() ? View.GONE : View.VISIBLE);
         updateFaroPill();
     }
 
     private void updateNavHud() {
+        paintFloatNav();
         Nav.Route r = Nav.active;
         boolean mph = useMph();
         Nav.Step st = Nav.currentStep();
@@ -4679,7 +4747,7 @@ public class Main extends Activity {
             return;
         }
         mapTagBox.setVisibility(View.GONE);
-        navHud.setVisibility(View.VISIBLE);
+        navHud.setVisibility(floatHome ? View.GONE : View.VISIBLE);
         if (navTurnIc != null) navTurnIc.setIcon(st != null ? st.icon : 0);
         if (navEtaTv != null) {
             String eta = Nav.fmtEta(this, Nav.remDurS, Nav.remDistM, mph);
@@ -4882,13 +4950,14 @@ public class Main extends Activity {
         {"carplay", "CarPlay", "phone_iphone"}, {"web", "Navegador web", "public"}, {"files", "Archivos", "folder"},
         {"nav_home", "Ir a Casa", "location_on"}, {"nav_work", "Ir a Trabajo", "directions_car"},
         {"obd", "Vehículo (OBD-II)", "car_repair"}, {"phone", "Celular", "phone_android"},
+        {"flow", "Flujo de energía", "electric_bolt"}, {"trips", "Viajes", "speed"},   // solo se ofrecen en pantallas Microntek / HCT (ver fnRows)
         {"settings", "Ajustes", "settings"}, {"strada", "Ajustes de StradaOS", "settings"}, {"apps", "Apps", "apps"},
     };
 
     /** Las funciones para elegir en una lista. Los dos ajustes, uno junto al otro y sin confundirse (2.57). */
     private static List<String[]> fnRows() {
         List<String[]> l = new ArrayList<String[]>();
-        for (String[] f : DOCK_FNS) l.add("settings".equals(f[0]) ? new String[]{"fn:settings", "Ajustes de la pantalla (Android)", "tune"} : new String[]{"fn:" + f[0], f[1], f[2]});
+        for (String[] f : DOCK_FNS) if (!"flow".equals(f[0]) && !"trips".equals(f[0]) || Mtc.seen()) l.add("settings".equals(f[0]) ? new String[]{"fn:settings", "Ajustes de la pantalla (Android)", "tune"} : new String[]{"fn:" + f[0], f[1], f[2]});
         return l;
     }
 
@@ -14612,6 +14681,8 @@ public class Main extends Activity {
         else if ("nav_work".equals(id)) navigateSavedSlot("nav_work", "Trabajo");
         else if ("obd".equals(id)) openVehiclePanel();
         else if ("phone".equals(id)) openPhonePanel();
+        else if ("flow".equals(id)) openFlow();
+        else if ("trips".equals(id)) openTrips();
         else openDrawer();
     }
 
@@ -14850,7 +14921,7 @@ public class Main extends Activity {
     }
 
     private void openNavSearch() {
-        openNavSearch(false);
+        if (floatHome) openFloatSearch(false); else openNavSearch(false);
     }
 
     private void openNavSearch(final boolean insertActive) {
@@ -15913,9 +15984,11 @@ public class Main extends Activity {
     }
 
     /** El límite en la unidad que se ve (mph redondeado a 5). */
-    private int limitShown() {
-        int k = roadLimitKmh();
+    private int limitShown() { return limitRound(roadLimitKmh()); }
+
+    private int limitRound(int k) {
         if (k <= 0) return 0;
+        if (useMph() && RoadInfo.metric) return (int) Math.round(k / 1.60934);              // 100 km/h son 62, no 60
         return useMph() ? Math.max(5, (int) (Math.round((k / 1.60934) / 5.0) * 5)) : k;
     }
 
@@ -15941,6 +16014,7 @@ public class Main extends Activity {
     private void paintLimitSign() {
         crLimit();   // Cristal: va al lado de las rayas
         if (speedSignTv == null) return;
+        if (floatHome) { speedSignTv.setVisibility(View.GONE); return; }      // va junto a la velocidad (FlowView)
         int val = limitShown();
         if (val <= 0 || ckGauge != null || arGauge != null || faroGauge != null) { speedSignTv.setVisibility(View.GONE); return; }   // Faro y Sport Cockpit: va en su velocímetro
         GradientDrawable sg = new GradientDrawable();
@@ -16793,6 +16867,7 @@ public class Main extends Activity {
             if (ckDot != null) ckDot.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
             crPlaying();
         }
+        paintNameless();
     }
 
     /**
@@ -17244,6 +17319,12 @@ public class Main extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_HOME) { homeResult(); return; }
+        if (req == REQ_VOICE) {
+            java.util.ArrayList<String> said = res == RESULT_OK && data != null ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
+            if (said != null && !said.isEmpty() && navSearch != null) navSearch.say(said.get(0));
+            immersive();
+            return;
+        }
         if (Canal.PLAY && (req == REQ_MAP_DOC || req == REQ_VIDEO_TREE)) {
             if (res == RESULT_OK && data != null && data.getData() != null) {
                 if (req == REQ_MAP_DOC) mapDocumentPicked(data.getData()); else videoTreePicked(data.getData());
@@ -17589,6 +17670,7 @@ public class Main extends Activity {
         if ("dark".equals(mode)) return true;
         if ("light".equals(mode)) return false;
         if ("system".equals(mode)) return systemNight();
+        if ("lights".equals(mode)) return mtc != null && mtc.car.lights >= 0 ? mtc.car.lights == 1 : prefs.getBoolean("theme_last_dark", true);   // sin datos: como quedó
         return darkHours();   // auto
     }
 
@@ -17659,7 +17741,7 @@ public class Main extends Activity {
     // ── Equipo: marca de la pantalla (Ajustes → Tu vehículo → Equipo) ──
 
     /**
-     * Pantalla FYT: elegida a mano o detectada (pref hw = auto | generic | fyt).
+     * Pantalla FYT: elegida a mano o detectada (pref hw = auto | generic | fyt | mtc).
      * Por defecto «generic»: nada cambia hasta que el usuario elige FYT o Automático.
      */
     private boolean fytOn() {
@@ -17685,10 +17767,1174 @@ public class Main extends Activity {
         updateCarData();
     }
 
+    // ── Pantallas Microntek / HCT: autonomía, consumo, viaje y clima de la caja CAN (ver Mtc) ──
+
+    private Mtc mtc;
+
+    /** Pantalla Microntek / HCT: elegida a mano o detectada. */
+    private boolean mtcOn() {
+        String hw = prefs.getString("hw", "generic");
+        return "mtc".equals(hw) || ("auto".equals(hw) && !Fyt.detect(this) && Mtc.detect(this));
+    }
+
+    /** Solo con la opción activada. */
+    private void startMtc() {
+        Mtc.detect(this);
+        if (mtc != null || !mtcOn() || !prefs.getBoolean("mtc_data", false)) return;
+        try {
+            mtc = new Mtc(this, new Mtc.Listener() { public void onCarData() {
+                updateCarData();
+                updateFloatTemps();
+                if (mtc != null && mtc.car.lights != lightsWas) {       // claro u oscuro según las luces, sin parpadear con un destello
+                    lightsWas = mtc.car.lights;
+                    if (themeUses("lights")) { h.removeCallbacks(themeRecheck); h.postDelayed(themeRecheck, 1200); }
+                }
+                if (root != null && root.getWidth() > 0 && prefs.getBoolean("mtc_climapop", true)) ClimaView.prepare(Main.this, climaScale(), Wheel.of(prefs.getString("mtc_wheel", "")));     // que esté listo antes de que lo cambien
+                if (mtc != null && mtc.car.climaNews) { mtc.car.climaNews = false; showClima(); }
+            } });
+            mtc.start();
+            floatFirst();
+            if (Mtc.known(mtc.type)) startTrips();
+        } catch (Throwable e) { Guard.log("Microntek CAN: " + e); mtc = null; }
+    }
+
+    private void stopMtc() {
+        stopTrips();
+        if (climaPop != null && climaPop.getParent() != null) ((ViewGroup) climaPop.getParent()).removeView(climaPop);
+        climaPop = null;
+        if (mtc != null) mtc.stop();
+        mtc = null;
+        updateCarData();
+    }
+
+    // ── Inicio «Todo sobre el mapa» (ver Floating): solo horizontal ancho, con los datos del carro ──
+    private boolean floatHome;
+    private FrameLayout floatMedia;
+    private CarView car3d;
+    private Floating.Seat seatL, seatR;
+    /** Colores del Accord 2018-2022 para el carro en 3D. */
+    private static final float[][] CAR_RGB = {{0.335f, 0.345f, 0.362f}, {0.80f, 0.81f, 0.82f}, {0.050f, 0.054f, 0.062f}, {0.56f, 0.575f, 0.59f}, {0.50f, 0.035f, 0.055f}, {0.055f, 0.13f, 0.30f}};
+    private Floating.Veil floatVeil;
+    private Floating.Wave floatWave;
+    private TextView floatTl, floatTr;
+    private Bitmap floatArt;
+    private int floatTint;
+    private long musicAt, musicSince;
+    private String avChannel = "";
+    // ── Buscar y guiar en el inicio sobre el mapa (ver FloatNav y NavSearch) ──
+    private static final int REQ_VOICE = 94;
+    private FloatNav floatNav;
+    private NavSearch navSearch;
+    private Bitmap micIc, glassIc;
+    private long googleAsked;
+
+    /** ¿Guía StradaOS? Con el inicio sobre el mapa siempre puede, aunque el botón del mapa abra otra app. */
+    private boolean navInside() { return "internal".equals(prefs.getString("nav_app", null)) || flowInCard() && prefs.getBoolean("home_float", true); }
+
+    private void buildFloatNav() {
+        if (micIc == null) { micIc = FloatNav.micIcon(); glassIc = FloatNav.glassIcon(); }
+        floatNav = new FloatNav(this, TEXT, SOFT, BG, RED, micIc, glassIc, new FloatNav.Host() {
+            public void search() { openFloatSearch(false); }
+            public void voice() { openFloatSearch(true); }
+            public void menu() { if (GoogleNav.on()) launchPkg(GoogleNav.PKG); else openNavMenu(); }
+            public void end() { endGuide(); }
+            public void go() { takeOffer(); }
+            public void dismiss() { smartOff(); }
+        });
+        board.addView(floatNav, new FrameLayout.LayoutParams(-1, -1));
+        GoogleNav.onChange = new Runnable() { public void run() { googleGuide(); } };
+        paintFloatNav();
+    }
+
+    private void endGuide() {
+        if (Nav.active != null) { stopInternalNav(); return; }
+        if (GoogleNav.on() && !GoogleNav.stop()) { toast("Termina la guía en Google Maps"); launchPkg(GoogleNav.PKG); }
+    }
+
+    /** Llegó o cambió la guía de Google. La primera vez, StradaOS vuelve al frente: Google sigue hablando por detrás. */
+    private void googleGuide() {
+        updateNavHud();
+        if (!GoogleNav.on() || googleAsked == 0) return;
+        boolean fresh = SystemClock.elapsedRealtime() - googleAsked < 90000;
+        googleAsked = 0;
+        if (!fresh || resumed) return;
+        h.postDelayed(new Runnable() { public void run() {
+            try { ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).moveTaskToFront(getTaskId(), 0); } catch (Throwable ignored) { }
+            try { startActivity(new Intent(Main.this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (Throwable ignored) { }
+        }}, 2500);
+    }
+
+    private void paintFloatNav() {
+        if (!floatHome || floatNav == null) return;
+        Nav.Route r = Nav.active;
+        boolean mph = useMph();
+        FloatNav.Turn t = null;
+        if (r != null && Nav.altRoutes == null) {
+            t = new FloatNav.Turn();
+            Nav.Step st = Nav.currentStep();
+            t.icon = st != null ? st.icon : 0;
+            t.dist = Nav.rerouting ? I18n.t("Recalculando…") : Nav.fmtStepDist(Nav.offlineOffRoute ? Nav.offRouteM : Nav.distToStepM, mph);
+            t.alert = Nav.offlineOffRoute;
+            t.road = Nav.offlineOffRoute ? I18n.t("Sin conexión · vuelve a la ruta") : st != null && st.instruction != null ? I18n.t(st.instruction) : r.destName != null ? r.destName : "";
+            int i = st == null ? -1 : r.steps.indexOf(st);
+            if (i >= 0 && i + 1 < r.steps.size() && st.distM < 800) {
+                Nav.Step nx = r.steps.get(i + 1);
+                t.thenIcon = nx.icon;
+                t.then = I18n.t("Luego") + (nx.street != null && nx.street.length() > 0 ? "  " + nx.street : "  " + Nav.fmtStepDist(st.distM, mph));
+            }
+            t.eta = Nav.fmtClockEta(this, Nav.remDurS);
+            t.rest = Nav.fmtEta(Nav.remDurS, Nav.remDistM, mph);
+            if (r.offline) t.note = I18n.t("Sin internet, aproximada");
+            if (lastFix == 0 || SystemClock.elapsedRealtime() - lastFix > 15000) t.note = I18n.t("Sin señal GPS · última posición");      // los giros no avanzan
+        } else if (r == null && GoogleNav.on()) {
+            GoogleNav.Info g = GoogleNav.info;
+            if (g != null) {
+                t = new FloatNav.Turn();
+                t.icon = -1;                       // si Google no manda la flecha no se inventa una
+                t.arrow = GoogleNav.arrow; t.dist = g.dist; t.road = g.road; t.eta = g.eta; t.rest = g.time + " · " + g.left;
+                t.note = I18n.t("Guía de Google Maps");
+            }
+        }
+        floatNav.show(t);
+        if (mapTagBox != null) mapTagBox.setAlpha(t != null || navSearch != null || floatNav.offered() != null || arrivalView != null || doorWarn.level > 0 || doorWarn.fine ? 0 : 1);
+    }
+
+    private void openFloatSearch(boolean voice) {
+        if (!floatHome || root == null) { openNavSearch(); return; }
+        closeArrival();
+        if (navSearch == null) {
+            final boolean maps = installed(GoogleNav.PKG);
+            navSearch = new NavSearch(this, root.getHeight() / 720f, TEXT, SOFT, BG, RED, prefs.getBoolean("guide_google", false), maps, LiveMapView.fileMap != null, Nav.hasNetwork(this), useMph(), glassIc, micIc, new NavSearch.Host() {
+                public void voice() { askVoice(); }
+                public void find(String q, boolean partial, Nav.SearchCb cb) {
+                    if (partial) Nav.suggest(Main.this, q, wLat, wLon, useMph(), cb); else Nav.searchBoth(Main.this, q, wLat, wLon, useMph(), cb);
+                }
+                public void category(String key, Nav.SearchCb cb) { Nav.searchCategory(key, wLat, wLon, useMph(), cb); }
+                public void routes(Nav.Place to, Nav.RoutesCb cb) {
+                    if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
+                    if (Double.isNaN(wLat) || Double.isNaN(wLon)) { cb.onRoutes(null, I18n.t("Esperando señal GPS para calcular la ruta")); return; }
+                    if (Nav.active != null) stopInternalNav();
+                    Nav.saveRecent(Main.this, to);
+                    java.util.ArrayList<Nav.Place> l = new java.util.ArrayList<Nav.Place>();
+                    l.add(to);
+                    Nav.fetchRoutes(Main.this, wLat, wLon, l, prefs.getBoolean("nav_alternatives", true), cb);
+                }
+                public double range() { return fuelMargin() <= 0 || mtc == null ? Double.NaN : mtc.car.range; }
+                public double margin() { return fuelMargin(); }
+                public void stations(Nav.Route r, double km, NavSearch.StationsCb cb) { fuelStops(r, km, cb); }
+                public void routesVia(Nav.Place stop, Nav.Place to, Nav.RoutesCb cb) {
+                    java.util.ArrayList<Nav.Place> l = new java.util.ArrayList<Nav.Place>();
+                    l.add(stop); l.add(to);
+                    Nav.active = null; Nav.altRoutes = null;
+                    Nav.fetchRoutes(Main.this, wLat, wLon, l, false, cb);
+                }
+                public void preview(Nav.Route r, List<Nav.Route> all) {
+                    Nav.active = r;
+                    Nav.altRoutes = new ArrayList<Nav.Route>();
+                    for (Nav.Route x : all) if (x != r) Nav.altRoutes.add(x);
+                    if (liveMap != null) liveMap.invalidate();
+                }
+                public void start(Nav.Route r) {
+                    Nav.altRoutes = null;
+                    Nav.savedHeadingUp = prefs.getBoolean("map_heading", false);
+                    NavSearch v = navSearch;
+                    navSearch = null;
+                    activateChosenRoute(r);
+                    if (v != null) root.removeView(v);
+                    floatNavBack();
+                }
+                public void google(Nav.Place p, String text) { googleGo(p, text); }
+                public void guide(boolean google) { prefs.edit().putBoolean("guide_google", google).apply(); }
+                public void saveHere(String key) {
+                    if (Double.isNaN(wLat)) { toast("Esperando señal GPS para calcular la ruta"); return; }
+                    askSaveHere(key);
+                }
+                public void maps() { closeFloatSearch(); chooseMapToDownload("north-america/us/"); }
+                public void close() { closeFloatSearch(); }
+            });
+            root.addView(navSearch, new FrameLayout.LayoutParams(-1, -1));
+            floatNav.setVisibility(View.INVISIBLE);
+            if (mapTagBox != null) mapTagBox.setAlpha(0);
+            if (!voice) navSearch.keyboard(true);
+        }
+        if (voice) askVoice();
+    }
+
+    private void floatNavBack() { if (floatNav != null) floatNav.setVisibility(View.VISIBLE); paintFloatNav(); }
+
+    private void closeFloatSearch() {
+        NavSearch v = navSearch;
+        navSearch = null;
+        if (v != null && root != null) root.removeView(v);
+        floatNavBack();
+        if (Nav.altRoutes != null) { Nav.active = null; Nav.altRoutes = null; if (liveMap != null) liveMap.invalidate(); }      // se estaba eligiendo ruta y se cerró
+        updateNavHud();
+        immersive();
+    }
+
+    private void askSaveHere(final String key) {
+        new TB(this, dlg()).setTitle("nav_home".equals(key) ? "Casa" : "Trabajo").setMessage("¿Guardar el lugar donde estás ahora?")
+            .setPositiveButton("Guardar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                Nav.Place p = Nav.pointPlace(wLat, wLon);
+                p.name = I18n.t("nav_home".equals(key) ? "Casa" : "Trabajo");
+                Nav.setSavedPlace(Main.this, key, p);
+                toast("Guardado");
+                closeFloatSearch(); openFloatSearch(false);
+            }}).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void askVoice() {
+        try {
+            startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, I18n.loc.toString().replace('_', '-'))
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, !Nav.hasNetwork(this))
+                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, I18n.t("¿A dónde vamos?")), REQ_VOICE);
+        } catch (Throwable e) { toast("Esta pantalla no tiene dictado. Lo trae la app de Google"); if (navSearch != null) navSearch.keyboard(true); }
+    }
+
+    private void googleGo(final Nav.Place p, final String text) {
+        if (!Modern.notificationAccess(this)) {
+            new TB(this, dlg()).setTitle("Ver los giros de Google Maps aquí")
+                .setMessage("Google Maps avisa cada giro con una notificación. Para mostrarlos en tu inicio, StradaOS necesita «Acceso a notificaciones». Solo se activa una vez.")
+                .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { notifAccessAdb(); }
+                }})
+                .setNegativeButton("Ir sin ver los giros", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { googleStart(p, text); } }).show();
+            return;
+        }
+        googleStart(p, text);
+    }
+
+    private void googleStart(Nav.Place p, String text) {
+        if (p != null) Nav.saveRecent(this, p);
+        if (Nav.active != null) stopInternalNav();
+        try { googleAsked = SystemClock.elapsedRealtime(); startActivity(GoogleNav.intent(p, text)); closeFloatSearch(); }
+        catch (Throwable e) { googleAsked = 0; toast("No se pudo abrir Google Maps"); }
+    }
+
+    /** Cuánto se queda el reproductor después de pausar, para poder seguir sin buscarlo. */
+    private static final long MUSIC_STAY = 30000;
+
+    private void buildFloat() {
+        final float W = 1024 + ex;
+        // lo de siempre se arma igual, fuera de la vista: la velocidad, el GPS y los mantenimientos siguen al día
+        buildCarCard();
+        if (carCard != null && carCard.getParent() != null) board.removeView(carCard);
+        carCard = null;
+        buildAaCard();
+        floatVeil = new Floating.Veil(this, BG, false);
+        floatVeil.setAlpha(0);
+        board.addView(floatVeil, new FrameLayout.LayoutParams(-1, -1));
+
+        car3d = null;
+        if (SDK >= 21 && prefs.getBoolean("car_3d", true)) {
+            car3d = new CarView(this);
+            int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
+            car3d.color(CAR_RGB[cc][0], CAR_RGB[cc][1], CAR_RGB[cc][2]);
+            place(board, car3d, 0, 0, 840 / 1.2f, 600);
+        }
+        cardFlow = new FlowView(this, true, true);
+        final FlowView cf = cardFlow;
+        cardFlow.closed = car3d != null;
+        if (car3d != null) car3d.listen(new CarView.Listener() { public void onTurn(float shown, float turn) { cf.flat(1 - shown, turn); } });
+        cardFlow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openFlow(); } });
+        place(board, cardFlow, 0, 0, 680 / 1.2f, 656 / 1.2f);
+
+        buildTop();
+        greetTv.setVisibility(View.GONE);
+        if (carDataTv != null) { ((ViewGroup) carDataTv.getParent()).removeView(carDataTv); carDataTv = null; }     // la autonomía ya va con el carro
+        buildFloatNav();
+        buildFloatPlayer(W);
+        if (!noDock) buildFloatDock(W);
+        buildFloatTemps(W);
+        h.removeCallbacks(floatTick);
+        h.post(floatTick);
+    }
+
+    private void buildFloatPlayer(float W) {
+        final FrameLayout m = new FrameLayout(this);
+        floatMedia = m;
+        place(board, m, W - 350, 92, 324, 440);
+        sourceTv = tv("", 11, MUTED, true);
+        sourceTv.setGravity(Gravity.CENTER);
+        playerArt = new PlayerArt(this, s, asset("ic/music_note.png"));
+        playerArt.setSquare(Floating.alpha(TEXT, 0.16f), TEXT);
+        place(m, playerArt, 76, 0, 172, 172);
+        trackTv = tv("", 23, TEXT, true);
+        trackTv.setGravity(Gravity.CENTER);
+        trackTv.setSingleLine(true);
+        trackTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        place(m, trackTv, 0, 182, 324, 32);
+        artistTv = tv("", 16, SOFT, false);
+        artistTv.setGravity(Gravity.CENTER);
+        artistTv.setSingleLine(true);
+        artistTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        place(m, artistTv, 0, 214, 324, 24);
+        floatWave = new Floating.Wave(this, SOFT);
+        place(m, floatWave, 42, 248, 240, 36);
+        timePosTv = tv("", 13, MUTED, false);
+        timePosTv.setGravity(Gravity.CENTER);
+        place(m, timePosTv, 0, 288, 324, 20);
+        View prev = circleIcon("skip_previous", 64, 32, 0), play = circleIcon("play_arrow", 72, 36, TEXT), next = circleIcon("skip_next", 64, 32, 0);
+        place(m, prev, 46, 322, 64, 64); place(m, play, 126, 318, 72, 72); place(m, next, 214, 322, 64, 64);
+        playIc = (ImageView) ((FrameLayout) play).getChildAt(0);
+        playIc.setColorFilter(BG);
+        prev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+        play.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        next.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
+        playerArt.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (Floating.radio(avChannel)) runFn("radio"); else openMusicApp(); } });
+        playerArt.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { showPlayerDiag(); return true; } });
+        ribbon = new Floating.Ribbon(this);
+        ribbon.setVisibility(View.GONE);
+        ribbon.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { playerArt.performClick(); } });
+        ribbon.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { showPlayerDiag(); return true; } });
+        place(m, ribbon, -10, 8, 344, 270);
+        renderTrack();
+        floatArt = null; floatTint = 0;
+        boolean show = musicShown();
+        m.setAlpha(show ? 1 : 0);
+        m.setVisibility(show ? View.VISIBLE : View.GONE);
+        floatVeil.setAlpha(show ? 1 : 0);
+    }
+
+    private Floating.Ribbon ribbon;
+
+    /** Suena algo que no dice qué es (CarPlay de algunas pantallas, una app sin título): sin nombres inventados, solo la cinta de luz. */
+    private boolean nameless() {
+        if (Floating.outside(avChannel)) return false;
+        return curTitle == null || curTitle.trim().length() == 0 || SDK >= 21 && MediaWatcher.ZLINK_SRC.equals(curSource);
+    }
+
+    private void paintNameless() {
+        if (ribbon == null || !floatHome || trackTv == null) return;
+        boolean no = nameless();
+        int v = no ? View.INVISIBLE : View.VISIBLE;
+        if ((ribbon.getVisibility() == View.VISIBLE) != no) {
+            ribbon.setVisibility(no ? View.VISIBLE : View.GONE);
+            playerArt.setVisibility(v); trackTv.setVisibility(v); artistTv.setVisibility(v); floatWave.setVisibility(v);
+        }
+        if (no) timePosTv.setText(wantsNotifAccess() ? I18n.t("Toca para ver la canción") : "");
+    }
+
+    private void buildFloatDock(float W) {
+        final int n = dockCount;
+        float step = Math.min(88, (W - 560) / n), x0 = (W - step * n) / 2;
+        final boolean appStyle = "apps".equals(prefs.getString("dock_style", "circle"));
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            String t = dockTarget(i);
+            Drawable app = t.startsWith("app:") ? appIcon(t.substring(4)) : appStyle ? fnAppIcon(t.substring(3)) : null;
+            FrameLayout b = new FrameLayout(this);
+            if (app != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageDrawable(app);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                b.addView(iv, new FrameLayout.LayoutParams((int) (42 * s), (int) (42 * s), Gravity.CENTER));
+            } else b.addView(circleIcon(dockFn(t.startsWith("fn:") ? t.substring(3) : dockDefault(i))[2], 60, 32, 0), new FrameLayout.LayoutParams((int) (60 * s), (int) (60 * s), Gravity.CENTER));
+            b.setContentDescription(dockName(i));
+            place(board, b, x0 + step * i, 522, step, 70);
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { runDock(idx); } });
+            b.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { dockMenu(idx, null); return true; } });
+        }
+    }
+
+    private void buildFloatTemps(float W) {
+        floatTl = tv("", 24, TEXT, false); floatTr = tv("", 24, TEXT, false);
+        floatTl.setGravity(Gravity.CENTER_VERTICAL); floatTr.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        place(board, floatTl, 36, 532, 150, 50); place(board, floatTr, W - 186, 532, 150, 50);
+        seatL = new Floating.Seat(this, TEXT, false); seatR = new Floating.Seat(this, TEXT, true);
+        place(board, seatL, 142, 540, 34, 34); place(board, seatR, W - 126, 540, 34, 34);
+        updateFloatTemps();
+    }
+
+    /** La temperatura elegida en cada lado: solo se muestra, StradaOS no maneja el clima. */
+    private void updateFloatTemps() {
+        if (!floatHome || floatTl == null) return;
+        Mtc.Car c = mtc == null ? null : mtc.car;
+        boolean on = c != null && c.clima == 1 && c.tempL >= 0;
+        floatTl.setText(on ? ClimaView.temp(c.tempL) : "");
+        if (on && floatTl.getCompoundDrawables()[0] == null) {
+            android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/air.png"));
+            d.setBounds(0, 0, (int) (26 * s), (int) (26 * s));
+            d.setColorFilter(MUTED, android.graphics.PorterDuff.Mode.SRC_IN);
+            floatTl.setCompoundDrawables(d, null, null, null);
+            floatTl.setCompoundDrawablePadding((int) (10 * s));
+        }
+        floatTr.setText(on ? ClimaView.temp(c.tempR) : "");
+        if (seatL != null && c != null) { seatL.set(c.seatL); seatR.set(c.seatR); }
+    }
+
+    /** ¿Suena algo? Cualquier app (Spotify, YouTube Music, archivos, Bluetooth) o la radio de la pantalla. */
+    private boolean musicWas;
+
+    private boolean musicOn() {
+        if (Floating.outside(avChannel)) return true;
+        if (playingState != null) return playingState;
+        boolean a = ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
+        long now = SystemClock.elapsedRealtime();
+        if (now < Beep.until) { musicSince = 0; return musicWas; }                 // un pitido nuestro no es música
+        if (!a) musicSince = 0; else if (musicSince == 0) musicSince = now;
+        // con una guía, lo que suena un momento es la voz diciendo el giro
+        return musicWas = a && now - musicSince > (Nav.active != null || GoogleNav.on() ? 9000 : 3500);
+    }
+
+    private boolean musicShown() { return showPlayer && arrivalView == null && navSearch == null && (musicOn() || musicAt > 0 && SystemClock.elapsedRealtime() - musicAt < MUSIC_STAY); }
+
+    private final Runnable floatTick = new Runnable() { public void run() {
+        if (!floatHome || floatMedia == null) return;
+        h.postDelayed(this, 1000);
+        if (!resumed) return;
+        try {
+            if (mtc != null && stateH != null) stateH.post(new Runnable() { public void run() {
+                final String ch = Floating.channel();
+                h.post(new Runnable() { public void run() { if (!ch.equals(avChannel)) { avChannel = ch; renderTrack(); } } });
+            }});
+            boolean on = musicOn();
+            if (on) musicAt = SystemClock.elapsedRealtime();
+            final boolean show = musicShown(), was = floatMedia.getVisibility() == View.VISIBLE && floatMedia.getTag() == null;
+            if (Floating.outside(avChannel) && (curTitle == null || Floating.radio(avChannel))) {
+                trackTv.setText(I18n.t(Floating.radio(avChannel) ? "Radio" : "Entrada de audio"));
+                artistTv.setText(I18n.t("Sonando en la pantalla"));
+                playIc.setImageBitmap(asset("ic/pause.png"));
+            }
+            Bitmap art = curTitle == null ? null : curArt != null ? curArt : coverArt;
+            if (art != floatArt || floatTint == 0) { floatArt = art; floatTint = Floating.accent(art); if (floatTint == 0) floatTint = 0xFF8FA6C8; floatVeil.glow(floatTint); }
+            int q = floatTint;
+            paintNameless();
+            if (ribbon != null) {
+                ribbon.play(on);
+                if (nameless() && (floatTint >>> 1) != (ribbon.tone >>> 1)) { floatTint = q = ribbon.tone; floatVeil.glow(q); }
+            }
+            homeTick();
+            floatWave.set(on, LIGHT ? FlowView.mix(q, 0xFF14141E, 0.45f) : FlowView.mix(q, 0xFFFFFFFF, 0.35f));
+            if (show == was) return;
+            final View m = floatMedia;
+            m.setTag(show ? null : "saliendo");
+            if (show) m.setVisibility(View.VISIBLE);
+            floatVeil.animate().alpha(show ? 1 : 0).setDuration(450);
+            m.animate().alpha(show ? 1 : 0).translationX(show ? 0 : 40 * s).setDuration(450).withEndAction(new Runnable() { public void run() { if (m.getTag() != null) m.setVisibility(View.GONE); } });
+        } catch (Throwable e) { Guard.log("Inicio sobre el mapa: " + e); }
+    }};
+
+    /** La primera vez: mapa inclinado y según tu dirección, y claro u oscuro según las luces del carro. */
+    private void floatFirst() {
+        if (prefs.getBoolean("home_float_init", false) || !Mtc.known(mtc.type)) return;
+        SharedPreferences.Editor e = prefs.edit().putBoolean("home_float_init", true).putString("theme", "lights");
+        if (!prefs.contains("map_tilt")) { e.putBoolean("map_tilt", true); LiveMapView.tilt3d = true; }
+        if (!prefs.contains("map_heading")) { e.putBoolean("map_heading", true); LiveMapView.headingUp = true; }
+        e.apply();
+        applyTheme(); applyAccent();
+    }
+
+    private int lightsWas = -1;
+
+    /** Aviso animado cuando se cambia el clima del carro; solo con StradaOS a la vista. */
+    private ClimaView climaPop;
+
+    private void showClima() {
+        if (!resumed || root == null || root.getWidth() == 0 || !prefs.getBoolean("mtc_climapop", true)) return;
+        if (climaPop == null || climaPop.getParent() != root) {
+            float k = climaScale();
+            climaPop = new ClimaView(this, k, Wheel.of(prefs.getString("mtc_wheel", "")), new ClimaView.Host() { public void gone() { if (climaPop != null) { root.removeView(climaPop); climaPop = null; } } });
+            root.addView(climaPop, new FrameLayout.LayoutParams(ClimaView.widthPx(k), ClimaView.heightPx(k), Gravity.CENTER));
+        }
+        climaPop.show(mtc.car);
+    }
+
+    private float climaScale() { return Math.min(uiS > 0 ? uiS : s, Math.min(root.getWidth() * 0.94f / 1240f, root.getHeight() * 0.80f / 430f)); }
+
+    /** El flujo de energía en la tarjeta del vehículo, en vez de la foto. */
+    private FlowView cardFlow;
+
+    private boolean flowInCard() { return mtc != null && Mtc.known(mtc.type) && prefs.getBoolean("mtc_card", true); }
+
+    private View newCardFlow() {
+        cardFlow = new FlowView(this, true);
+        if (SDK >= 21) {
+            cardFlow.setOutlineProvider(new android.view.ViewOutlineProvider() { public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 20 * s); } });
+            cardFlow.setClipToOutline(true);
+        }
+        cardFlow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openFlow(); } });
+        return cardFlow;
+    }
+
+    /** Luces, puertas, reversa y hacia dónde van las ruedas. */
+    private void outside(FlowView v) {
+        Mtc.Car c = mtc == null ? null : mtc.car;
+        if (c != null) v.outside(c.lights, c.high, c.reverse, c.doors, wheels, turn.curve());
+        if (c != null && v == cardFlow && car3d != null) car3d.set(c.doors, c.lights, !LIGHT, c.turn);
+        if (c != null) v.turnSignal(c.turn);
+    }
+
+    /** Carga de la batería híbrida según el escáner OBD; -1 si no hay escáner o el dato es viejo. */
+    private float hybridLevel() { return obdOn() && Obd.HYBRID.has() && SystemClock.elapsedRealtime() - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1; }
+
+    private void showCardFlow(Mtc.Car c, int st, float kmh) {
+        String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.reverse ? "Reversa" : Flow.title(st);
+        Units.load(prefs);
+        cardFlow.number(0, Float.isNaN(kmh) ? "--" : I18n.integer(Math.round(useMph() ? kmh / 1.609344f : kmh)), useMph() ? "mph" : "km/h");
+        cardFlow.number(1, Double.isNaN(c.range) ? "" : I18n.integer(Math.round(Units.to("km", (float) c.range))) + " " + Units.unit("km"), Double.isNaN(c.range) ? "" : I18n.t("Autonomía"));
+        cardFlow.level(hybridLevel());
+        // la señal dice lo que dice la de la calle: en Canadá, km/h aunque el velocímetro esté en millas
+        boolean mph = useMph(), posted = RoadInfo.metric;
+        int k = roadLimitKmh(), lim = posted ? k : limitShown(), nk = k > 0 ? RoadInfo.nextKmh : 0, nx = posted ? nk : limitRound(nk);
+        float sp = posted || !mph ? kmh : kmh / 1.609344f, extra = prefs.getInt("road_limit_margin", 5) * (posted && mph ? 1.609344f : 1);
+        cardFlow.limit(lim, lim > 0 && sp >= lim + extra - 0.5f, nx < lim ? nx : 0, posted && wLon < -50 ? FlowView.CANADA : posted || !mph ? FlowView.ROUND : FlowView.MPH, posted && mph && lim > 0 ? limitShown() + " mph" : "");
+        cardFlow.alarm(doorWarn.level);
+        outside(cardFlow);
+        cardFlow.set(st, I18n.t(t), "", kmh / 1.609344f, -1);
+    }
+
+    private DriveLog rec;
+    private String recCan;
+
+    private void recStop() { if (rec != null) { toast(I18n.t("Guardado en Descargas") + ": " + rec.name); rec.close(); } rec = null; recCan = null; }
+
+    private final Turn turn = new Turn();
+    private float wheels;
+
+    // ── Movimiento: el acelerómetro de la pantalla, si tiene (ver Motion) ──
+    private final Motion motion = new Motion();
+    private android.hardware.SensorManager motionSm;
+    private boolean motionHas;
+    private final android.hardware.SensorEventListener motionIn = new android.hardware.SensorEventListener() {
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            long now = SystemClock.elapsedRealtime();
+            float x = e.values[0], y = e.values[1], z = e.values[2];
+            if (e.sensor.getType() == android.hardware.Sensor.TYPE_GYROSCOPE) { turn.gyro(now, x, y, z); if (rec != null) rec.line(now, "Y " + x + " " + y + " " + z); return; }
+            motion.sensor(now, x, y, z);
+            turn.accel(now, x, y, z);
+            if (rec != null) rec.line(now, "A " + x + " " + y + " " + z);
+        }
+        public void onAccuracyChanged(android.hardware.Sensor x, int a) { }
+    };
+
+    private void startMotion() {
+        try {
+            motionSm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            android.hardware.Sensor x = motionSm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            motionHas = x != null && motionSm.registerListener(motionIn, x, 40000, h);
+            if (motionHas) { motion.load(prefs.getString("mtc_motion", "")); motion.progress(prefs.getString("mtc_motion_sum", "")); }
+            turn.sign = prefs.getInt("mtc_steer_sign", 1);
+            android.hardware.Sensor g = motionSm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE);
+            if (motionHas && g != null) motionSm.registerListener(motionIn, g, 40000, h);
+        } catch (Throwable e) { Guard.log("Acelerómetro: " + e); motionHas = false; }
+    }
+
+    private void saveMotion() {
+        if (motionHas && motion.ready()) prefs.edit().putString("mtc_motion", motion.save()).apply();
+        if (motionHas && motion.samples() > 5) prefs.edit().putString("mtc_motion_sum", motion.progress()).apply();
+        if (turn.sign != prefs.getInt("mtc_steer_sign", 1)) prefs.edit().putInt("mtc_steer_sign", turn.sign).apply();
+    }
+
+    private void stopMotion() {
+        if (!motionHas) return;
+        try { motionSm.unregisterListener(motionIn); } catch (Throwable ignored) { }
+        saveMotion();
+        motionHas = false;
+    }
+
+    // ── Computador de viaje (ver Trips): cuenta mientras StradaOS esté abierto, también detrás de otras apps ──
+    private Trips trips;
+    private TripDb tripDb;
+    private final Flow flowNow = new Flow();
+    private float tripKmh = Float.NaN;
+    private long tripFixAt, tripSavedAt, motionSavedAt;
+    private int tripN;
+    private TripsPanel tripsView;
+
+    /** La velocidad y, si está encendido «Guardar tus rutas» o «Destinos de costumbre», el lugar: se queda en esta pantalla. */
+    private final LocationListener tripGps = new LocationListener() {
+        public void onLocationChanged(Location l) { if (!l.hasSpeed()) return;
+            tripKmh = l.getSpeed() * 3.6f; tripFixAt = SystemClock.elapsedRealtime();
+            if (validLoc(l)) tripLoc = l;
+            if (rec != null) rec.line(tripFixAt, "G " + tripKmh);
+            turn.gps(tripFixAt, tripKmh / 1.609344f, l.hasBearing() ? l.getBearing() : Float.NaN);
+            if (motionHas) {
+                motion.gps(tripFixAt, tripKmh / 1.609344f);
+                if (tripFixAt - motionSavedAt > 60000) { motionSavedAt = tripFixAt; saveMotion(); }     // la pantalla se apaga sin avisar
+            }
+         }
+        public void onStatusChanged(String p, int st, Bundle e) { }
+        public void onProviderEnabled(String p) { }
+        public void onProviderDisabled(String p) { }
+    };
+
+    private final Runnable tripTick = new Runnable() { public void run() {
+        h.postDelayed(this, 100);
+        if (mtc == null || trips == null) return;
+        try {
+            long real = SystemClock.elapsedRealtime(), wall = System.currentTimeMillis();
+            float kmh = currentKmh();
+            // tripGps pide lecturas más seguidas que el resto de StradaOS: si la pantalla las da, van primero
+            if (!testKmhOn && tripFixAt > 0 && real - tripFixAt < 5000 && (Float.isNaN(kmh) || tripFixAt > lastFix && !(Obd.SPEED.has() && real - Obd.SPEED.at < 5000))) kmh = tripKmh;
+            Mtc.Car c = mtc.car;
+            int st = flowNow.tick(real, kmh, c.eco, motionHas ? motion.accel(real) : Float.NaN);
+            wheels = turn.tick(real, kmh / 1.609344f, c.reverse, c.wheel, motionHas ? motion.side(real) : Float.NaN);
+            doorTick(real, c.doors, kmh);
+            if (cardFlow != null && cardFlow.isShown()) showCardFlow(c, st, kmh);
+            if (rec != null) {
+                rec.line(real, "F " + kmh + " " + c.eco + " " + st + " " + (motionHas ? motion.accel(real) : Float.NaN) + " " + motion.fit() + " " + wheels);
+                String can = "21 " + c.raw21 + " | 24 " + c.raw24 + " | 29 " + c.raw29 + " | D1 " + c.rawD1 + " | trip " + c.trip + " avg " + c.avg + " range " + c.range;
+                if (!can.equals(recCan)) { recCan = can; rec.line(real, "C " + can); }
+                if (rec.over(real)) recStop();
+            }
+            if (++tripN % 3 != 0) return;       // lo demás, unas 3 veces por segundo
+            // sin una hora confiable (la pantalla recién encendida, antes del GPS o de internet) no se abren recorridos
+            if (wall < 1735689600000L) return;
+            trips.tick(SystemClock.uptimeMillis(), wall, kmh, st, c.frames > 0 && !Double.isNaN(c.trip), c.trip, c.avg, c.range);
+            placeTick(wall, real, kmh, st);
+            if (trips.refueled) {
+                trips.refueled = false;
+                saveTrips();
+                toast("Recarga detectada: «Desde la recarga» empieza de cero. Se puede deshacer en Viajes");
+            }
+            if (trips.dirty && real - tripSavedAt > 10000) saveTrips();
+            if (real - aliveAt > 60000) { aliveAt = real; prefs.edit().putLong("alive_at", wall).apply(); }     // para la bienvenida: ver maybeWelcomeAtBoot
+            arrivalTick(wall, real, kmh, c.doors);
+        } catch (Throwable e) { Guard.log("Viajes: " + e); }
+    }};
+
+    // ── Resumen al llegar (ver Arrival) ──
+    private Arrival arrival;
+    private ArrivalView arrivalView;
+    private long arrivalFirst, aliveAt;
+    private boolean arrivalStarted;
+
+    private void arrivalTick(long wall, long real, float kmh, int doors) {
+        if (arrivalView != null && kmh >= 8) arrivalView.leave();
+        if (welcome != null) { if (kmh >= 8) welcome.skip(); return; }
+        if (arrival == null) {
+            arrival = new Arrival();
+            arrival.shownId = prefs.getLong("arrival_id", -1);
+            arrival.shownKm = prefs.getFloat("arrival_km", 0);
+            arrivalFirst = real;
+        }
+        int k = arrival.doors(trips, wall, kmh, doors);
+        // recién encendida la pantalla: el recorrido que no se alcanzó a mostrar (se espera un momento a que todo esté dibujado)
+        if (k == Arrival.NO && !arrivalStarted && real - arrivalFirst > 5000) { arrivalStarted = true; k = arrival.start(trips, wall, kmh); }
+        if (k == Arrival.NO) return;
+        saveTrips();                     // la pantalla puede apagarse en cualquier momento
+        if (!prefs.getBoolean("mtc_arrival", true) || !resumed || root == null || root.getWidth() == 0 || settingsView != null || tripsView != null) return;
+        showArrival(k, wall, trips);
+    }
+
+    private void showArrival(int kind, long wall, Trips t) {
+        if (t == null || t.last() == null) return;
+        closeArrival();
+        if (t == trips) arrival.shown(t);
+        prefs.edit().putLong("arrival_id", arrival.shownId).putFloat("arrival_km", (float) arrival.shownKm).apply();
+        Units.load(prefs);
+        arrivalView = new ArrivalView(this, kind, t, wall, floatHome, clock24(), TEXT, SOFT, BG, new ArrivalView.Host() {
+            public void drives() { openTrips(); }
+            public void closed() { closeArrival(); }
+            public void replay() { Trips.Drive d = arrivalView == null ? null : arrivalView.trips.last(); closeArrival(); if (d != null) openReplay(d); }
+        });
+        arrivalView.replay = t == trips && hasTrack(t.last().id);
+        root.addView(arrivalView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closeArrival() {
+        if (arrivalView != null && root != null) root.removeView(arrivalView);
+        arrivalView = null;
+    }
+
+    private boolean clock24() {
+        String f = prefs.getString("clock", "auto");
+        return "24".equals(f) || "auto".equals(f) && android.text.format.DateFormat.is24HourFormat(this);
+    }
+
+    private void startTrips() {
+        if (trips == null) {
+            tripDb = new TripDb(this);
+            trips = tripDb.load();
+            pruneTracks();
+        }
+        try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200, 0, tripGps); } catch (Throwable ignored) { }
+        startMotion();
+        h.removeCallbacks(tripTick);
+        h.post(tripTick);
+    }
+
+    // ── Puerta abierta andando (ver DoorWarn) ──
+    private final DoorWarn doorWarn = new DoorWarn();
+
+    private void doorTick(long real, int doors, float kmh) {
+        if (!prefs.getBoolean("door_warn", true)) { doorWarn.level = 0; doorWarn.fine = false; if (floatNav != null) floatNav.warn(0, 0, false); return; }
+        doorWarn.tick(real, doors, kmh / 1.609344f);
+        if (floatNav != null) floatNav.warn(doorWarn.level, doors, doorWarn.fine);
+        if (!doorWarn.chime) return;
+        doorWarn.chime = false;
+        if (prefs.getBoolean("door_sound", true)) Beep.play(this, doorWarn.level == DoorWarn.FAST ? Beep.TWO : Beep.UP, 260);
+        if (!resumed || !floatHome) toast(DoorWarn.name(doors));                       // con otra app encima también se avisa
+    }
+
+    // ── Lugares de tus recorridos: rutas para volver a verlas (Track) y destinos de costumbre (Habits). Solo en esta pantalla ──
+    private final Track track = new Track();
+    private Habits habits;
+    private Location tripLoc, trackLoc;
+    private long habitAt, habitSaved;
+
+    /** Fuera de la copia de seguridad de Android: de verdad no salen de esta pantalla. */
+    private File placesDir() { return SDK >= 21 ? getNoBackupFilesDir() : getFilesDir(); }
+    private File tracksDir() { return new File(placesDir(), "tracks"); }
+    private File habitsFile() { return new File(placesDir(), "habits.txt"); }
+    private Habits habits() { if (habits == null) { habits = new Habits(); habits.load(habitsFile()); } return habits; }
+
+    private void placeTick(long wall, long real, float kmh, int st) {
+        Location l = tripLoc;
+        if (l == null || l == trackLoc || real - tripFixAt > 3000 || !trips.driving(wall)) return;
+        if (l.hasAccuracy() && l.getAccuracy() > 60) return;
+        trackLoc = l;
+        long id = trips.last().id;
+        try { if (prefs.getBoolean("trip_routes", true)) track.add(tracksDir(), id, wall, l.getLatitude(), l.getLongitude(), Float.isNaN(kmh) ? 0 : kmh, st); }
+        catch (Throwable e) { track.close(); Guard.log("Rutas: " + e); }
+        if (prefs.getBoolean("smart_dest", true) && real - habitAt > 4000) { habitAt = real; habits().at(id, wall, l.getLatitude(), l.getLongitude()); }
+        if (real - habitSaved > 45000) { habitSaved = real; savePlaces(); }
+    }
+
+    private void savePlaces() {
+        try { track.flush(); } catch (Throwable e) { Guard.log("Rutas: " + e); }
+        if (habits == null || !habits.dirty) return;
+        final String s = habits.text();
+        final File f = habitsFile();
+        new Thread(new Runnable() { public void run() { synchronized (Habits.class) { try { Habits.write(f, s); } catch (Throwable e) { Guard.log("Destinos: " + e); } } } }).start();
+    }
+
+    private static final int[] KEEP = {30, 90, 365};
+
+    private void pruneTracks() {
+        final File d = tracksDir();
+        final int days = KEEP[Math.max(0, Math.min(2, prefs.getInt("trip_keep", 1)))];
+        new Thread(new Runnable() { public void run() { Track.prune(d, System.currentTimeMillis(), days); } }).start();
+    }
+
+    /** Cómo se llama ese lugar para ti; "" si no se sabe. */
+    private String placeName(double la, double lo) {
+        for (String k : new String[]{"nav_home", "nav_work"}) { Nav.Place p = Nav.savedPlace(this, k); if (p != null && Habits.dist(p.lat, p.lon, la, lo) < 260) return I18n.t("nav_home".equals(k) ? "Casa" : "Trabajo"); }
+        List<Nav.Place> l = new ArrayList<Nav.Place>(Nav.favorites(this));
+        l.addAll(Nav.recents(this));
+        for (Nav.Place p : l) if (p.name != null && Habits.dist(p.lat, p.lon, la, lo) < 200) return p.name;
+        return "";
+    }
+
+    // ── Una propuesta al salir: a dónde sueles ir a esta hora, o el resumen del año ──
+    private long smartFor = -2, smartAsked, offerId = -3;
+    private double[] smartAt;
+    private Nav.Route smartRoute;
+
+    /** Cada segundo con el inicio a la vista. */
+    private void homeTick() {
+        proposeTick();
+        mapTick();
+        paintFloatNav();
+    }
+
+    private long mapAt;
+    private int mapOut;
+    private boolean mapBusy;
+
+    /**
+     * Con varios mapas descargados (Pennsylvania, New York, Ontario…) usa el que tiene calles donde estás. Los rectángulos de los
+     * estados se pisan, así que no basta con mirar los límites: se buscan calles de verdad alrededor.
+     */
+    private void mapTick() {
+        long now = SystemClock.elapsedRealtime();
+        if (mapBusy || now - mapAt < 15000 || lastFix == 0 || Double.isNaN(wLat) || navSearch != null || replayView != null || !prefs.getBoolean("map_switch", true)) return;
+        mapAt = now;
+        final OfflineMap cur = LiveMapView.fileMap;
+        if (cur == null || cur.file == null) return;
+        final double la = wLat, lo = wLon;
+        mapBusy = true;
+        new Thread(new Runnable() { public void run() {
+            File to = null;
+            try {
+                if (hasRoads(cur, la, lo)) mapOut = 0;
+                else if (++mapOut >= 2) {                                   // dos veces seguidas: no por un parque grande
+                    mapOut = 0;
+                    java.util.LinkedHashSet<File> l = new java.util.LinkedHashSet<File>();
+                    for (File d : new File[]{cur.file.getParentFile(), MapDownload.folder(Main.this), android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)}) {
+                        File[] fs = d == null ? null : d.listFiles();
+                        if (fs != null) for (File f : fs) if (f.getName().endsWith(".map") && !f.equals(cur.file)) l.add(f);
+                    }
+                    for (File f : l) {
+                        OfflineMap m = null;
+                        try { m = OfflineMap.open(f); if (hasRoads(m, la, lo)) { to = f; break; } }
+                        catch (Throwable e) { /* a medio descargar o de otra cosa */ }
+                        finally { if (m != null) m.close(); }
+                    }
+                }
+            } catch (Throwable e) { Guard.log("Mapas: " + e); }
+            final File f = to;
+            h.post(new Runnable() { public void run() {
+                mapBusy = false;
+                if (f == null || LiveMapView.fileMap != cur) return;
+                prefs.edit().putString("map_file", f.getAbsolutePath()).apply();
+                LiveMapView.loadFile(Main.this);
+                LiveMapView.redrawAll();
+                if (LiveMapView.fileMap != null) toast(I18n.t("Mapa") + ": " + LiveMapView.fileMap.name.replace(".map", "").replace('-', ' '));
+            }});
+        }}, "StradaMapas").start();
+    }
+
+    private static boolean hasRoads(OfflineMap m, double la, double lo) throws java.io.IOException { return m.contains(la, lo) && !m.namedWaysNear(la, lo, 2500).isEmpty(); }
+
+    private void proposeTick() {
+        if (floatNav == null || trips == null) return;
+        long wall = System.currentTimeMillis();
+        float kmh = currentKmh();
+        Trips.Drive d = trips.last();
+        long id = d == null ? -1 : d.id;
+        boolean busy = navSearch != null || arrivalView != null || Nav.active != null || GoogleNav.on() || welcome != null || replayView != null || yearView != null || kmh >= 16;
+        if (busy) {
+            if (kmh >= 16 && floatNav.offered() != null) smartFor = id;
+            floatNav.offer(null);
+            return;
+        }
+        // recién salido o parqueado hace rato; en un semáforo a mitad de camino no
+        if (d != null && wall - d.to < 180000 && d.total().km > 0.4) { if (floatNav.offered() != null) floatNav.offer(null); return; }
+        if (floatNav.offered() != null || smartFor == id && id != -1 || Double.isNaN(wLat)) return;
+        if (wall - smartAsked < 60000 && offerId == id) return;
+        smartAsked = wall; offerId = id;
+        final Habits.Guess g = prefs.getBoolean("smart_dest", true) ? habits().guess(wLat, wLon, wall) : null;
+        if (g != null) { propose(g, id); return; }
+        yearOffer(wall);
+    }
+
+    private void propose(final Habits.Guess g, final long id) {
+        final Nav.Place p = Nav.pointPlace(g.lat, g.lon);
+        String n = placeName(g.lat, g.lon);
+        p.name = n.length() > 0 ? n : I18n.t("Tu destino de siempre");
+        java.util.ArrayList<Nav.Place> l = new java.util.ArrayList<Nav.Place>();
+        l.add(p);
+        final FloatNav.Offer o = new FloatNav.Offer();
+        o.title = p.name; o.button = I18n.t("Ir"); o.what = p; o.sub = I18n.t("Sueles ir a esta hora");
+        smartRoute = null;
+        floatNav.offer(o);                                  // ya; el tiempo se agrega cuando esté la ruta
+        Nav.fetchRoutes(this, wLat, wLon, l, false, new Nav.RoutesCb() { public void onRoutes(List<Nav.Route> r, String error) {
+            if (floatNav == null || floatNav.offered() != o || r == null || r.isEmpty()) return;
+            smartRoute = r.get(0);
+            o.sub = Math.max(1, Math.round(smartRoute.totalDurS / 60)) + " min  ·  " + I18n.t("llegas a las") + " " + Nav.fmtClockEta(Main.this, smartRoute.totalDurS);
+            floatNav.invalidate();
+        }});
+    }
+
+    private void yearOffer(long wall) {
+        int y = YearStats.season(wall);
+        if (y == 0 || prefs.getInt("year_seen", 0) >= y || !YearStats.of(trips, y).enough()) return;
+        FloatNav.Offer o = new FloatNav.Offer();
+        o.star = true; o.title = I18n.t("Tu") + " " + y; o.sub = I18n.t("El resumen del año está listo"); o.button = I18n.t("Ver"); o.what = y;
+        floatNav.offer(o);
+    }
+
+    private void smartOff() {
+        FloatNav.Offer o = floatNav.offered();
+        if (o != null && o.what instanceof Integer) prefs.edit().putInt("year_seen", (Integer) o.what).apply();
+        smartFor = trips == null || trips.last() == null ? -1 : trips.last().id;
+        smartAsked = System.currentTimeMillis() + 3600000L;                 // sin recorridos aún: tampoco insiste
+        floatNav.offer(null);
+    }
+
+    private void takeOffer() {
+        FloatNav.Offer o = floatNav.offered();
+        Nav.Route r = smartRoute;
+        smartOff();
+        if (o == null) return;
+        if (o.what instanceof Integer) { openYear((Integer) o.what); return; }
+        Nav.Place p = (Nav.Place) o.what;
+        if (prefs.getBoolean("guide_google", false) && installed(GoogleNav.PKG)) { googleGo(p, null); return; }
+        if (r == null) { startInternalNav(p); return; }
+        Nav.altRoutes = null;
+        Nav.savedHeadingUp = prefs.getBoolean("map_heading", false);
+        activateChosenRoute(r);
+        paintFloatNav();
+    }
+
+    // ── ¿Alcanza la gasolina? (ver FuelPlan) ──
+    private static final int[] FUEL_MARGIN = {0, 20, 30, 50};            // millas
+
+    /** Km que deben quedar al llegar; 0 = no revisar. */
+    private double fuelMargin() { return FUEL_MARGIN[Math.max(0, Math.min(3, prefs.getInt("fuel_margin", 2)))] * 1.609344; }
+
+    private void fuelStops(final Nav.Route r, final double km, final NavSearch.StationsCb cb) {
+        final OfflineMap fm = LiveMapView.fileMap;
+        final double[] all = r.pts;
+        if (fm == null || all == null) { cb.on(null); return; }
+        new Thread(new Runnable() { public void run() {
+            final List<FuelPlan.Station> out = new ArrayList<FuelPlan.Station>();
+            try {
+                double run = 0, from = km > 200 ? km - 130 : 0, a = 99, b = -99, c = 999, d = -999, at = 0;
+                int end = 2;
+                java.util.HashSet<String> seen = new java.util.HashSet<String>();
+                long until = SystemClock.elapsedRealtime() + 9000;
+                for (int i = 0; i + 1 < all.length && run <= km; i += 2) {
+                    if (i > 0) run += Habits.dist(all[i - 2], all[i - 1], all[i], all[i + 1]) / 1000;
+                    end = i + 2;
+                    if (run >= from) { a = Math.min(a, all[i]); b = Math.max(b, all[i]); c = Math.min(c, all[i + 1]); d = Math.max(d, all[i + 1]); }
+                    boolean last = i + 3 >= all.length || run >= km;
+                    if (b < a || run - at < 5 && !last) continue;
+                    at = run;
+                    for (FuelPlan.Station s : fm.fuelIn(a - 0.013, c - 0.017, b + 0.013, d + 0.017)) if (seen.add(s.lat + "," + s.lon)) out.add(s);
+                    a = 99; b = -99; c = 999; d = -999;
+                    if (SystemClock.elapsedRealtime() > until) break;
+                }
+                FuelPlan.along(java.util.Arrays.copyOf(all, end), out, 1.6);
+            } catch (Throwable e) { Guard.log("Gasolineras: " + e); }
+            h.post(new Runnable() { public void run() { cb.on(out); } });
+        }}, "StradaFuel").start();
+    }
+
+    // ── Volver a ver un recorrido, y el resumen del año ──
+    private ReplayView replayView;
+    private YearView yearView;
+
+    private boolean hasTrack(long id) { return Track.file(tracksDir(), id).length() > 12 + 15 * 20; }
+
+    private void openReplay(final Trips.Drive d) {
+        try { track.flush(); } catch (Throwable ignored) { }
+        final File f = Track.file(tracksDir(), d.id);
+        new Thread(new Runnable() { public void run() {
+            Track.Points p = null;
+            try { p = Track.read(f); } catch (Throwable e) { Guard.log("Rutas, leer: " + e); }
+            final Track.Points q = p;
+            h.post(new Runnable() { public void run() { if (q == null) toast("De este recorrido no hay ruta guardada"); else showReplay(d, q); } });
+        }}).start();
+    }
+
+    private void showReplay(Trips.Drive d, Track.Points q) {
+        if (root == null) return;
+        closeReplay();
+        Units.load(prefs);
+        String a = placeName(q.la[0], q.lo[0]), b = placeName(q.la[q.n - 1], q.lo[q.n - 1]);
+        java.text.DateFormat hm = I18n.sdf(clock24() ? "HH:mm" : "h:mm a");
+        String day = I18n.sdf("en".equals(I18n.lang) ? "EEEE, MMM d" : "EEEE d MMM").format(new java.util.Date(d.from));
+        day = day.substring(0, 1).toUpperCase(I18n.loc) + day.substring(1);
+        String when = hm.format(new java.util.Date(d.from)) + " – " + hm.format(new java.util.Date(d.to));
+        boolean named = a.length() > 0 && b.length() > 0 && !a.equals(b);
+        replayView = new ReplayView(this, LiveMapView.fileMap, q, d.total(), named ? a + "  →  " + b : day, named ? day + ", " + when : when, a, b, hm, new ReplayView.Host() { public void close() { closeReplay(); } });
+        root.addView(replayView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closeReplay() { if (replayView != null && root != null) root.removeView(replayView); replayView = null; }
+
+    private void openYear(final int year) {
+        final YearStats y = YearStats.of(trips, year);
+        prefs.edit().putInt("year_seen", Math.max(year, prefs.getInt("year_seen", 0))).apply();
+        final File f = y.longest == null ? null : Track.file(tracksDir(), y.longest.id);
+        new Thread(new Runnable() { public void run() {
+            Track.Points p = null;
+            try { if (f != null && f.exists()) p = Track.read(f); } catch (Throwable ignored) { }
+            final Track.Points q = p;
+            h.post(new Runnable() { public void run() { showYear(y, q); } });
+        }}).start();
+    }
+
+    private void showYear(YearStats y, Track.Points way) {
+        if (root == null) return;
+        closeYear();
+        Units.load(prefs);
+        int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
+        yearView = new YearView(this, y, way, System.currentTimeMillis(), CAR_RGB[cc], RED, new YearView.Host() { public void close() { closeYear(); } });
+        root.addView(yearView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closeYear() { if (yearView != null && root != null) root.removeView(yearView); yearView = null; }
+
+    private void saveTrips() {
+        tripSavedAt = SystemClock.elapsedRealtime();
+        if (trips != null && tripDb != null) tripDb.save(trips);
+    }
+
+    private void stopTrips() {
+        recStop();
+        h.removeCallbacks(tripTick);
+        try { lm.removeUpdates(tripGps); } catch (Throwable ignored) { }
+        stopMotion();
+        if (trips != null && trips.dirty) saveTrips();
+        savePlaces();
+        track.close();
+    }
+
+    private void openTrips() {
+        if (trips == null || root == null) { openFlow(); return; }
+        if (settingsView != null) closeSettings();
+        closeDrawer();
+        closeTrips();
+        Units.load(prefs);
+        tripsView = new TripsPanel(this, uiS > 0 ? uiS : s, vertical, clock24(), new TripsPanel.Host() {
+            public Trips trips() { return trips; }
+            public void save() { saveTrips(); }
+            public void close() { closeTrips(); }
+            public boolean hasTrack(long id) { return Main.this.hasTrack(id); }
+            public void replay(Trips.Drive d) { openReplay(d); }
+            public boolean hasYear() { return YearStats.of(trips, Calendar.getInstance().get(Calendar.YEAR)).enough(); }
+            public void year() { openYear(Calendar.getInstance().get(Calendar.YEAR)); }
+            public boolean routes() { return prefs.getBoolean("trip_routes", true); }
+        });
+        root.addView(tripsView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closeTrips() {
+        if (tripsView != null) root.removeView(tripsView);
+        tripsView = null;
+    }
+
+    // Flujo de energía (híbridos): pantalla completa con el carro animado (ver Flow y FlowPanel)
+    private FlowPanel flow;
+
+    private void openFlow() {
+        if (mtc == null || !Mtc.known(mtc.type)) {
+            settingsSub = null;
+            showSettings(C_VEHICLE);
+            toast("Enciende «Datos del carro» en Equipo");
+            return;
+        }
+        if (settingsView != null) closeSettings();
+        closeDrawer();
+        closeFlow();
+        Units.load(prefs);
+        flow = new FlowPanel(this, uiS > 0 ? uiS : s, new FlowPanel.Source() {
+            public float kmh() { return currentKmh(); }
+            public Mtc.Car car() { return mtc == null ? null : mtc.car; }
+            public int state() { return flowNow.state(); }
+            public boolean feels() { return motionHas && motion.ready(); }
+            public Trips trips() { return trips; }
+            public void outside(FlowView v) { Main.this.outside(v); }
+            public void openTrips() { Main.this.openTrips(); }
+            public void close() { closeFlow(); }
+        });
+        // lo de abajo (el inicio, el mapa) no se ve: escondido deja de dibujarse y la pantalla trabaja menos
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View v = root.getChildAt(i);
+            if (v.getVisibility() == View.VISIBLE) { v.setVisibility(View.INVISIBLE); flowHid.add(v); }
+        }
+        root.addView(flow, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private final List<View> flowHid = new ArrayList<View>();
+
+    private void closeFlow() {
+        if (flow != null) root.removeView(flow);
+        flow = null;
+        for (View v : flowHid) v.setVisibility(View.VISIBLE);
+        flowHid.clear();
+    }
+
+    /** «550 mi · 19,4 mpg · Viaje A 1,4 mi · A/C 3», en las unidades de StradaOS. */
+    private String mtcText(boolean all) {
+        Mtc.Car c = mtc.car;
+        Units.load(prefs);
+        List<String> l = new ArrayList<String>();
+        if (!Double.isNaN(c.range) && (all || prefs.getBoolean("mtc_range", true)))
+            l.add(I18n.integer(Math.round(Units.to("km", (float) c.range))) + " " + Units.unit("km"));
+        if (!Double.isNaN(c.avg) && (all || prefs.getBoolean("mtc_avg", true)))
+            l.add(String.format(I18n.num, "%.1f", Units.to("L/100 km", (float) c.avg)) + " " + Units.unit("L/100 km"));
+        if (!Double.isNaN(c.trip) && (all || prefs.getBoolean("mtc_trip", false)))
+            l.add(I18n.t("Viaje A") + " " + String.format(I18n.num, "%.1f", Units.to("km", (float) c.trip)) + " " + Units.unit("km"));
+        if (c.clima == 1 && (all || prefs.getBoolean("mtc_clima", false)))
+            l.add(I18n.t(c.ac ? "A/C" : "Ventilador") + " " + c.fan);
+        return android.text.TextUtils.join("  ·  ", l);
+    }
+
+    private void mtcToggle(LinearLayout eq, String title, String sub, final String key, boolean def) {
+        toggle(eq, title, sub, prefs.getBoolean(key, def), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean(key, i == 1).apply(); updateCarData(); showSettings(settingsCat);
+        }});
+    }
+
+    /** Ajustes → Tu vehículo → Equipo, con una pantalla Microntek / HCT. */
+    private void mtcSettings(LinearLayout eq) {
+        toggle(eq, "Datos del carro", "Elige qué datos del carro se ven arriba, junto al Wi-Fi",
+            prefs.getBoolean("mtc_data", false), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("mtc_data", i == 1).apply();
+                if (i == 1) startMtc(); else stopMtc();
+                rebuild(); showSettings(settingsCat);
+            }});
+        if (mtc == null) return;
+        if (!Mtc.known(mtc.type)) {
+            row(eq, "Lectura actual", "StradaOS todavía no sabe leer esta caja CAN",
+                mtc.type < 0 ? I18n.t("Sin datos") : "CAN " + mtc.type, null);
+            return;
+        }
+        mtcToggle(eq, "Autonomía", "Lo que calcula el carro con el combustible que queda", "mtc_range", true);
+        mtcToggle(eq, "Consumo promedio", "El del viaje A, igual al del tablero", "mtc_avg", true);
+        mtcToggle(eq, "Viaje A", "La distancia del viaje A del tablero", "mtc_trip", false);
+        mtcToggle(eq, "Climatización", "Si el A/C está encendido y el nivel del ventilador", "mtc_clima", false);
+        toggle(eq, "Todo sobre el mapa", "El mapa llena el inicio; el carro y la música flotan encima, sin cuadros", prefs.getBoolean("home_float", true), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean("home_float", i == 1).apply(); rebuild(); showSettings(settingsCat);
+        }});
+        if (floatHome) {
+            toggle(eq, "Carro en 3D al abrir una puerta", "Gira hacia el lado de la puerta y la abre", prefs.getBoolean("car_3d", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("car_3d", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
+            segmented(eq, "Color del carro en 3D", "Colores del Accord 2018 a 2022", new String[]{"Gris", "Blanco", "Negro", "Plata", "Rojo", "Azul"}, prefs.getInt("car_color", 0), new IntCb() { public void on(int i) { prefs.edit().putInt("car_color", i).apply(); rebuild(); } });
+        }
+        toggle(eq, "Flujo de energía en la tarjeta del vehículo", "El carro en vivo con la velocidad, en vez de la foto. Tócalo para verlo grande", prefs.getBoolean("mtc_card", true), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean("mtc_card", i == 1).apply(); rebuild(); showSettings(settingsCat);
+        }});
+        mtcToggle(eq, "Resumen al llegar", "Al abrir tu puerta después de manejar: distancia, consumo, tiempo y cuánto anduvo la batería", "mtc_arrival", true);
+        mtcToggle(eq, "Guardar tus rutas", "Para volver a ver un recorrido desde el resumen o en Viajes. Se quedan en esta pantalla", "trip_routes", true);
+        if (prefs.getBoolean("trip_routes", true))
+            segmented(eq, "Guardar las rutas por", "Después se borran solas", new String[]{"30 días", "90 días", "1 año"}, prefs.getInt("trip_keep", 1), new IntCb() { public void on(int i) { prefs.edit().putInt("trip_keep", i).apply(); pruneTracks(); showSettings(settingsCat); }});
+        mtcToggle(eq, "Destinos de costumbre", "Aprende a dónde vas y a qué hora, y te lo propone al salir. Se queda en esta pantalla", "smart_dest", true);
+        row(eq, "Borrar rutas y destinos aprendidos", "No borra las distancias ni los consumos", null, new Runnable() { public void run() {
+            new TB(Main.this, dlg()).setTitle("Borrar rutas y destinos aprendidos").setMessage("No se puede deshacer").setPositiveButton("Borrar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                track.close(); Track.prune(tracksDir(), System.currentTimeMillis(), 0);
+                habits = new Habits(); habitsFile().delete();
+                toast("Borrado");
+            }}).setNegativeButton("Cancelar", null).show();
+        }});
+        segmented(eq, "¿Alcanza la gasolina?", "Al elegir una ruta avisa si al llegar quedaría menos de esto", new String[]{"No revisar", "20 mi", "30 mi", "50 mi"}, prefs.getInt("fuel_margin", 2), new IntCb() { public void on(int i) { prefs.edit().putInt("fuel_margin", i).apply(); showSettings(settingsCat); }});
+        mtcToggle(eq, "Puerta abierta al andar", "El carro muestra cuál es; pasa a rojo a más de 10 mph", "door_warn", true);
+        if (prefs.getBoolean("door_warn", true)) mtcToggle(eq, "Sonido de puerta abierta", "Un aviso al empezar y repetido si vas rápido", "door_sound", true);
+        mtcToggle(eq, "Aviso al cambiar el clima", "Una animación con la temperatura, el ventilador, el A/C y por dónde sale el aire", "mtc_climapop", true);
+        if (prefs.getBoolean("mtc_climapop", true))
+            if (Wheel.ALL.length > 1) choice(eq, "Volante", "El que se ve en la animación del clima", Wheel.names(), Wheel.index(prefs.getString("mtc_wheel", "")), new IntCb() { public void on(int i) {
+                prefs.edit().putString("mtc_wheel", Wheel.ALL[i].id).apply(); showSettings(settingsCat);
+            }});
+        row(eq, "Flujo de energía", "Para híbridos: el motor, la batería y las ruedas en vivo. También con un botón de la barra", null,
+            new Runnable() { public void run() { openFlow(); } });
+        row(eq, "Viajes", "Este recorrido, desde la recarga, viajes A y B, el mes y todo", null, new Runnable() { public void run() { openTrips(); } });
+        String now = mtcText(true);
+        row(eq, "Sensor de movimiento", "Hace que el flujo de energía reaccione antes. Aprende solo en un par de minutos andando",
+            I18n.t(!motionHas ? "No tiene" : motion.ready() ? "En uso" : "Aprendiendo") + (motionHas ? " · " + Math.round(motion.fit() * 100) + " % · " + motion.samples() : ""),
+            new Runnable() { public void run() { showSettings(settingsCat); } });
+        toggle(eq, "Grabar un recorrido", "Para ajustar la animación: guarda en Descargas el consumo, la velocidad y los sensores. Nunca el lugar. Se para solo a la hora", rec != null, new IntCb() { public void on(int i) {
+            if (i == 1) { DriveLog d = new DriveLog(); if (d.open(Main.this, SystemClock.elapsedRealtime())) { rec = d; recCan = null; } else toast("No se pudo crear el archivo"); }
+            else recStop();
+            showSettings(settingsCat);
+        }});
+        row(eq, "Señales del carro", "En vivo: luces, reversa, volante, puertas y clima, para comprobar qué significa cada una", null, new Runnable() { public void run() { watchSignals(); } });
+        row(eq, "Lectura actual", "La caja CAN manda los datos cuando cambian: pueden tardar hasta que el carro se mueva",
+            now.length() > 0 ? now : I18n.t("Esperando datos"), new Runnable() { public void run() { showSettings(settingsCat); } });
+    }
+
+    private void watchSignals() {
+        final TextView t = new TextView(this);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 20 * (uiS > 0 ? uiS : s));
+        int p = (int) (24 * s);
+        t.setPadding(p, p, p, p);
+        t.setLineSpacing(0, 1.3f);
+        final android.app.AlertDialog d = new android.app.AlertDialog.Builder(this).setTitle(I18n.t("Señales del carro")).setView(t).setPositiveButton(I18n.t("Cerrar"), null).show();
+        h.post(new Runnable() { public void run() {
+            if (!d.isShowing() || mtc == null) return;
+            t.setText(mtcSignals());
+            h.postDelayed(this, 200);
+        }});
+    }
+
+    private String mtcSignals() {
+        Mtc.Car c = mtc.car;
+        String on = I18n.t("Encendidas"), off = I18n.t("Apagadas");
+        return I18n.t("Luces") + ": " + (c.lights < 0 ? "?" : c.lights == 1 ? on : off) + "  ·  " + I18n.t("Altas") + ": " + (c.high ? on : off) + "  ·  " + I18n.t("Reversa") + ": " + I18n.t(c.reverse ? "Sí" : "No") + "\n" + I18n.t("Puertas") + ": " + (c.doors == 0 ? I18n.t("Cerradas") : Integer.toBinaryString(c.doors)) + "  ·  " + I18n.t("Ventilador") + ": " + c.fan + "  ·  " + I18n.t("Aire") + ": " + (c.up ? "↑ " : "") + (c.mid ? "→ " : "") + (c.down ? "↓" : "")
+            + "\n" + I18n.t("Volante") + ": " + (Float.isNaN(c.wheel) ? "—" : Math.round(c.wheel * turn.sign) + "°") + "  ·  " + I18n.t("Giroscopio") + ": " + I18n.t(turn.hasGyro() ? "Sí" : "No")
+            + "\n21: " + c.raw21 + "\n24: " + c.raw24 + "  ·  D1: " + c.rawD1 + "  ·  29: " + c.raw29;
+    }
+
     /** Datos del carro en la barra de arriba, a la izquierda de los íconos de Wi-Fi y Bluetooth. */
     private void addCarData(LinearLayout bar) {
         carDataTv = tv("", 15, TEXT, true);
         carDataTv.setPadding(0, 0, (int) (12 * s), 0);
+        carDataTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (mtc != null) openFlow(); } });
         bar.addView(carDataTv);
         updateCarData();
     }
@@ -17698,6 +18944,7 @@ public class Main extends Activity {
 
     /** all = true: todo lo que llegó, aunque no se muestre en el inicio (para Ajustes). */
     private String carDataText(boolean all) {
+        if (mtc != null) return mtcText(all);
         if (fyt == null) return "";
         StringBuilder b = new StringBuilder();
         if (fyt.hasVolt() && (all || prefs.getBoolean("fyt_volt", false)))
@@ -18887,16 +20134,19 @@ public class Main extends Activity {
         }
         // Equipo: marca de la pantalla. Automático detecta FYT (com.syu.ms); con FYT se ofrecen las luces y los datos del carro
         LinearLayout eq = section(body, "Equipo");
-        final String[] hws = {"auto", "generic", "fyt"};
+        final String[] hws = {"auto", "generic", "fyt", "mtc"};
         boolean det = Fyt.detect(this);
         String detTxt = det ? I18n.t("Detectada:") + " FYT" + (Fyt.platform().length() > 0 ? " · " + Fyt.platform() : "")
+                : Mtc.detect(this) ? I18n.t("Detectada:") + " Microntek / HCT"
                 : I18n.t("No se detectó una marca con funciones propias");
-        segmented(eq, "Marca de la pantalla", detTxt, new String[]{"Auto", "Genérica", "FYT"},
+        segmented(eq, "Marca de la pantalla", detTxt, new String[]{"Auto", "Genérica", "FYT", "Microntek"},
             Math.max(0, java.util.Arrays.asList(hws).indexOf(prefs.getString("hw", "generic"))), new IntCb() { public void on(int i) {
                 prefs.edit().putString("hw", hws[i]).apply();
                 stopFyt(); startFyt();
+                stopMtc(); startMtc();
                 applyThemeNow(); applyAccent(); rebuild(); showSettings(settingsCat);   // «Sistema» pasa a seguir (o no) las luces
             }});
+        if (mtcOn()) mtcSettings(eq);
         if (fytOn()) {
             toggle(eq, "Datos del carro", "Elige qué datos del carro se ven arriba, junto al Wi-Fi",
                 prefs.getBoolean("fyt_data", false), new IntCb() { public void on(int i) {
@@ -19000,11 +20250,12 @@ public class Main extends Activity {
     private void catLook(LinearLayout body) {
         LinearLayout c = section(body, "Tema");
         String t = prefs.getString("theme", "dark");
-        final String[] themes = {"dark", "light", "auto", "system"};
+        final boolean byLights = mtc != null && Mtc.known(mtc.type);
+        final String[] themes = byLights ? new String[]{"dark", "light", "auto", "system", "lights"} : new String[]{"dark", "light", "auto", "system"};
         final boolean fy = fytOn();
-        segmented(c, "Modo", fy ? "Auto: por horario. Sistema: sigue las luces del carro (pantalla FYT)"
+        segmented(c, "Modo", byLights ? "Luces: oscuro con las luces del carro encendidas, claro con ellas apagadas" : fy ? "Auto: por horario. Sistema: sigue las luces del carro (pantalla FYT)"
                 : "Auto: por horario. Sistema: sigue el modo oscuro de la pantalla (algunas lo cambian al encender las luces)",
-            new String[]{"Oscuro", "Claro", "Auto", "Sistema"},
+            byLights ? new String[]{"Oscuro", "Claro", "Auto", "Sistema", "Luces"} : new String[]{"Oscuro", "Claro", "Auto", "Sistema"},
             Math.max(0, java.util.Arrays.asList(themes).indexOf(t)), new IntCb() { public void on(int i) {
                 prefs.edit().putString("theme", themes[i]).apply();
                 applyThemeNow(); applyAccent(); rebuild(); showSettings(settingsCat);
@@ -19443,7 +20694,7 @@ public class Main extends Activity {
         themeBanner(body);
         final String tid = themeId();
         LinearLayout lay = section(body, "Diseño de la barra");
-        if (tid == null)
+        if (tid == null && !floatHome)
             segmented(lay, "Barra de botones", "Lateral: los botones van al costado y todo se ve más grande en pantallas bajas como 1280×480. Oculta: el botón Apps va arriba", new String[]{"Normal", "Compacta", "Lateral", "Oculta"},
                 noDock ? 3 : sideDock ? 2 : compactDock ? 1 : 0, new IntCb() { public void on(int i) {
                     prefs.edit().putString("dock_mode", i == 3 ? "none" : i == 2 ? "side" : i == 1 ? "compact" : "normal").apply(); rebuild();
@@ -19451,7 +20702,7 @@ public class Main extends Activity {
         else
             // 2.42: los temas premium no tienen barra compacta ni lateral (cada uno tiene la suya): solo se ve o se oculta.
             // Al volver a mostrarla se conserva la compacta o la lateral que se usaba con el diseño clásico.
-            segmented(lay, "Barra de botones", "Con un tema premium, la barra se ve o se oculta. El lado está aquí debajo si el tema lo permite",
+            segmented(lay, "Barra de botones", floatHome ? "Al ocultarla, el botón Apps queda arriba" : "Con un tema premium, la barra se ve o se oculta. El lado está aquí debajo si el tema lo permite",
                 new String[]{"Visible", "Oculta"}, noDock ? 1 : 0, new IntCb() { public void on(int i) {
                     if (i == 1) prefs.edit().putString("dock_mode", "none").apply();
                     else if (noDock) prefs.edit().putString("dock_mode", "normal").apply();
@@ -20426,23 +21677,27 @@ public class Main extends Activity {
                     prefs.edit().putBoolean("boot_play", i == 1).apply(); showSettings(settingsCat);
                 }});
         // 2.38 (#80, #48): bienvenida con el logo y saludo por voz; al activarla la voz viene encendida y se muestra una vez
-        final boolean wOn = prefs.getBoolean("welcome_on", false);
-        toggle(hm, "Bienvenida al encender", "Una luz pasa detrás del logo y del nombre, todo se ilumina y te saluda (unos 7 segundos). Tócala para saltarla",
+        final boolean wOn = welcomeWanted(), wCar = SDK >= 21 && Mtc.known(Mtc.canType(this));
+        toggle(hm, "Bienvenida al encender", wCar && prefs.getBoolean("welcome_car", true) ? "Tu carro prende las luces, te saluda y va a su sitio (unos 6 segundos). Tócala para saltarla" : "Una luz pasa detrás del logo y del nombre, todo se ilumina y te saluda (unos 7 segundos). Tócala para saltarla",
             wOn, new IntCb() { public void on(int i) {
                 SharedPreferences.Editor e = prefs.edit().putBoolean("welcome_on", i == 1);
-                if (i == 1) e.putBoolean("welcome_voice", true);
+                if (i == 1 && !wCar) e.putBoolean("welcome_voice", true);
+                else if (!prefs.contains("welcome_voice")) e.putBoolean("welcome_voice", false);
                 e.apply();
                 showSettings(settingsCat);
                 if (i == 1) showWelcome(-1);
             }});
         if (wOn) {
+            if (wCar) segmented(hm, "Bienvenida", null, new String[]{"Tu carro", "Logo"}, prefs.getBoolean("welcome_car", true) ? 0 : 1, new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("welcome_car", i == 0).apply(); showSettings(settingsCat); showWelcome(-1);
+            }});
             String note = Welcome.voiceNote;
             toggle(hm, "Saludo por voz", note != null ? note : "Con la voz de la pantalla, sin internet. Si no hay voz para tu idioma, solo sale el texto",
-                prefs.getBoolean("welcome_voice", true), new IntCb() { public void on(int i) {
+                welcomeVoiceOn(), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("welcome_voice", i == 1).apply(); showSettings(settingsCat);
                 }});
             // 2.50 (#118, zer0bytz): en algunas pantallas la voz no suena como música; como navegación va por otro canal
-            if (prefs.getBoolean("welcome_voice", true) && android.os.Build.VERSION.SDK_INT >= 21) {
+            if (welcomeVoiceOn() && android.os.Build.VERSION.SDK_INT >= 21) {
                 String vs = Welcome.Voice.lastState;
                 String vsub = vs == null ? "Si el saludo no suena, prueba «Como la navegación» y toca «Ver la bienvenida»"
                     : I18n.t("Última vez: {}").replace("{}", I18n.t(vs)
@@ -20733,20 +21988,77 @@ public class Main extends Activity {
      */
     // ───────────────────────── bienvenida (2.38, #80 + #48) ─────────────────────────
 
-    private Welcome welcome;
+    private Floating.Greeting welcome;
     private Welcome.Voice welcomeVoice;
     /** Una sola vez por arranque del equipo (aunque Android vuelva a crear la actividad). */
     private static boolean welcomeBootDone;
 
     private boolean welcomeOn() {
-        return prefs.getBoolean("welcome_on", false) && prefs.getBoolean("setup_done", false);
+        return welcomeWanted() && prefs.getBoolean("setup_done", false);
+    }
+
+    /** Con los datos del carro (Microntek) viene encendida, sin voz; en las demás pantallas, solo si se elige. */
+    private boolean welcomeWanted() { return prefs.getBoolean("welcome_on", SDK >= 21 && Mtc.known(Mtc.canType(this))); }
+
+    private boolean welcomeVoiceOn() { return prefs.getBoolean("welcome_voice", prefs.contains("welcome_on")); }
+
+    private boolean welcomeCar() { return SDK >= 21 && Mtc.known(Mtc.canType(this)) && prefs.getBoolean("welcome_car", true); }
+
+    private void homeVisible(boolean yes) {
+        int v = yes ? View.VISIBLE : View.INVISIBLE;
+        if (root != null && root.getVisibility() != v) root.setVisibility(v);
+    }
+
+    private void homeCarShown(float v) {
+        if (!floatHome || cardFlow == null) return;
+        if (car3d != null && car3d.active()) car3d.setAlpha(v);         // con una puerta abierta, el que se ve es el de 3D
+        else { if (car3d != null) car3d.setAlpha(1); cardFlow.flat(v, 0); }
+    }
+
+    private void showCarWelcome(long freeze) {
+        Welcome.Voice v = null;
+        String g = greetingText();
+        if (freeze < 0 && welcomeVoiceOn()) {
+            try { if (welcomeVoice != null) welcomeVoice.shutdown(); } catch (Throwable ignored) { }
+            Welcome.Voice.route = prefs.getInt("welcome_voice_route", 0);
+            welcomeVoice = v = new Welcome.Voice(this, g + ".", I18n.loc);
+        }
+        final Welcome.Voice say = v;
+        final CarWelcome[] w = new CarWelcome[1];
+        w[0] = new CarWelcome(this, g, CAR_RGB[Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)))], v, new CarWelcome.Host() {
+            public String facts() {
+                StringBuilder b = new StringBuilder();
+                if (mtc != null && !Double.isNaN(mtc.car.range)) b.append(I18n.integer(Math.round(Units.to("km", (float) mtc.car.range)))).append(' ').append(Units.unit("km")).append(' ').append(I18n.t("de autonomía"));
+                if (weatherNow != null) { if (b.length() > 0) b.append("  ·  "); b.append(Math.round(weatherNow.temp)).append('°').append(weatherNow.unit); }
+                return b.toString();
+            }
+            public boolean carHome() { return floatHome && cardFlow != null && settingsView == null && drawer == null; }
+            public int doors() { return mtc == null || car3d == null ? 0 : mtc.car.doors; }
+            public boolean lights() { return mtc != null && mtc.car.lights == 1; }
+            public void homeCar(float v) { homeCarShown(v); }
+            public void homeDrawn(boolean yes) { homeVisible(yes); }
+            public void impact() { if (say != null) say.speak(); }
+            public void end() { if (welcome == w[0]) removeWelcome(); }
+        });
+        w[0].freeze = freeze;
+        Units.load(prefs);
+        arrivalStarted = false; arrivalFirst = SystemClock.elapsedRealtime();       // el último recorrido, si quedó pendiente, sale después
+        welcome = w[0];
+        try { addContentView(w[0], new ViewGroup.LayoutParams(-1, -1)); }
+        catch (Throwable e) { welcome = null; }
     }
 
     /** Al encender: como la app de encendido, solo en los primeros 4 minutos desde que arrancó el equipo. */
     private void maybeWelcomeAtBoot() {
         if (welcomeBootDone) return;
         welcomeBootDone = true;
-        if (!welcomeOn() || SystemClock.elapsedRealtime() > 4 * 60000L) return;
+        if (!welcomeOn()) return;
+        if (SystemClock.elapsedRealtime() > 4 * 60000L) {
+            // muchas pantallas cierran las apps al dormirse: si StradaOS arranca de nuevo tras un buen rato sin vida, es el carro que se encendió
+            long alive = prefs.getLong("alive_at", 0), gone = System.currentTimeMillis() - alive;
+            if (alive > 0 && gone > sleepMin() && welcomeCar()) showWelcome(-1);
+            return;
+        }
         long boot = System.currentTimeMillis() - SystemClock.elapsedRealtime();
         if (Math.abs(boot - prefs.getLong("welcome_boot", 0)) < 120000) return;   // ya salió en este arranque
         prefs.edit().putLong("welcome_boot", boot).apply();
@@ -20756,10 +22068,11 @@ public class Main extends Activity {
     /** Muestra la bienvenida encima de todo (también de los Ajustes). freeze ≥ 0: quieta en ese instante (pruebas). */
     private void showWelcome(long freeze) {
         removeWelcome();
+        if (welcomeCar()) { showCarWelcome(freeze); return; }
         String g = greetingText();
         final Welcome w = new Welcome(this, g);
         w.freezeAt = freeze;
-        if (freeze < 0 && prefs.getBoolean("welcome_voice", true)) {
+        if (freeze < 0 && welcomeVoiceOn()) {
             try { if (welcomeVoice != null) welcomeVoice.shutdown(); } catch (Throwable ignored) { }
             Welcome.Voice.route = prefs.getInt("welcome_voice_route", 0);   // 2.50 (#118)
             final Welcome.Voice v = new Welcome.Voice(this, g + ".", I18n.loc);
@@ -20774,9 +22087,11 @@ public class Main extends Activity {
     }
 
     private void removeWelcome() {
-        Welcome w = welcome;
+        View w = (View) welcome;
         welcome = null;
         if (w == null) return;
+        homeCarShown(1);
+        homeVisible(true);
         try { ((ViewGroup) w.getParent()).removeView(w); } catch (Throwable ignored) { }
     }
 
@@ -20792,14 +22107,28 @@ public class Main extends Activity {
      * (el carro estuvo apagado) también cuenta como «encender», si StradaOS es lo que está a la vista.
      */
     private long screenOffAt;
+    /** Despertó hace nada, pero la ventana todavía no tenía el foco (llega un momento después): se espera hasta 10 s. */
+    private long wokeAt;
+
+    /** Dormida más de esto cuenta como «el carro estuvo apagado» (se puede acortar para probar). */
+    private long sleepMin() { return prefs.getInt("sleep_min_ms", 5 * 60000); }
+
+    private void woke() {
+        if (wokeAt == 0) return;
+        boolean now = SystemClock.elapsedRealtime() - wokeAt < 10000;
+        wokeAt = 0;
+        if (!now) return;                       // estaba otra app a la vista
+        if (welcomeOn()) showWelcome(-1);
+        runBootApp(1500);
+    }
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { screenOffAt = SystemClock.elapsedRealtime(); return; }
             obdEnsure("se encendió la pantalla", true);
             if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 5 * 60000L) winBoot(1500);
-            if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 5 * 60000L && hasWindowFocus()) {
-                if (welcomeOn()) showWelcome(-1);
-                runBootApp(1500);
+            if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > sleepMin()) {
+                wokeAt = SystemClock.elapsedRealtime();
+                if (hasWindowFocus()) woke();
             }
             screenOffAt = 0;
         }
@@ -20883,6 +22212,9 @@ public class Main extends Activity {
         compatLine(b, "Tema según las luces, batería y temperatura exterior", "Pantallas FYT (com.syu.ms)", fy,
             fy ? (Fyt.lights(this) >= 0 ? "luces detectadas" : "esta pantalla no informa las luces")
                : Fyt.detect(this) ? "pantalla FYT detectada: elígela en Tu vehículo → Equipo" : null);
+        boolean mt = mtcOn();
+        compatLine(b, "Autonomía, consumo, viaje y clima del carro", "Pantallas Microntek / HCT con caja CAN 21 (Honda)", mt && Mtc.known(Mtc.canType(this)),
+            !mt && Mtc.detect(this) ? "pantalla Microntek detectada: elígela en Tu vehículo → Equipo" : null);
         if (!Canal.PLAY) compatLine(b, "Carátula de Android Auto (Open Headunit)", "Android 4.1+ · accesibilidad", true, NotifArt.running ? "activada" : "falta activar la accesibilidad");
         compatLine(b, "Música de cualquier app (Spotify, YouTube…)", "Android 5+", SDK >= 21, SDK >= 21 ? (MediaListener.connected ? "activada" : "falta dar acceso a notificaciones") : "no disponible en " + androidName(SDK));
         compatLine(b, "Android Auto con Open Headunit", "Android 4.1+ · cable USB", true, installed(PKG_HUR) ? "Open Headunit instalado" : "falta instalar Open Headunit");
@@ -20948,6 +22280,9 @@ public class Main extends Activity {
         logo.setImageBitmap(asset("logo.png"));
         r.addView(logo, 0, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
+        final boolean accord = Updates.accord(this);
+        if (accord) row(c, "Versión no oficial para el Accord Hybrid", "Hecha a partir de StradaOS, sin relación con su autor ni con Honda", null,
+            new Runnable() { public void run() { linkDialog("StradaOS Accord", "Descargas, guía y código de esta versión:", Updates.ACCORD_URL); } });
         // 2.41: descarga oficial (por la página falsa stradaos.com)
         if (Canal.PLAY) row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde Google Play, GitHub o nuestra página", null,
             new Runnable() { public void run() { linkDialog("Descarga oficial", "Las únicas fuentes oficiales de StradaOS son Google Play, GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página. Esta es StradaOS en Google Play:", Updates.PLAY_URL); } });
@@ -20963,6 +22298,9 @@ public class Main extends Activity {
         if (Canal.PLAY) {   // las actualizaciones las entrega Google Play
             row(u, "Instalado desde Google Play", "Las actualizaciones llegan por esa app", null, null);
             row(u, "Canal de actualizaciones", null, "Google Play", null);
+        } else if (accord) {
+            row(u, "Buscar actualizaciones", Updates.ACCORD_URL.replace("https://", ""), null,
+                new Runnable() { public void run() { linkDialog("Buscar actualizaciones", "Instala la nueva encima de esta: tus datos se quedan.", Updates.ACCORD_URL + "#download"); } });
         } else {
         final boolean fd = Updates.fromFdroid(this);
         if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);
@@ -20993,9 +22331,12 @@ public class Main extends Activity {
         if (!Canal.PLAY) row(k, "Donar", "Si StradaOS revivió tu pantalla, invítame un café", "☕",
             new Runnable() { public void run() { linkDialog("Apoya el proyecto ☕", "StradaOS es gratis. Las donaciones ayudan a mantenerlo y a probarlo en más pantallas.", Updates.donateUrl(Main.this)); } });
         row(k, "Reportar un problema o sugerir algo", "Crea un «issue» en GitHub (adjunta el diagnóstico)", null,
-            new Runnable() { public void run() { linkDialog("Reportar un problema", "Cuenta tu modelo de pantalla y su versión de Android. Puedes adjuntar la carpeta StradaDiag (Sistema → Exportar diagnóstico).", Updates.ISSUES_URL); } });
-        row(k, "Código fuente", Updates.REPO_URL.replace("https://", ""), null,
-            new Runnable() { public void run() { linkDialog("Código fuente", "Licencia GPL-3.0", Updates.REPO_URL); } });
+            new Runnable() { public void run() { linkDialog("Reportar un problema", "Cuenta tu modelo de pantalla y su versión de Android. Puedes adjuntar la carpeta StradaDiag (Sistema → Exportar diagnóstico).", accord ? Updates.ACCORD_URL : Updates.ISSUES_URL); } });
+        final String src = accord ? Updates.ACCORD_URL : Updates.REPO_URL;
+        row(k, "Código fuente", src.replace("https://", ""), null,
+            new Runnable() { public void run() { linkDialog("Código fuente", "Licencia GPL-3.0", src); } });
+        if (accord) row(k, "Proyecto original", Updates.REPO_URL.replace("https://", ""), null,
+            new Runnable() { public void run() { linkDialog("Proyecto original", "Licencia GPL-3.0", Updates.REPO_URL); } });
 
         LinearLayout l = section(body, "Créditos y licencias");
         row(l, "Licencia", "GNU General Public License v3.0", null, null);
@@ -21021,7 +22362,7 @@ public class Main extends Activity {
         if (maintAlert()) return;
         long now = System.currentTimeMillis();
         boolean auto = prefs.getBoolean("auto_update", !Updates.fromFdroid(this));
-        if (getPackageName().endsWith(".debug")) auto = false;   // la versión de prueba no ofrece actualizar a la normal
+        if (getPackageName().endsWith(".debug") || Updates.accord(this)) auto = false;   // ni la versión de prueba ni la del Accord ofrecen actualizar a la normal
         if (Canal.PLAY) auto = false;                            // en Play actualiza la tienda
         if (auto && now - prefs.getLong("upd_last", 0) > 20L * 3600 * 1000) { checkUpdates(false); return; }
         // recuadro tipo SimpMusic: tras 5 días de uso y 15 aperturas, y luego cada 45 días si eligió «Más tarde»
@@ -21342,7 +22683,7 @@ public class Main extends Activity {
     private void refreshStates() {
         if (navSearchBtn != null) {
             boolean showGo = prefs.getBoolean("map_live", true) && "internal".equals(prefs.getString("nav_app", null));
-            navSearchBtn.setVisibility(showGo ? View.VISIBLE : View.GONE);
+            navSearchBtn.setVisibility(showGo && !floatHome ? View.VISIBLE : View.GONE);
         }
         if (aaBtnTv == null && cpSubTv == null) return;
         if (aaBtnTv != null) {   // 2.18: con «Solo CarPlay» no hay botón de Android Auto

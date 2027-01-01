@@ -239,6 +239,51 @@ public class Nav {
         }).start();
     }
 
+    /**
+     * Primero lo del mapa descargado (al instante, con o sin internet) y después se le suma lo de internet. cb puede llegar dos
+     * veces: la primera con lo local (si hubo algo) y la segunda con todo.
+     */
+    static void searchBoth(final Context c, final String query, final double lat, final double lon, final boolean mph, final SearchCb cb) {
+        final String q = query.trim();
+        if (LiveMapView.fileMap == null || parseCoords(q) != null) { search(c, q, lat, lon, mph, cb); return; }
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { public void run() {
+            final List<Place> local = searchOfflineMap(q, null, lat, lon, mph, 8);
+            final boolean some = local != null && !local.isEmpty(), net = hasNetwork(app) && !LiveMapView.isOffline();
+            if (some || !net) UI.post(new Runnable() { public void run() { cb.onResult(local == null ? new ArrayList<Place>() : local, null); } });
+            if (!net) return;
+            Net.init(app);
+            List<Place> web = null;
+            String err = null;
+            try { web = searchPhoton(app, q, lat, lon); } catch (Throwable e) { err = shortErr(e); }
+            if (web == null || web.isEmpty()) try { web = searchNominatim(app, q); } catch (Throwable e) { if (err == null) err = shortErr(e); }
+            if (some && (web == null || web.isEmpty())) return;             // ya está lo local
+            final List<Place> all = new ArrayList<Place>();
+            if (some) all.addAll(local);
+            if (web != null) for (Place w : web) {
+                boolean same = false;
+                for (Place l : all) same |= OfflineMap.distM(l.lat, l.lon, w.lat, w.lon) < 60;
+                if (!same) all.add(w);
+            }
+            if (err != null && all.isEmpty()) android.util.Log.w("StradaNav", "buscar: " + err);
+            UI.post(new Runnable() { public void run() { cb.onResult(all, null); } });
+        }}).start();
+    }
+
+    /** Mientras se escribe: el mapa descargado y, si no alcanza, Photon (hecho para eso; Nominatim pide que no se use así). */
+    static void suggest(final Context c, final String q, final double lat, final double lon, final boolean mph, final SearchCb cb) {
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { public void run() {
+            Net.init(app);
+            boolean net = hasNetwork(app) && !LiveMapView.isOffline();
+            List<Place> out = null;
+            if (net) try { out = searchPhoton(app, q, lat, lon); } catch (Throwable ignored) { }
+            if (out == null || out.isEmpty()) out = searchOfflineMap(q, null, lat, lon, mph, 10, 2500L);
+            final List<Place> f = out == null ? new ArrayList<Place>() : out;
+            UI.post(new Runnable() { public void run() { cb.onResult(f, null); } });
+        }}).start();
+    }
+
     public static void searchCategory(final String cat, final double biasLat, final double biasLon,
                                       final boolean mph, final SearchCb cb) {
         new Thread(new Runnable() {
@@ -251,10 +296,14 @@ public class Nav {
         }).start();
     }
 
-    private static List<Place> searchOfflineMap(String q, String cat, double lat, double lon, boolean mph, int limit) {
+    private static List<Place> searchOfflineMap(String q, String cat, double lat, double lon, boolean mph, int limit) { return searchOfflineMap(q, cat, lat, lon, mph, limit, 9000L); }
+
+    private static List<Place> searchOfflineMap(String q, String cat, double lat, double lon, boolean mph, int limit, long maxMs) {
         OfflineMap fm = LiveMapView.fileMap;
         if (fm == null) return null;
-        ArrayList<OfflineMap.SearchHit> hits = fm.searchOffline(q, cat, lat, lon, limit);
+        long t0 = System.currentTimeMillis();
+        ArrayList<OfflineMap.SearchHit> hits = fm.searchOffline(q, cat, lat, lon, limit, maxMs);
+        android.util.Log.i("StradaNav", "sin conexión: " + (hits == null ? -1 : hits.size()) + " en " + (System.currentTimeMillis() - t0) + " ms, " + fm.scanned + " bloques, " + fm.scannedB / 1024 + " KB, leyendo " + fm.readNs / 1000000 + " ms");
         if (hits == null || hits.isEmpty()) return new ArrayList<Place>();
         List<Place> out = new ArrayList<Place>(hits.size());
         for (OfflineMap.SearchHit h : hits) {
@@ -276,6 +325,8 @@ public class Nav {
         if ("town".equals(tag) || "village".equals(tag) || "hamlet".equals(tag)) return I18n.t("Pueblo");
         if ("suburb".equals(tag) || "neighbourhood".equals(tag) || "quarter".equals(tag)) return I18n.t("Barrio");
         if ("street".equals(tag)) return I18n.t("Calle");
+        if ("street?".equals(tag)) return I18n.t("Calle · ese número no está en el mapa");
+        if ("house".equals(tag)) return I18n.t("Dirección");
         if ("fuel".equals(tag)) return I18n.t("Estación de servicio");
         if ("hospital".equals(tag)) return I18n.t("Hospital");
         if ("clinic".equals(tag) || "doctors".equals(tag)) return I18n.t("Clínica");
@@ -2442,6 +2493,19 @@ public class Nav {
         return df.format(new Date(arrivalMs));
     }
 
+    /** Punto de la ruta a d metros por delante: {lat, lon, rumbo}; null si no hay ruta o ya se acaba. */
+    static double[] ahead(double d) {
+        Route r = active;
+        if (r == null || r.pts == null || r.cumDistM == null || offlineOffRoute || rerouting) return null;
+        int i = Math.max(0, curPtIdx), n = Math.min(r.cumDistM.length, r.pts.length / 2);
+        if (i + 1 >= n) return null;
+        double to = r.cumDistM[i] + (r.cumDistM[i + 1] - r.cumDistM[i]) * curSegT + d;
+        while (i + 1 < n && r.cumDistM[i + 1] < to) i++;
+        if (i + 1 >= n) return null;
+        double a = r.cumDistM[i], b = r.cumDistM[i + 1], q = b > a ? Math.max(0, Math.min(1, (to - a) / (b - a))) : 0, la = r.pts[2 * i], lo = r.pts[2 * i + 1], lb = r.pts[2 * i + 2], lp = r.pts[2 * i + 3];
+        return new double[]{la + (lb - la) * q, lo + (lp - lo) * q, Math.toDegrees(Math.atan2((lp - lo) * Math.cos(Math.toRadians(la)), lb - la))};
+    }
+
     public static Step currentStep() {
         Route r = active;
         if (r == null || r.steps.isEmpty()) return null;
@@ -2577,6 +2641,8 @@ public class Nav {
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeJoin(Paint.Join.ROUND);
         }
+
+        void tint(int color) { p.setColor(color); }
 
         public void setIcon(int ic) {
             if (icon == ic) return;

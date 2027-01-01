@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#16191f"><script src=view.js></script><script>
+(async()=>{ const D=Math.PI/180, c=document.createElement('canvas'); c.width=2160;c.height=1500; let draw; try{draw=await car(c,'')}catch(e){document.title='ERR '+e;return}
+ const W=[.335,.345,.362], v=[{yaw:38*D,pitch:20*D,light:1,night:1},{yaw:142*D,pitch:26*D,light:1,night:1,trunk:1},{yaw:36*D,pitch:14*D,turn:[1,1],z:26,tx:.75,tz:.95},{yaw:150*D,pitch:26*D,light:1,z:26,tx:.4,tz:.95}];
+ for(const p of v){p.zoom=p.z||7;p.col=W;draw(p);const i=new Image;i.src=c.toDataURL();i.style.cssText='width:720px;height:500px;float:left';document.body.append(i)} document.title='ok'})()</script>

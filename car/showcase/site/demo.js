@@ -1,0 +1,85 @@
+// What each feature shows by itself (script), what you can change (controls), and what the buttons on the screen do.
+let auto=[],feature=null;                           // auto: [when, what] still to play
+const stopAuto=()=>{auto=[]};
+const HOME={road:'Turn right onto Mill Road',then:'Then  Harbor Avenue',eta:'8:06 AM',rest:'24 min · 11 mi'};
+function search(q='401 cedar'){N.offer=0;N.panel=0;N.stop=0;N.typed=0;N.want=q;N.find=1;N.foundAt=N.t+1e9}
+function pick(i){N.at=i;const d=PLACES[i][2];if(d>10&&N.miles-d<30&&!N.google){N.find=0;N.panel=1;N.pt=0;N.stop=0;N.sp=0}else N.find=2}
+function closeSearch(){N.find=0;N.panel=0}
+function guide(info){N.offer=0;N.find=0;N.panel=0;N.info=info;N.turnY=Math.ceil((Y+700)/650)*650;N.guide=1;N.plan=N.google?0:1;if(!ui.st)ui.st=1;N.v=31}
+function startGuide(stop){const p=PLACES[N.panel?1:N.at||0],m=p[3]+(stop?6:0),t=6*60+12+m,h=m>59?`${m/60|0} h ${m%60} min`:`${m} min`;guide({road:'Turn right onto Mill Road',then:stop?`Fuel stop in ${best()} mi`:'Then  Harbor Avenue',eta:`${t/60|0}:${String(t%60).padStart(2,'0')} PM`,rest:`${h} · ${p[2]+(stop?1:0)} mi`})}
+function goWork(){guide(HOME)}
+function endGuide(){N.guide=0;N.plan=0}
+function openReplay(){N.sum=0;N.sumAt=0;N.doors=0;N.rq=0;N.rfin=0;N.rplay=true;N.replay=1}
+function openYear(){N.yc=0;N.yawY=24;N.year=1}
+function next(){ui.st=(ui.st+1)%6;N.v=null}
+const drive=(st=1,v=null)=>{ui.st=st;N.v=v;if(v==null)S.mph=[0,16,38,48,46,24][st]};
+const door=b=>{N.doors^=b};
+
+// controls: seg = one of several, tog = on or off, num = a slider, act = a button
+const seg=(label,opts,get,set)=>({k:'seg',label,opts,get,set}),tog=(label,get,set)=>({k:'tog',label,get,set}),slide=(label,min,max,step,get,set,show)=>({k:'num',label,min,max,step,get,set,show}),act=(label,run)=>({k:'act',label,run});
+const speed=(max=80)=>slide('Speed',0,max,1,()=>Math.round(N.v??S.mph),v=>{N.v=v;if(v&&!ui.st)ui.st=1;if(!v)ui.st=0},v=>v+' mph');
+const COLORS=[['Gray',[.335,.345,.362]],['White',[.80,.81,.82]],['Black',[.05,.054,.062]],['Silver',[.56,.575,.59]],['Red',[.5,.035,.055]],['Blue',[.055,.13,.30]]];
+const WAITS='Waiting for a recording from the car. The animation is ready; the signal is not found yet.';
+const F18=[
+ ['On the road',[
+  {id:'power',crop:[0,90,860],name:'Power flow',text:'See what moves the car: battery, engine, or both. Energy runs along the lines, and braking sends it back.',note:'Worked out from the economy gauge, speed and motion. Honda does not share it, so it is an estimate.',
+   start(){drive(0)},script:[[500,()=>ui.st=1],[3200,()=>ui.st=2],[6000,()=>ui.st=4],[8800,()=>ui.st=5],[11200,()=>ui.st=1]],still:7600,len:12000,
+   controls:[seg('What the car is doing',['Stopped','Battery','Both','Engine','Drives + charges','Braking'].map((n,i)=>[n,i]),()=>ui.st,v=>{ui.st=v;N.v=null})]},
+  {id:'limit',crop:[0,100,640],name:'Speed limit',text:'The sign sits beside your speed. Go over and both turn red. It also warns before the limit drops.',note:'Works offline in Pennsylvania, New Jersey, New York and Ontario. Roads with no limit on record show no sign.',
+   start(){drive(1,43);S.mph=N.vs=43;N.limit=45},script:[[1800,()=>N.v=54],[5600,()=>N.v=42],[7000,()=>N.next=35],[9200,()=>{N.limit=35;N.next=0;N.v=34}]],still:4600,len:11000,
+   controls:[speed(),seg('Road',[['25','us25'],['45','us45'],['65','us65'],['Ontario 80','ca80'],['No data','0']],()=>N.limit?N.kind+N.limit:'0',v=>{if(v==='0')N.limit=0;else{N.kind=v.slice(0,2);N.limit=+v.slice(2)}N.next=0}),tog('Lower limit ahead',()=>!!N.next,v=>{N.next=v?(N.kind==='ca'?50:20):0})]},
+  {id:'doorwarn',crop:[0,0,1240],name:'Door warning',text:'Start moving with a door open and the car turns to show which one. Past 10 mph it goes red and chimes.',note:'It ignores small GPS jumps while parked. An open trunk stays amber.',
+   start(){},script:[[600,()=>N.doors=4],[3000,()=>{ui.st=1;N.v=6}],[6200,()=>N.v=16],[10200,()=>{N.v=0;ui.st=0}],[12400,()=>N.doors=0]],still:8600,len:15500,
+   controls:[seg('Open',[['Driver',1],['Passenger',2],['Rear left',4],['Rear right',8],['Trunk',16],['All closed',0]],()=>N.doors,v=>N.doors=v),speed(40)]},
+  {id:'battery',crop:[0,120,860],name:'Real battery level',text:'With a Bluetooth OBD adapter, the battery in the car fills to its real level.',note:'Needs an adapter. Without one the launcher shows no number, never a guess.',
+   start(){drive(1);N.soc=64},script:[[1500,()=>{ui.st=5}],[2000,()=>N.socTo=78],[6500,()=>{ui.st=1;N.socTo=15}]],still:5200,len:12000,
+   controls:[tog('Adapter connected',()=>N.soc>=0,v=>{N.soc=v?64:-1;N.socTo=null}),slide('Battery',0,100,1,()=>Math.max(0,Math.round(N.soc)),v=>{N.soc=v;N.socTo=null},v=>v+'%')]}]],
+ ['The car',[
+  {id:'doors',crop:[0,100,900],name:'Doors, trunk and hood',text:'Open something and the flat car turns into a 3D car, faces that side and opens it.',note:'Driver door, rear left door and trunk are confirmed on the car. The others still need a check.',
+   start(){},script:[[600,()=>N.doors=1],[3600,()=>N.doors=0],[4400,()=>N.doors=16],[7600,()=>N.doors=0],[8400,()=>N.doors=32],[11600,()=>N.doors=0]],still:3200,len:13500,
+   controls:[['Driver door',1],['Passenger door',2],['Rear left',4],['Rear right',8],['Trunk',16],['Hood',32]].map(([n,b])=>tog(n,()=>!!(N.doors&b),()=>door(b)))},
+  {id:'lights',crop:[0,0,860],name:'Lights and signals',text:'Headlights on, and the screen goes dark. Off, and it turns light. Turn signals blink on the flat car and the 3D one.',note:'Headlights work today. Turn signals: '+WAITS.toLowerCase(),wait:true,
+   start(){drive(1)},script:[[900,()=>N.turn=1],[3600,()=>N.turn=2],[6200,()=>N.turn=3],[8600,()=>{N.turn=0;ui.li=0}],[11800,()=>ui.li=1]],still:1500,len:13000,
+   controls:[tog('Headlights',()=>ui.li>0,v=>ui.li=v?1:0),seg('Signals',[['Off',0],['Left',1],['Right',2],['Hazards',3]],()=>N.turn,v=>N.turn=v)]},
+  {id:'seats',crop:[0,430,500],name:'Heated seats',text:'A small seat beside each temperature, with one to three waves for the level. It is gone when off.',note:WAITS,wait:true,
+   start(){drive(1)},script:[[700,()=>N.seatL=1],[1900,()=>N.seatL=2],[3100,()=>N.seatL=3],[4600,()=>N.seatR=2]],still:6000,len:8500,
+   controls:[seg('Driver',[['Off',0],['1',1],['2',2],['3',3]],()=>N.seatL,v=>N.seatL=v),seg('Passenger',[['Off',0],['1',1],['2',2],['3',3]],()=>N.seatR,v=>N.seatR=v)]},
+  {id:'climate',crop:[340,110,1060],name:'Climate pop-up',text:'Change the temperature, fan or mode and the dash appears for a few seconds, with the air moving.',note:'These are pictures from the app. On the stereo the air is animated.',
+   start(){drive(1)},script:[[800,()=>N.clima=1],[4000,()=>N.warm=1],[7600,()=>N.clima=0]],still:3000,len:9000,
+   controls:[tog('Show it',()=>!!N.clima,v=>N.clima=v?1:0),seg('Air',[['Cool',0],['Warm',1]],()=>N.warm,v=>{N.warm=v;N.clima=1})]}]],
+ ['Finding your way',[
+  {id:'search',crop:[500,0,1060],name:'Search and guidance',text:'Tap the bar or the mic, pick a place, and follow the turns on your home screen. Works offline with a downloaded map.',note:'Google Maps can guide too. Its turns show here in the same design; only Google can draw its route line.',
+   start(){},script:[[900,()=>search('401 cedar')],[4300,()=>pick(0)],[7000,()=>startGuide()]],still:9800,len:14500,
+   controls:[act('Search a place',()=>search()),act('Start guidance',()=>{N.at=0;startGuide()}),act('End',()=>endGuide()),seg('Guide',[['StradaOS',false],['Google Maps',true]],()=>N.google,v=>{N.google=v;if(N.guide)N.plan=v?0:1})]},
+  {id:'smart',crop:[560,0,860],name:'Smart destinations',text:'It learns where you go and when. On a weekday morning, Work is already there. One tap starts.',note:'Learned on the stereo and kept there. It needs three similar trips first.',
+   start(){N.clock='7:42 AM'},script:[[900,()=>N.offer=1],[5200,()=>{touch(1156,126);goWork()}]],still:3200,len:12500,
+   controls:[tog('Suggest a place',()=>!!N.offer,v=>{N.offer=v?1:0;if(v)endGuide()}),act('Go',()=>goWork()),act('End',()=>endGuide())]},
+  {id:'fuel',crop:[760,0,1160],name:'Can I make it?',text:'Every route is checked against the range your car reports. If it is tight, it offers a gas station on the way.',note:'Move the range and watch the plan change.',
+   start(){N.miles=41},script:[[700,()=>{N.panel=1;N.pt=0}],[6000,()=>{touch(960,538);N.stop=1}],[10500,()=>startGuide(1)]],still:3800,len:15000,
+   controls:[slide('Range left',8,150,1,()=>Math.round(N.miles),v=>{N.miles=v;N.stop=0;if(!N.panel&&!N.guide){N.panel=1;N.pt=0}},v=>v+' mi'),act('Check a 52 mile route',()=>{endGuide();N.stop=0;N.pt=0;N.panel=1})]}]],
+ ['Looking back',[
+  {id:'arrival',crop:[640,0,1240],name:'Arrival summary',text:'Park, open your door, and your drive is there: distance, mpg, time and how much ran on battery.',note:'The replay never starts by itself. Tap Watch drive if you want it.',
+   start(){drive(5);S.mph=20},script:[[1000,()=>{ui.st=0}],[2600,()=>{N.doors=1}],[3200,()=>{N.sum=1;N.sumAt=N.t}]],still:6200,len:10500,
+   controls:[act('Arrive again',()=>{N.replay=0;ui.st=0;N.doors=1;N.sum=1;N.sumAt=N.t}),act('Watch drive',()=>openReplay()),act('Close',()=>{N.sum=0;N.doors=0})]},
+  {id:'replay',crop:[330,0,1280],name:'Drive replay',text:'Your route draws itself on the map. The color says what moved the car. Drag the speed line to jump.',note:'Routes stay on the stereo, outside the cloud backup, and delete themselves after 90 days.',
+   start(){openReplay()},script:[],still:8200,len:15500,
+   controls:[act('Play from the start',()=>openReplay()),slide('Moment',0,100,1,()=>Math.round(N.rq*100),v=>{N.replay=1;N.rq=v/100;N.rplay=false},v=>clock(v/100))]},
+  {id:'trips',crop:[0,0,1280],name:'Trip computer',text:'This drive, since refuel, two trips you reset, the month and everything. Each drive can be watched again.',note:'It reads the car’s own trip data and spots a refuel by itself.',
+   start(){},script:[[500,()=>N.trips=1]],still:3000,len:5000,
+   controls:[tog('Show it',()=>!!N.trips,v=>N.trips=v?1:0)]},
+  {id:'year',crop:[640,0,1280],name:'Year in review',text:'Five short pages with your 3D car turning beside them. Tap the right side to go on.',note:'Offered at the end of December. It counts from the day the trip computer was installed.',
+   start(){openYear()},script:[],still:LEG+3300,len:LEG*5,
+   controls:[seg('Page',[['Miles',0],['Mpg',1],['Battery',2],['Longest',3],['Totals',4]],()=>N.yc/LEG|0,v=>{N.year=1;N.yc=v*LEG})]}]],
+ ['Music and looks',[
+  {id:'music',crop:[1240,95,680],name:'Music',text:'The player shows only while something plays. If an app hides the song name, you get a ribbon of light.',note:'Radio, Bluetooth, YouTube Music, Spotify or CarPlay: whatever the stereo shares.',
+   start(){drive(1);N.song=true},script:[[600,()=>{N.play=true;N.music=1}],[5200,()=>N.music=0],[6300,()=>{N.song=false;N.music=1}]],still:3400,len:11500,
+   controls:[seg('Playing',[['A song','song'],['No name','rib'],['Nothing','off']],()=>N.music?N.song?'song':'rib':'off',v=>{if(v==='off'){N.music=0;N.play=false}else{N.song=v==='song';N.play=true;N.music=1}}),tog('Play',()=>N.play,v=>N.play=v)]},
+  {id:'welcome',crop:[640,0,1280],name:'Welcome',text:'Start the car: it winks, lights up, greets you, and settles onto the home screen.',note:'Up to six seconds. Touch it to skip.',
+   start(){N.wel=0},script:[[6400,()=>ui.st=1]],still:3400,len:8500,
+   controls:[act('Start the car',()=>{ui.st=0;N.wel=0})]},
+  {id:'yours',crop:[0,100,900],name:'Make it yours',text:'Pick your car’s color, and keep or hide the app bar.',note:'The 3D car is a sedan, drawn from scratch.',
+   start(){N.doors=1},script:COLORS.concat([COLORS[0]]).map((c,i)=>[2600+i*1300,()=>N.col=c[1]]),still:5600,len:12500,
+   controls:[seg('Color',COLORS,()=>N.col,v=>{N.col=v;if(!N.doors)N.doors=1}),tog('App bar',()=>N.barGoal>.5,v=>N.barGoal=v?1:0),tog('Show in 3D',()=>!!N.doors,v=>N.doors=v?1:0)]}]]];
+const ALL=F18.flatMap(g=>g[1]);
+function open_(id,quiet){feature=ALL.find(f=>f.id===id)||ALL[0];N.col=COLORS[0][1];reset();N.was=0;N.so=1;feature.start();auto=quiet?[]:feature.script.slice().sort((a,b)=>a[0]-b[0]).map(x=>x.slice());return feature}
+const advance1=advance;advance=function(dt){advance1(dt);while(auto.length&&N.t>=auto[0][0])auto.shift()[1]();if(N.socTo!=null&&N.soc>=0)N.soc=N.soc+(N.socTo-N.soc)*(1-Math.exp(-dt/1800))};

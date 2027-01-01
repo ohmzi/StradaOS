@@ -1,0 +1,1 @@
+package com.stradaos.launcher; class Guard { static void log(String s) {} } class Fyt {}

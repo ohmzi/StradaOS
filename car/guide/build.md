@@ -1,0 +1,117 @@
+# Build and test
+
+Development happens here. Work on a branch and open a pull request to `main` of this fork, not to the original.
+
+- **Only listen.** Never call the CAN service's write functions
+- **Never commit signing keys or recorded drives.** This repo is public. `car/.gitignore` catches the usual names
+- **Say where something was tested:** in the car, in an emulator, or only simulated. Guesses are marked as guesses
+- New CAN bytes go in [can-box.md](can-box.md), under their box type
+- **Any car.** Show what the data says and hide what is missing. Nothing should assume one car maker
+
+## The app
+
+JDK 17 or newer and the Android SDK, platform 35. From the repo's root:
+
+```bash
+./gradlew assembleAccord
+```
+
+The file is `app/build/outputs/apk/accord/StradaOS-Accord.apk`, unsigned. To sign it, set these before building:
+
+| Variable | What it is |
+|---|---|
+| `ACCORD_KEYSTORE` | Path of your keystore |
+| `ACCORD_KEYSTORE_PASSWORD` | Its password |
+| `ACCORD_KEY_ALIAS` | The key's name, `accord` if left out |
+
+A build signed with your key does not install over a downloaded one: Android asks to uninstall that first, which erases its trips.
+
+`assembleDebug` makes the original's test version, with hooks for the tests. It is a separate app too.
+
+The build is still named after the first car it was made for.
+
+| | This fork's build | Original's normal build |
+|---|---|---|
+| Package | `com.stradaos.launcher.accord` | `com.stradaos.launcher` |
+| Car data | On by itself with CAN type 21 | Off until you turn it on |
+| Updates | Links to this fork's main page | Looks at the original's Releases |
+| Paid themes | Locked, same as the original | Locked |
+
+## Tests
+
+Plain Java, no stereo needed. From the repo's root, with `ANDROID_JAR` set to the SDK's `android.jar`:
+
+```bash
+car/tests/run.sh
+```
+
+| Test | Checks |
+|---|---|
+| `ArrivalTest` | When the arrival summary appears |
+| `ClimaTest` | Climate messages |
+| `ExtrasTest` | Door warning, fuel check, usual places, route files, year numbers |
+| `GoogleNavTest` | Reading Google Maps guidance |
+| `TurnTest` | Steering angle |
+| `AddressTest` | Typed addresses. By hand only: it needs a `.map` file, a latitude, a longitude and searches |
+
+`MtcTest` and the power flow and trip tests need recorded drives, which are private. See below.
+
+## CAN Probe
+
+```bash
+SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/canprobe/build.sh
+```
+
+It runs the probe's own tests first. The driver assistance part has [its own guide](test-sensing.md).
+
+## Emulator
+
+`car/replay-app/` stands in for the CAN box and plays a drive, with simulated GPS. **Never install it on a stereo.** The drive it plays is made up, by `sample.py`:
+
+```bash
+SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/replay-app/build.sh
+```
+
+`DRIVE=<file>` plays a recording instead. That APK holds the recording, so do not share it. The `assembleDebug` build can jump to a screen:
+
+```bash
+adb shell am start -n com.stradaos.launcher.debug/com.stradaos.launcher.Main --es prueba llegada-demo
+```
+
+## What stays private
+
+The maintainer keeps a private repo with the signing keys and the recorded drives. Nothing above needs it. With it beside this one:
+
+```bash
+export STRADAOS_PRIVATE=../accord-stradaos
+```
+
+| With `STRADAOS_PRIVATE` | It adds |
+|---|---|
+| `car/tests/run.sh` | The tests against recorded drives: messages, power flow, motion, trips |
+| `car/canprobe/build.sh` | The recorded drives in its test, and the signature of the downloads |
+
+To make the download, from this repo's root:
+
+```bash
+K=$(realpath $STRADAOS_PRIVATE)/signing
+ACCORD_KEYSTORE=$K/accord-release.keystore ACCORD_KEYSTORE_PASSWORD=$(cat $K/accord-release.password) ./gradlew assembleAccord
+```
+
+Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `sha256sum *.apk > SHA256SUMS.txt`.
+
+## Other tools
+
+- `car/car3d/`: `python shape.py out` builds the 3D car (numpy, scipy, scikit-image, matplotlib, Pillow). Copy `out/*` and the shaders to `app/src/main/assets/car/`
+- `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
+- `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up
+- `car/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser
+
+## Getting changes from the original
+
+```bash
+git fetch https://github.com/lordnordic-debug/StradaOS main
+git merge FETCH_HEAD
+```
+
+The original `README.md` is never edited here, so it does not conflict. GitHub shows `.github/README.md` as the main page.

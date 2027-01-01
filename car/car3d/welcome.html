@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title></title><body style="margin:0;background:#08090c;overflow:hidden"><canvas id=b width=1920 height=720 style="position:absolute"></canvas><script src=view.js></script><script>
+// The welcome (CarWelcome.java), same timing and shaders. frame(ms) draws one moment.
+const D=Math.PI/180, ON=1750, HOLD=4300, MOVE=1300, cl=v=>v<0?0:v>1?1:v, rp=(t,a,b)=>{const v=cl((t-a)/(b-a));return v*v*(3-2*v)}, mx=(a,b,t)=>a+(b-a)*t;
+const wink=t=>Math.max(rp(t,250,310)-rp(t,520,640),rp(t,800,860)-rp(t,1070,1190)), lamps=t=>t<ON-250?0:t<ON-90?.55*rp(t,ON-250,ON-150):t<ON?.22:mx(.22,1,rp(t,ON,ON+220));
+(async()=>{ const c=document.createElement('canvas'); c.width=3000;c.height=720; const draw=await car(c,''), g=document.getElementById('b').getContext('2d');
+ window.frame=t=>{ const o=rp(t,0,HOLD), m=rp(t,HOLD,HOLD+MOVE), W=1920, len=mx(1080,452,m), cx=mx(W*.655,372,m), cy=mx(415,396,m), a=rp(t,ON-60,ON+1100);
+  draw({yaw:mx(mx(16,37,o),180,m)*D,pitch:mx(mx(3.5,9,o),90,m)*D,dist:14,zoom:28*len/(4.88*W)*W/720,light:lamps(t),turn:[wink(t),wink(t)],dim:mx(.035,1,a),sweep:mx(3.6,-3.8,cl((t-350)/1500)),night:1,col:[.335,.345,.362]});
+  g.globalAlpha=1; g.fillStyle='#08090c'; g.fillRect(0,0,W,720); g.globalAlpha=a*(1-m);
+  let f=g.createLinearGradient(0,360,0,720); f.addColorStop(0,'#08090c');f.addColorStop(.45,'#14171d');f.addColorStop(1,'#0a0b0f'); g.fillStyle=f; g.fillRect(0,360,W,360);
+  f=g.createRadialGradient(W*.655,396,0,W*.655,396,756); f.addColorStop(0,'rgba(110,139,184,.18)');f.addColorStop(.5,'rgba(110,139,184,.07)');f.addColorStop(1,'rgba(110,139,184,0)'); g.fillStyle=f; g.fillRect(0,0,W,720);
+  g.globalAlpha=1; g.drawImage(c,cx-1500,cy-360);
+  const w=1-rp(t,HOLD,HOLD+350), T=(s,y,z,col,k,l)=>{g.globalAlpha=k*w;g.fillStyle=col;g.font=`${l} ${z}px Roboto,"Liberation Sans",sans-serif`;g.fillText(s,110,y+16*(1-k))};
+  T('Good morning',372,72,'#f2f5fa',rp(t,ON+50,ON+650),300); T('547 mi range  ·  32°F',446,25,'#aeb8c8',rp(t,ON+550,ON+1150),400); g.globalAlpha=1; };
+ document.title='ok' })()</script>

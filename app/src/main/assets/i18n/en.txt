@@ -2693,3 +2693,219 @@ Cómo instalarla en mi pantalla	How to install it on my car screen
 Instalar StradaOS en la pantalla del carro	Install StradaOS on the car screen
 1. En la pantalla del carro, abre Google Play y busca «StradaOS».\n2. Instálala y elígela como pantalla de inicio.\n3. Si compraste un tema, entra allá con la misma cuenta de Google y toca «Restaurar compras».\n\nEn stradaos.org está la guía completa.	1. On the car screen, open Google Play and search for “StradaOS”.\n2. Install it and choose it as the home screen.\n3. If you bought a theme, sign in there with the same Google account and tap “Restore purchases”.\n\nThe full guide is at stradaos.org.
 1. En la pantalla del carro, abre stradaos.org y descarga StradaOS. También puedes descargarla aquí y pasar el archivo con una memoria USB.\n2. Ábrelo para instalarla. Funciona desde Android 4.1.\n3. Elige StradaOS como pantalla de inicio.	1. On the car screen, open stradaos.org and download StradaOS. You can also download it here and copy the file with a USB drive.\n2. Open it to install. It works on Android 4.1 and newer.\n3. Choose StradaOS as the home screen.
+Autonomía	Range
+Lo que calcula el carro con el combustible que queda	The car's own estimate from the fuel left
+El del viaje A, igual al del tablero	For trip A, same as on the dash
+Viaje A	Trip A
+La distancia del viaje A del tablero	The dash trip A distance
+Climatización	Climate
+Si el A/C está encendido y el nivel del ventilador	Whether the A/C is on, and the fan level
+A/C	A/C
+Ventilador	Fan
+La caja CAN manda los datos cuando cambian: pueden tardar hasta que el carro se mueva	The CAN box sends data when it changes, so it may take until the car moves
+StradaOS todavía no sabe leer esta caja CAN	StradaOS can't read this CAN box yet
+Autonomía, consumo, viaje y clima del carro	Car range, consumption, trip and climate
+Pantallas Microntek / HCT con caja CAN 21 (Honda)	Microntek / HCT screens with CAN box 21 (Honda)
+pantalla Microntek detectada: elígela en Tu vehículo → Equipo	Microntek screen detected: choose it in Your vehicle → Head unit
+Flujo de energía	Power flow
+Para híbridos: el motor, la batería y las ruedas en vivo. También con un botón de la barra	For hybrids: engine, battery and wheels, live. Also available as a dock button
+Enciende «Datos del carro» en Equipo	Turn on “Car data” under Head unit
+Detenido	Stopped
+La batería mueve el carro	Battery is driving
+Motor y batería	Engine and battery
+Frenar carga la batería	Braking charges the battery
+El motor mueve las ruedas	Engine drives the wheels
+El motor puede encenderse solo	The engine can start by itself
+Sin gastar gasolina	No fuel burning
+Los dos trabajan juntos para acelerar	Both work together to accelerate
+Las ruedas devuelven energía a la batería	The wheels send energy back to the battery
+Necesita la señal del GPS y que el carro se mueva	Needs a GPS signal, and the car to move
+Estimado con el consumo y el GPS	Estimated from fuel economy and GPS
+últimos 2 minutos	last 2 minutes
+Viajes	Trips
+Recorridos	Drives
+Este recorrido	Current drive
+Desde la recarga	Since refuel
+Viaje B	Trip B
+Este mes	This month
+Todo	All time
+Cargando	Charging
+Estimado. No se guardan lugares ni rutas	Estimated. No places or routes are saved
+Deshacer	Undo
+Ya cargué	I refueled
+Reiniciar	Reset
+Aquí van a salir tus recorridos	Your drives will show up here
+Recarga detectada: «Desde la recarga» empieza de cero. Se puede deshacer en Viajes	Fill-up detected: “Since refuel” starts from zero. You can undo it in Trips
+Este recorrido, desde la recarga, viajes A y B, el mes y todo	Current drive, since refuel, trips A and B, this month and all time
+Tanque anterior	Last tank
+Climatización apagada	Climate off
+Recircular	Recirc
+Conductor	Driver
+Pasajero	Passenger
+Estimado con el consumo, el GPS y el movimiento	Estimated from fuel economy, GPS and motion
+Flujo de energía en la tarjeta del vehículo	Power flow on the vehicle card
+Aviso al cambiar el clima	Climate change animation
+Una animación con la temperatura, el ventilador, el A/C y por dónde sale el aire	An animation with the temperature, fan, A/C and where the air comes out
+Sensor de movimiento	Motion sensor
+Hace que el flujo de energía reaccione antes. Aprende solo en un par de minutos andando	Makes the power flow react sooner. It learns by itself in a couple of minutes of driving
+Aprendiendo	Learning
+No tiene	None
+Volante	Steering wheel
+El que se ve en la animación del clima	The one shown in the climate animation
+Sin marca	No logo
+El motor mueve y carga	Engine drives and charges
+Lo que le sobra va a la batería	Spare power goes to the battery
+La batería descansa	The battery rests
+Luces	Lights
+Altas	High beams
+Reversa	Reverse
+Giroscopio	Gyroscope
+Cajuela abierta	Trunk open
+Capó abierto	Hood open
+Puerta abierta	Door open
+Señales del carro	Car signals
+El carro en vivo con la velocidad, en vez de la foto. Tócalo para verlo grande	The live car with the speed, instead of the photo. Tap it to see it full screen
+Grabar un recorrido	Record a drive
+Para ajustar la animación: guarda en Descargas el consumo, la velocidad y los sensores. Nunca el lugar. Se para solo a la hora	To tune the animation: saves fuel use, speed and sensors in Downloads. Never the place. Stops by itself after an hour
+Guardado en Descargas	Saved in Downloads
+No se pudo crear el archivo	Could not create the file
+En vivo: luces, reversa, volante, puertas y clima, para comprobar qué significa cada una	Live: lights, reverse, steering, doors and climate, to check what each one means
+Puertas	Doors
+Cerradas	Closed
+Aire	Air
+Todo sobre el mapa	Everything on the map
+El mapa llena el inicio; el carro y la música flotan encima, sin cuadros	The map fills the home screen; the car and the music float on it, without boxes
+Luces: oscuro con las luces del carro encendidas, claro con ellas apagadas	Lights: dark when the car lights are on, light when they are off
+Entrada de audio	Audio input
+Sonando en la pantalla	Playing on the head unit
+Al ocultarla, el botón Apps queda arriba	When hidden, the Apps button goes to the top
+Puerta del conductor abierta	Driver door open
+Puerta del copiloto abierta	Passenger door open
+Puerta trasera izquierda abierta	Rear left door open
+Puerta trasera derecha abierta	Rear right door open
+Puertas abiertas	Doors open
+Carro en 3D al abrir una puerta	3D car when a door opens
+Gira hacia el lado de la puerta y la abre	It turns to that door's side and opens it
+Color del carro en 3D	3D car color
+Colores del Accord 2018 a 2022	2018 to 2022 Accord colors
+Gris	Gray
+Llegaste	You arrived
+Último recorrido	Last drive
+Todos los recorridos	All drives
+de gasolina	of gas
+Tu mejor recorrido del mes	Your best drive this month
+Igual que tu promedio del mes	Same as your month average
+mejor que tu mes	better than your month
+peor que tu mes	below your month
+Distancia	Distance
+Tiempo	Driving time
+Resumen al llegar	Summary when you arrive
+Al abrir tu puerta después de manejar: distancia, consumo, tiempo y cuánto anduvo la batería	When you open your door after driving: distance, mpg, time and how much the battery drove
+El consumo sale cuando el carro empieza un promedio nuevo	Mpg shows once your car starts a new average
+de autonomía	range
+Tu carro prende las luces, te saluda y va a su sitio (unos 6 segundos). Tócala para saltarla	Your car turns on its lights, greets you and drives to its spot (about 6 seconds). Tap to skip
+Bienvenida	Welcome
+Logo	Logo
+Dirección o lugar	Address or place
+Dictar	Speak
+Terminar	End
+Luego	Then
+Por	Via
+Iniciar	Start
+Guía de Google Maps	Guidance by Google Maps
+Sin internet, aproximada	Offline route, approximate
+Para guiarte sin internet, descarga el mapa de tu estado. Toca aquí	To be guided without internet, download your state map. Tap here
+Sin internet y sin el mapa de tu estado no hay cómo calcular la ruta. Toca aquí para descargarlo con Wi-Fi	No internet and no state map, so no route can be made. Tap here to download it on Wi-Fi
+Google Maps calcula y habla, también con tus mapas descargados. Aquí ves cada giro; la línea de la ruta solo la dibuja Google	Google Maps plans and speaks, also with your downloaded maps. You see each turn here; only Google can draw its route line
+Buscar en Google Maps	Search in Google Maps
+Google encuentra la dirección	Google finds the address
+Probar con Google Maps	Try with Google Maps
+Termina la guía en Google Maps	End guidance in Google Maps
+¿Guardar el lugar donde estás ahora?	Save the place where you are now?
+Esta pantalla no tiene dictado. Lo trae la app de Google	This screen has no voice typing. The Google app provides it
+Ver los giros de Google Maps aquí	See Google Maps turns here
+Google Maps avisa cada giro con una notificación. Para mostrarlos en tu inicio, StradaOS necesita «Acceso a notificaciones». Solo se activa una vez.	Google Maps announces each turn with a notification. To show them on your home screen, StradaOS needs "Notification access". You turn it on once.
+Ir sin ver los giros	Go without turns here
+No se pudo abrir Google Maps	Could not open Google Maps
+Calle · ese número no está en el mapa	Street · that number is not on the map
+Dirección	Address
+Batería híbrida	Hybrid battery
+Ver este recorrido	Watch this drive
+con batería	on battery
+Tramo más largo	Longest stretch
+Hasta aquí	So far
+Máxima	Top
+Tu año	Your year
+Tu	Your
+millas	miles
+recorridos	drives
+unas	about
+al día	a day
+Desde el	Since
+Promedio del año	Average for the year
+fue tu mejor mes	was your best month
+Solo con batería	Driving on battery alone
+del tiempo andando	of your driving time
+Tu recorrido más largo	Your longest drive
+Así fue tu	That was
+manejando	driving
+Se acaba a los	Range ends at
+Te faltarían unos	You would be short by about
+Llegarías con solo unos	You would arrive with only about
+No hay gasolineras a tu alcance en esta ruta. Carga antes de salir	No gas station within reach on this route. Fill up before you leave
+Carga antes de salir. Con el mapa de tu estado descargado se buscan gasolineras en la ruta	Fill up before you leave. With your state map downloaded, gas stations on the route are found too
+Carga en	Fill up at
+Llegas ahí con unos	You get there with about
+Agregar esta parada	Add this stop
+Iniciar sin parar	Start without it
+Con parada en	With a stop at
+Alcanza la gasolina	Enough fuel
+al llegar te quedan unos	you arrive with about
+adelante	ahead
+La puerta del conductor está abierta	Driver door is open
+La puerta del copiloto está abierta	Passenger door is open
+La puerta trasera izquierda está abierta	Rear left door is open
+La puerta trasera derecha está abierta	Rear right door is open
+La cajuela está abierta	Trunk is open
+El capó está abierto	Hood is open
+Hay puertas abiertas	Doors are open
+Oríllate y ciérrala	Pull over and close it
+Detente y ciérrala	Stop and close it
+Todo cerrado	All closed
+Tu destino de siempre	Your usual place
+Ir	Go
+llegas a las	there by
+Sueles ir a esta hora	You usually go at this time
+El resumen del año está listo	Your year in review is ready
+▶  Ver	▶  Watch
+De este recorrido no hay ruta guardada	No saved route for this drive
+Estimado. Tus rutas se guardan solo en esta pantalla	Estimated. Your routes stay on this screen only
+Guardar tus rutas	Save your routes
+Para volver a ver un recorrido desde el resumen o en Viajes. Se quedan en esta pantalla	To watch a drive again from the summary or in Trips. They stay on this screen
+Guardar las rutas por	Keep routes for
+Después se borran solas	Then they delete themselves
+30 días	30 days
+90 días	90 days
+1 año	1 year
+Destinos de costumbre	Smart destinations
+Aprende a dónde vas y a qué hora, y te lo propone al salir. Se queda en esta pantalla	Learns where you go and when, and offers it as you leave. Stays on this screen
+Borrar rutas y destinos aprendidos	Delete routes and learned places
+No borra las distancias ni los consumos	Distances and mpg are kept
+No se puede deshacer	This can't be undone
+Borrado	Deleted
+¿Alcanza la gasolina?	Can I make it?
+Al elegir una ruta avisa si al llegar quedaría menos de esto	When you pick a route, warns if less than this would be left on arrival
+No revisar	Off
+20 mi	20 mi
+30 mi	30 mi
+50 mi	50 mi
+Puerta abierta al andar	Door open while driving
+El carro muestra cuál es; pasa a rojo a más de 10 mph	The car shows which one; turns red above 10 mph
+Sonido de puerta abierta	Door open sound
+Un aviso al empezar y repetido si vas rápido	One chime at first, repeated if you go fast
+Sin señal GPS	No GPS signal
+Versión no oficial para el Accord Hybrid	Unofficial version for the Accord Hybrid
+Hecha a partir de StradaOS, sin relación con su autor ni con Honda	Made from StradaOS. Not connected with its author or with Honda
+Descargas, guía y código de esta versión:	Downloads, guide and source code of this version:
+Instala la nueva encima de esta: tus datos se quedan.	Install the new one over this one: your data stays.
+Proyecto original	Original project

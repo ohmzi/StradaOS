@@ -129,9 +129,11 @@ public class Net {
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             in.close();
-            return out.toByteArray();
+            byte[] all = out.toByteArray();
+            c = null;       // leída completa: la conexión queda abierta para la siguiente (cada tesela hacía el saludo seguro de nuevo)
+            return all;
         } finally {
-            c.disconnect();
+            if (c != null) c.disconnect();
         }
     }
 

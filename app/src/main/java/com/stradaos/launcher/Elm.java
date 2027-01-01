@@ -497,7 +497,7 @@ public class Elm {
         if (b == null || b.length == 0) return null;
         int a = b[0] & 0xFF, c = b.length > 1 ? b[1] & 0xFF : 0;
         switch (pid) {
-            case 0x04: case 0x11: case 0x2E: case 0x2F: case 0x45: case 0x47: case 0x49: case 0x4A: case 0x4C:
+            case 0x04: case 0x11: case 0x2E: case 0x2F: case 0x45: case 0x47: case 0x49: case 0x4A: case 0x4C: case 0x5B:
                 return a * 100f / 255f;
             case 0x43: return (a * 256 + c) * 100f / 255f;
             // #133: 0xFF y 0xFE quieren decir «no disponible» (algunos autos o escáneres contestan así un PID que no
@@ -801,7 +801,7 @@ public class Elm {
             if (head.equals("7E1") && c.startsWith("01")) return "NODATA";
             if (c.equals("0100")) return "4100BE3FA813";
             if (c.equals("0120")) return "41208003A011";
-            if (c.equals("0140")) return "4140F4000004";   // incluye 5E (consumo del motor)
+            if (c.equals("0140")) return "4140F4000024";   // incluye 5E (consumo del motor) y 5B (batería híbrida)
             if (c.equals("03")) return !cleared && t > 70 ? "43010711" : "4300";
             if (c.equals("07")) return !cleared && t > 55 ? "47010711" : "4700";
             if (c.equals("04")) { cleared = true; return "44"; }
@@ -866,6 +866,7 @@ public class Elm {
                 case 0x41: return "414100076504";
                 case 0x43: return "4143" + hex2((40 + climb * 35) * 2.55);
                 case 0x44: return "4144" + hex2(32768);
+                case 0x5B: return "415B" + hex1((58 + 12 * Math.sin(t / 40)) * 2.55);
                 case 0x5E: return "415E" + hex2((9 + climb * 12) * 3600 / (14.7 * 745) * 20);
                 default: return "NODATA";
             }

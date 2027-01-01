@@ -43,9 +43,9 @@ final class RoadInfo {
     static final String TAG = "StradaVias";
     static final int CAM = 1, RAIL = 2, BUMP = 3, TOLL = 4, TUNNEL = 5;
     private static final double T = 0.015;               // lado de la tesela en grados (~1,6 km)
-    private static final int FMT = 2;   // 2.49: + nombre de cada vía (calles que cruzan)
+    private static final int FMT = 3;   // 2.49: + nombre de cada vía (calles que cruzan)
     private static final long MAX_AGE = 21L * 86400000L;  // las teselas guardadas se renuevan a las 3 semanas
-    private static final int MAX_FILES = 400;
+    private static final int MAX_FILES = 3000;            // lo que se bajó una vez sigue sirviendo sin internet
     private static final String[] SERVERS = {
         "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
@@ -59,6 +59,8 @@ final class RoadInfo {
         double[] p;                    // lat0, lon0, lat1, lon1…
         double minLa, maxLa, minLo, maxLo;
         short all, fwd, bwd;           // km/h; 0 = no se sabe
+        boolean metric;                // la señal está en km/h (Canadá, Europa), no en millas
+        boolean sparse;                // del archivo de límites: solo trae vías con límite, así que hay que estar bien encima
         String name;                   // 2.49: nombre o número («Calle 16», «45»); null si no tiene
     }
 
@@ -154,9 +156,10 @@ final class RoadInfo {
         float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         if (l.hasBearing() && kmh >= 8) heading = l.getBearing();
         ensure(la, lo, kmh);
-        if (wantLim) matchLimit(la, lo, l.hasAccuracy() ? l.getAccuracy() : 15);
+        int oldNext = nextKmh;
+        if (wantLim) { matchLimit(la, lo, l.hasAccuracy() ? l.getAccuracy() : 15); nextKmh = lookAhead(la, lo, kmh); } else nextKmh = 0;
         if (wantAl && !demoAlert) checkAlerts(c, sp, la, lo, kmh);
-        return oldLim != limitKmh || oldAl != alert || (alert != null && Math.abs(oldD - alertDist) >= 5);
+        return oldLim != limitKmh || oldNext != nextKmh || oldAl != alert || (alert != null && Math.abs(oldD - alertDist) >= 5);
     }
 
     // ───────────── límite ─────────────
@@ -178,6 +181,7 @@ final class RoadInfo {
             curId = w.id; candN = 0;
         }
         limitKmh = wayLimit(w, fwd);
+        if (limitKmh > 0) metric = w.metric;
     }
 
     private static int wayLimit(Way w, boolean fwd) {
@@ -205,7 +209,7 @@ final class RoadInfo {
                     double u = Math.max(0, Math.min(1, -(ax * vx + ay * vy) / len2));
                     double px = ax + vx * u, py = ay + vy * u;
                     double d = Math.sqrt(px * px + py * py);
-                    if (d > r) continue;
+                    if (d > r || w.sparse && d > 14) continue;
                     double score = d;
                     boolean fwd = true;
                     if (!Double.isNaN(hd)) {
@@ -213,7 +217,7 @@ final class RoadInfo {
                         double diff = angDiff(segBrg, hd);
                         fwd = diff <= 90;
                         double a = Math.min(diff, 180 - diff);
-                        if (a > 50) continue;
+                        if (a > (w.sparse ? 25 : 50)) continue;
                         score += a * 0.4;
                     }
                     if (score < bestScore) { bestScore = score; best = w; bestFwd = fwd; }
@@ -429,7 +433,13 @@ final class RoadInfo {
             if (disk != null && System.currentTimeMillis() - disk.at < MAX_AGE) { put(k, disk); return; }
         }
         long now = SystemClock.elapsedRealtime();
-        if (now < backoffUntil) { put(k, fallback(disk, x, y, backoffUntil - now)); return; }
+        Tile own = packTile(x, y);
+        if (own != null && disk == null) { own.partial = true; own.retryAt = System.currentTimeMillis() + 60000; put(k, own); }      // ya hay con qué, mientras contesta internet
+        if (!Nav.hasNetwork(c)) { put(k, disk != null ? fallback(disk, x, y, 60000) : own != null ? own : fallback(null, x, y, 60000)); return; }
+        if (now < backoffUntil) {
+            if (disk == null && own != null) own.retryAt = System.currentTimeMillis() + backoffUntil - now; else put(k, fallback(disk, x, y, backoffUntil - now));
+            return;
+        }
         long wait = 2500 - (now - lastNetAt);
         if (wait > 0) Thread.sleep(wait);
         try {
@@ -445,8 +455,98 @@ final class RoadInfo {
             backoffUntil = SystemClock.elapsedRealtime() + pause;
             lastInfo = "error " + e.getMessage();
             Log.w(TAG, "Overpass " + e);
-            put(k, fallback(disk, x, y, Math.max(pause, 60000L)));
+            if (disk == null && own != null) own.retryAt = System.currentTimeMillis() + Math.max(pause, 60000L); else put(k, fallback(disk, x, y, Math.max(pause, 60000L)));
         }
+    }
+
+    // ── archivos de límites por estado (ver LimitPack), dentro de la app o en Descargas ──
+    private static final ArrayList<LimitPack> packs = new ArrayList<LimitPack>();
+    private static boolean packsRead;
+    private static long packsAt;
+
+    private static synchronized void openPacks(Context c) {
+        long t = SystemClock.elapsedRealtime();
+        if (packsRead || packsAt != 0 && t - packsAt < 20000) return;
+        packsAt = t;
+        // al encender, Descargas tarda en aparecer: se vuelve a mirar hasta que esté
+        packsRead = android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState());
+        for (LimitPack p : packs) p.close();
+        packs.clear();
+        try {
+            File dir = new File(c.getFilesDir(), "limits");
+            dir.mkdirs();
+            String[] in = c.getAssets().list("limits");
+            long stamp = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+            if (in != null) for (String n : in) {
+                File f = new File(dir, n);
+                if (f.length() > 0 && f.lastModified() >= stamp) continue;
+                java.io.InputStream i = c.getAssets().open("limits/" + n);
+                FileOutputStream o = new FileOutputStream(f);
+                try { byte[] b = new byte[65536]; int k; while ((k = i.read(b)) > 0) o.write(b, 0, k); } finally { o.close(); i.close(); }
+            }
+            ArrayList<File> l = new ArrayList<File>();
+            for (File d : new File[]{dir, android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)}) {
+                File[] fs = d.listFiles();
+                if (fs != null) for (File f : fs) if (f.getName().startsWith("limits-") && f.getName().endsWith(".bin")) l.add(f);
+            }
+            for (File f : l) try { packs.add(new LimitPack(f)); } catch (Throwable e) { Log.w(TAG, f.getName() + ": " + e); }
+            Log.i(TAG, "archivos de límites: " + packs.size());
+        } catch (Throwable e) { Log.w(TAG, "límites: " + e); }
+    }
+
+    private static Tile packTile(int x, int y) {
+        openPacks(app);
+        ArrayList<Way> l = null;
+        for (LimitPack p : packs) {
+            try {
+                java.util.List<LimitPack.Road> r = p.tile(x, y);
+                if (r == null) continue;
+                if (l == null) l = new ArrayList<Way>();
+                for (LimitPack.Road q : r) {
+                    if (q.p.length < 4) continue;
+                    Way w = new Way();
+                    w.id = -1000000000L - (long) (q.p[0] * 1e5) * 40000000L - (long) (q.p[1] * 1e5) - q.p.length;      // solo para reconocerla
+                    w.p = q.p; w.all = q.all; w.fwd = q.fwd; w.bwd = q.bwd; w.name = q.name; w.sparse = true; w.metric = q.metric;
+                    bounds(w);
+                    l.add(w);
+                }
+            } catch (Throwable e) { Log.w(TAG, "límites " + x + "," + y + ": " + e); }
+        }
+        if (l == null) return null;
+        Tile t = new Tile();
+        t.ways = l.toArray(new Way[0]);
+        return t;
+    }
+
+    static int packs(Context c) { openPacks(c.getApplicationContext()); return packs.size(); }
+
+    // ── el límite que viene ──
+    /** km/h del próximo tramo, si es más bajo que el de ahora; 0 = ninguno a la vista. */
+    static volatile int nextKmh;
+    /** ¿La última señal conocida estaba en km/h? */
+    static volatile boolean metric;
+
+    /** Mira hacia adelante unos 12 segundos: por la ruta si hay guía; si no, derecho y solo por la misma calle. */
+    private static int lookAhead(double la, double lo, float kmh) {
+        int cur = limit();
+        if (cur <= 0 || kmh < 15 || Double.isNaN(heading)) return 0;
+        Object[] here = nearest(la, lo, 30, heading);
+        String street = here == null ? null : ((Way) here[0]).name;
+        double far = Math.max(120, kmh / 3.6 * 12);
+        Nav.Route r = Nav.altRoutes == null ? Nav.active : null;
+        for (double d = 50; d <= far; d += 40) {
+            double[] q = r != null ? Nav.ahead(d) : null;
+            boolean road = q != null;
+            if (!road) { q = offset(la, lo, heading, d); q = new double[]{q[0], q[1], heading}; }
+            Object[] m = nearest(q[0], q[1], road ? 18 : 14, q[2]);
+            if (m == null) { if (road) continue; return 0; }
+            Way w = (Way) m[0];
+            if (!road && (street == null || !street.equals(w.name))) return 0;       // la calle dobla: no se adivina
+            int v = wayLimit(w, (Boolean) m[1]);
+            if (v == 0 || v > cur) return 0;
+            if (v < cur - 3) return v;
+        }
+        return 0;
     }
 
     /** Sin internet: la tesela vieja guardada (si hay) o los radares del .map; se vuelve a intentar más tarde. */
@@ -549,6 +649,7 @@ final class RoadInfo {
                     w.all = parseSpeed(tg.optString("maxspeed", null));
                     w.fwd = parseSpeed(tg.optString("maxspeed:forward", null));
                     w.bwd = parseSpeed(tg.optString("maxspeed:backward", null));
+                    w.metric = !(tg.optString("maxspeed", "") + tg.optString("maxspeed:forward", "") + tg.optString("maxspeed:backward", "")).contains("mph");
                     if ("yes".equals(tg.optString("tunnel"))) {
                         for (int end = 0; end < 2; end++) {
                             Poi tp = new Poi();
@@ -633,6 +734,7 @@ final class RoadInfo {
             out.writeInt(t.ways.length);
             for (Way w : t.ways) {
                 out.writeLong(w.id); out.writeShort(w.all); out.writeShort(w.fwd); out.writeShort(w.bwd);
+                out.writeBoolean(w.metric);
                 out.writeUTF(w.name == null ? "" : w.name);
                 out.writeInt(w.p.length / 2);
                 for (int i = 0; i + 1 < w.p.length; i += 2) {
@@ -661,6 +763,7 @@ final class RoadInfo {
             for (int i = 0; i < nw; i++) {
                 Way w = new Way();
                 w.id = in.readLong(); w.all = in.readShort(); w.fwd = in.readShort(); w.bwd = in.readShort();
+                w.metric = in.readBoolean();
                 String nm = in.readUTF();
                 w.name = nm.length() == 0 ? null : nm;
                 int np = in.readInt();

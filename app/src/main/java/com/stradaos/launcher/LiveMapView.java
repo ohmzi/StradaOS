@@ -1638,6 +1638,7 @@ public class LiveMapView extends View {
                 if (t >= 1f) fadeLv = -1;
                 else { drawOld(c, fm, fx, fy, lv, cx, cy, w, h, rot || tilted, 1f - t); fading = true; }
             }
+            if (ahead && !zooming && !ex) lookAhead(fm, fx, fy, lv, now);
             drawRoute(c, fx, fy, cx, cy, ts, n);
             if (!Double.isNaN(pinLat)) drawPin(c, mapX(pinLon, fx, cx, ts, n), mapY(pinLat, fy, cy, ts, n), mapBr);
             // volviendo al carro: la flecha en su sitio del mapa, dentro del giro (apunta según el rumbo)
@@ -1808,6 +1809,29 @@ public class LiveMapView extends View {
             rng[2] = (int) Math.floor(gy - cy / ts); rng[3] = (int) Math.floor(gy + (h - cy) / ts);
         }
         return rng;
+    }
+
+    /** Mapa de borde a borde: pide antes lo que viene por delante, y de fondo el nivel de más arriba (pocas teselas, tapan los huecos). */
+    boolean ahead;
+    private long aheadAt;
+
+    private void lookAhead(OfflineMap fm, double fx, double fy, int lv, long now) {
+        if (now - aheadAt < 1500 || lv < 4) return;
+        synchronized (queue) { if (queue.size() + netQueue.size() > 12) return; }
+        aheadAt = now;
+        double br = Math.toRadians(Float.isNaN(dBr) ? 0 : dBr), ux = Math.sin(br), uy = -Math.cos(br);
+        boolean turned = !Float.isNaN(dBr);
+        for (int d = 6; turned && d >= 2; d--) for (int k = -1; k <= 1; k++) want(fm, lv, fx + ux * d - uy * k, fy + uy * d + ux * k);
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) want(fm, lv - 2, fx / 4 + i, fy / 4 + j);
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) want(fm, lv - 3, fx / 8 + i, fy / 8 + j);
+    }
+
+    private void want(OfflineMap fm, int z, double x, double y) {
+        int n = 1 << z, ty = (int) Math.floor(y), tx = (((int) Math.floor(x)) % n + n) % n;
+        if (ty < 0 || ty >= n) return;
+        boolean f = fm != null && fm.coversFast(z, tx, ty);
+        get(z, tx, ty, f ? L_FILE : L_BASE, true);
+        if (!f && LABELS[provider] != null) get(z, tx, ty, L_LABELS, true);
     }
 
     /** Tesela que ya está en memoria (si no está, no la pide). */
@@ -2456,7 +2480,7 @@ public class LiveMapView extends View {
                 queue.addFirst(k);
                 // explorando se piden muchas teselas seguidas: las más viejas (ya fuera de la vista) se descartan
                 while (queue.size() > 64) pending.remove(queue.removeLast());
-                if (workers < 2) { workers++; new Thread(worker).start(); }
+                if (workers < 2) { workers++; new Thread(new Worker(false)).start(); }
             }
         }
         return null;
@@ -2507,14 +2531,21 @@ public class LiveMapView extends View {
         return null;
     }
 
-    private final Runnable worker = new Runnable() {
+    /** Las que no están guardadas y hay que bajar: aparte, para que una descarga lenta no detenga la lectura de las guardadas. */
+    private final LinkedList<Long> netQueue = new LinkedList<Long>();
+    private int netWorkers;
+
+    private final class Worker implements Runnable {
+        private final boolean net;
+        Worker(boolean net) { this.net = net; }
         public void run() {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             while (true) {
                 long k;
                 synchronized (queue) {
-                    if (queue.isEmpty()) { workers--; return; }
-                    k = queue.removeFirst();
+                    LinkedList<Long> q = net ? netQueue : queue;
+                    if (q.isEmpty()) { if (net) netWorkers--; else workers--; return; }
+                    k = q.removeFirst();
                 }
                 Bitmap b = null;
                 int layer = (int) (k >>> 61) & 3, pv = (int) (k >>> 55) & 7, z = (int) (k >>> 48) & 31;
@@ -2533,6 +2564,14 @@ public class LiveMapView extends View {
                         b = fetchTrafficTile(z, x, y);
                     } else {
                         File f = tileFile(pv, layer, z, x, y);
+                        if (!net && !f.exists()) {
+                            synchronized (queue) {
+                                netQueue.addFirst(k);
+                                while (netQueue.size() > 64) pending.remove(netQueue.removeLast());
+                                if (netWorkers < 2) { netWorkers++; new Thread(new Worker(true)).start(); }
+                            }
+                            continue;
+                        }
                         if (f.exists()) b = BitmapFactory.decodeFile(f.getAbsolutePath());
                         // sin internet: no esperar a que falle la descarga si ya hay una tesela guardada de otra fuente
                         if (b == null && layer == 0 && offline()) {
@@ -2602,13 +2641,18 @@ public class LiveMapView extends View {
                 });
             }
         }
-    };
+    }
+
+    private final HashMap<Long, Integer> tries = new HashMap<Long, Integer>();
 
     private void retryLater(final long k) {
         synchronized (queue) { failed.add(k); }
+        if (tries.size() > 400) tries.clear();
+        int t = tries.containsKey(k) ? tries.get(k) : 0;
+        tries.put(k, t + 1);
         ui.postDelayed(new Runnable() {
             public void run() { synchronized (queue) { failed.remove(k); } invalidate(); }
-        }, rounds >= 2 ? 60000 : 15000);
+        }, rounds >= 2 ? 60000 : t == 0 ? 2500 : t == 1 ? 6000 : 15000);      // un corte corto no deja el hueco 15 s
         trimDisk();
     }
 
