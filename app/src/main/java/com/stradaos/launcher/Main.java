@@ -910,6 +910,7 @@ public class Main extends Activity {
         }
         h.postDelayed(new Runnable() { public void run() {
             try {
+                if (v.startsWith("entrada:") && welcome instanceof CarArrival && ((CarArrival) welcome).freeze >= 0) { ((CarArrival) welcome).freeze = Long.parseLong(v.substring(8)); return; }
                 if (!v.startsWith("bienvenida")) removeWelcome();
                 if (settingsView != null) closeSettings();
                 closeDrawer();

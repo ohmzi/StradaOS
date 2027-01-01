@@ -106,6 +106,8 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     private static int size;
     private static final float GOOD = 30, BAD = 85;                 // milisegundos por cuadro: más de GOOD, se achica; más de BAD ya en lo más chico, no se muestra
     private int late;
+    /** Solo pruebas: del tamaño completo, sin medir nada. */
+    boolean still;
     private float paceMs;
 
     CarStage(Context c, Kit kit, float[] color, Listener l) {
@@ -133,7 +135,7 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     private void pace(long ms) {
         paceMs = paceMs == 0 ? ms : paceMs * 0.85f + ms * 0.15f;
         late = ms > GOOD ? late + 1 : 0;
-        if (late >= 8 && size < SIZES.length - 1) { size++; late = -6; fit(); android.util.Log.i("StradaLlegada", "más chico: " + w + " x " + h); }
+        if (late >= 8 && !still && size < SIZES.length - 1) { size++; late = -6; fit(); android.util.Log.i("StradaLlegada", "más chico: " + w + " x " + h); }
     }
     float pace() { return paceMs; }
 
@@ -198,12 +200,14 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
         if (kit.place.sun != null) { int[] t = target(512, 512, false); shadeF = t[0]; shadeT = t[1]; }
         for (int i = 0; i < 3; i++) GLES20.glEnableVertexAttribArray(i);
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glClearColor(0, 0, 0, 0);
+        kit.art.clear();                                             // ya están en la tarjeta gráfica
         ready = true;
         android.util.Log.i("StradaLlegada", kit.place.dir + " preparado en " + (SystemClock.uptimeMillis() - t0) + " ms, " + GLES20.glGetString(GLES20.GL_RENDERER));
     }
 
     /** Dibuja unos momentos sin mostrarlos: la tarjeta gráfica termina de prepararse y se ve qué tamaño aguanta. true: no alcanza. */
     private boolean warm() {
+        if (still) { size = 0; fit(); return false; }
         float end = kit.seconds(); render(0.3f * end, 1, true); render(0.85f * end, 1, true); GLES20.glFinish();
         while (true) {
             long a = SystemClock.uptimeMillis(); for (int i = 0; i < 3; i++) render((0.15f + 0.2f * i) * end, 1, true); GLES20.glFinish(); float ms = (SystemClock.uptimeMillis() - a) / 3f;

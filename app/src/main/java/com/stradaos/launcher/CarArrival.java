@@ -61,6 +61,7 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         stage = new CarStage(getContext(), k, color, new CarStage.Listener() { public void onReady(boolean slow) {
             if (slow && !patient) { android.util.Log.i("StradaLlegada", "esta pantalla no alcanza a moverla"); skip(); } else ready = SystemClock.uptimeMillis();
         }});
+        stage.still = freeze >= 0;
         addView(stage, new LayoutParams(-1, -1));
     }
 
@@ -69,11 +70,11 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         long now = SystemClock.uptimeMillis();
         if (leftAt == 0 && freeze < 0 && (host.moving() || startAt == 0 && !patient && now - made > LOAD_MAX)) skip();
         if (leftAt != 0) {                                           // se va ya, desvaneciéndose
-            float a = 1 - CarWelcome.ramp(now, leftAt, leftAt + OUT);
+            float a = 1 - CarWelcome.ramp(now - leftAt, 0, OUT);
             host.homeDrawn(true); host.homeCar(1); setAlpha(a);
             if (a <= 0) { finish(); return; }
         } else if (startAt == 0) {
-            float a = CarWelcome.ramp(now, made, made + DARK);
+            float a = CarWelcome.ramp(now - made, 0, DARK);
             dark.setAlpha(a);
             if (a >= 1) host.homeDrawn(false);
             if (a >= 1 && ready != 0 && (freeze >= 0 || host.soundReady() || now - ready > SOUND_MAX)) { sounding = freeze < 0; startAt = sounding ? Math.max(now, host.sound()) : now; }
@@ -103,6 +104,7 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
     public void skip() {
         if (leftAt != 0 || ended) return;
         leftAt = SystemClock.uptimeMillis();
+        android.util.Log.i("StradaLlegada", "se salta a los " + (startAt == 0 ? 0 : leftAt - startAt) + " ms");
         quiet();
     }
 
