@@ -17,7 +17,7 @@
 <link rel="preload" href="font/roboto.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css"></head><body>
 <script>if(new URLSearchParams(location.search).has('embed'))document.body.className='embed'+(new URLSearchParams(location.search).has('controls')?' with':'')</script>
-<header><b>StradaOS</b><span>awake to your car</span><nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#status">What is tested</a></nav></header>
+<header><b>StradaOS</b><span>awake to your car</span><nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#status">What is tested</a></nav><a id="git" href="https://github.com/ohmzi/StradaOS"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></header>
 <main>
 <section id="top">
 <canvas id="road" aria-hidden="true"></canvas>
@@ -42,10 +42,8 @@
 <tr><td>Floating home, 3D car, navigation, speed limits, replay, year in review</td><td class="steps s2"><i></i><i></i><i></i></td><td>In a simulator with recorded drives. Not yet on the stereo</td></tr>
 <tr><td>Turn signals, heated seats</td><td class="steps s1"><i></i><i></i><i></i></td><td>Animation only. Waiting for a recording from the car</td></tr>
 <tr><td>Real battery level</td><td class="steps s2"><i></i><i></i><i></i></td><td>In the simulator with a pretend adapter</td></tr></tbody></table></div></section>
-<section id="embed"><div class="in"><h2>Put it on your page</h2><p>These follow the feature you picked above: <b id="which"></b>.</p>
-<div class="snips"><div><h3>GitHub README</h3><p>A moving picture that opens the feature here. GitHub does not run live demos inside a README.</p><pre tabindex="0"><code id="md"></code></pre><button data-copy="md">Copy</button></div>
-<div><h3>Web page or GitHub Pages</h3><p>The feature itself, live and touchable. Leave out <code>controls</code> to show only the screen.</p><pre tabindex="0"><code id="tag"></code></pre><button data-copy="tag">Copy</button></div></div></div></section>
-<footer><div class="in">The map, places, song and numbers here are samples. Built on StradaOS, an open source launcher (GPL-3.0). Speed limits and maps © OpenStreetMap contributors. Not affiliated with any car maker or Google.</div></footer>
+<footer><div class="in"><div id="credit"><p>© 2026 <a href="https://home.ohmz.cloud">Omar Iqbal</a></p><p class="go"><a href="https://github.com/ohmzi/StradaOS">See the project on GitHub</a></p></div>
+<p>The map, places, song and numbers here are samples. Built on <a href="https://github.com/lordnordic-debug/StradaOS">StradaOS by lordnordic-debug</a>, an open source launcher (GPL-3.0). Speed limits and maps © OpenStreetMap contributors. Not affiliated with any car maker or Google.</p></div></footer>
 </main>
 <script src="car-data.js"></script><script src="flat.js"></script><script src="icons-map.js"></script><script src="car3d.js"></script><script src="engine.js"></script><script src="features.js"></script><script src="demo.js"></script><script src="road.js"></script><script src="page.js"></script>
 </body></html>
