@@ -214,7 +214,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | File | What it is |
 |---|---|
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
-| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [looks for the hybrid battery level](/car/guide/test-battery.md). Version 3.2 |
+| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [looks for the hybrid battery level](/car/guide/test-battery.md). Version 3.3 |
 
 Version 17: a volume display that matches the climate pop-up. Since version 16: new sounds for doors, welcome, taps, trip summary and turns. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 

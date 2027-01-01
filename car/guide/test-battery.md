@@ -1,17 +1,15 @@
 # Hybrid battery test, with CAN Probe
 
-> **Not tested in the car yet.** Tested in an emulator with made up messages only.
+> **Tried in one car, 2020 hybrid sedan, CAN type 21: not found.** The dash went from 5 to 8 bars and no message followed. Only worth doing in another car,
+> or to try the stereo's own car pages, since it is not known if they were opened that time.
 
 It answers one question: does the CAN box wired to the stereo say how full the hybrid battery is? It only listens. No adapter is needed.
-
-**It may well be no.** In a 40 minute recording, part of it a drive, every byte that moved is explained by something else, or does not behave like a battery. What was never tried:
-opening the stereo's own car pages, which may make the box send more, and comparing with the bars on the dash.
 
 ## Parked, about 20 minutes
 
 Park **outdoors**: the engine starts by itself to charge. Car ON (READY), in Park, parking brake set, A/C on. Show the battery bars on the dash.
 
-- [ ] **Open CAN Probe and tap "Hybrid battery (not tested yet)".**
+- [ ] **Open CAN Probe and tap "Hybrid battery".**
   - See: "CAN box: connected". If not, stop here.
 - [ ] **Tap START.** Count the battery bars on the dash, set the number with − and +, and tap the blue button.
 - [ ] **Open each of the stereo's own car pages for 30 seconds:** vehicle info, and hybrid or energy if it has one. Then come back to CAN Probe.
