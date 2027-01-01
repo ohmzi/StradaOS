@@ -8,11 +8,12 @@ import lot_track, track as T
 ImageFile.MAXBLOCK = 1 << 24; OUT = sys.argv[1]; CARS = '../../app/src/main/assets/car/'; FONT = '/usr/share/fonts/opentype/inter/Inter-%s.otf'
 WALL = 34.                                                                # where the shops stand
 LAMPS = [(-11, 2.7), (19, 2.7), (-26, 20.4), (4, 20.4), (34, 20.4), (4, -15), (-18, -15), (30, -15)]; WARM = np.array([1., .76, .50])
-def jpg(name, a, q=90): Image.fromarray((np.clip(a, 0, 1)*255 + .5).astype('u1')).save(f'{OUT}/{name}.jpg', quality=q, subsampling=0, optimize=True)
+def jpg(name, a, q=90, size=None):                                         # size: a power of two, for small copies of it on the graphics chip
+    i = Image.fromarray((np.clip(a, 0, 1)*255 + .5).astype('u1')); i = i.resize(size, Image.LANCZOS) if size else i; i.save(f'{OUT}/{name}.jpg', quality=q, subsampling=0, optimize=True)
 
 # ── the ground, close: 4 m, repeats. red = how light, green and blue = its slope
 n = 768; stones = noise(n, 60, 210, 1)*.55 + noise(n, 24, 70, 2)*.3 + noise(n, 3, 20, 3)*.15; h = gaussian_filter(stones, .7, mode='wrap'); gx, gy = [(np.roll(h, -1, k) - np.roll(h, 1, k))*9 for k in (1, 0)]
-jpg('tile', np.stack([np.clip((stones - .5)*1.5 + .5, 0, 1), .5 + gx*.5, .5 - gy*.5], 2), 88)
+jpg('tile', np.stack([np.clip((stones - .5)*1.5 + .5, 0, 1), .5 + gx*.5, .5 - gy*.5], 2), 88, (1024, 1024))
 # ── and wide: 32 m, repeats. red = where water stands, green = stains and wear, blue = cracks and the tar that fills them
 n = 1024; water = noise(n, 1, 9, 11)*.72 + noise(n, 9, 60, 12)*.28; wear = noise(n, 2, 30, 13)*.5 + noise(n, 30, 200, 14)*.5
 def crack(seed, width, count):
@@ -104,7 +105,7 @@ def donut(x, z, size):                                                    # iced
         tube(im, np.array(c)*.8)
 donut(.9, 4.40, .66); neon('DONUTS', 6.0, 4.38, 1.35, (1., .22, .48)); neon('OPEN 24 H', 10.2, 2.05, .42, (.2, .85, 1.), 'Bold', True); neon('DINER', 35, 4.4, 1.3, (1., .25, .10)); neon('LAUNDRY', -24, 4.4, 1.1, (.30, .72, 1.))
 paint(text('MARKET', 20.5, 4.4, 1.05), (.55, .85, .58), base, .7); paint(text('MARKET', 20.5, 4.4, 1.05), (.25, .45, .28), glow, 10); paint(text('BOOKS', -9.5, 4.4, .95, 'Bold'), (.42, .34, .20), base, .7)
-front = 1 - np.exp(-1.35*(base + glow)); jpg('shops', np.sqrt(front), 90)
+front = 1 - np.exp(-1.35*(base + glow)); jpg('shops', np.sqrt(front), 90, (4096, 512))
 
 # ── the town behind: 120 degrees round and 16 up from -1
 W2, H2 = 3072, 410; el = np.linspace(15, -1, H2)[:, None]; az = np.linspace(-60, 60, W2)[None]

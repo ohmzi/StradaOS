@@ -193,17 +193,17 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     private final HashMap<String, Integer> uni = new HashMap<String, Integer>();
     private int prog, vertices, indices;
 
-    private byte[] read(String f) throws Exception {
-        InputStream in = getContext().getAssets().open("car/" + f);
+    private static byte[] read(Context c, String f) throws Exception {
+        InputStream in = c.getAssets().open("car/" + f);
         try { ByteArrayOutputStream o = new ByteArrayOutputStream(Math.max(4096, in.available())); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); return o.toByteArray(); } finally { in.close(); }
     }
 
     /** Lo que se lee de assets sirve para todas las vistas: al encender hay dos (la bienvenida y la del inicio). La memoria se recupera sola. */
-    private static final class Art { String id; byte[] mesh; String vert, frag; Fit fit; Bitmap[] art; }
+    static final class Art { String id; byte[] mesh; String vert, frag; Fit fit; Bitmap[] art; }
     private static java.lang.ref.SoftReference<Art> shared;
 
     /** Las medidas de un carro, en metros: lo que escribe car3d/ en fit.json. */
-    private static final class Fit {
+    static final class Fit {
         final String shader;
         final float length;
         final float[] front, rear, hood, trunk;
@@ -218,30 +218,36 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         private static float[][] rows(org.json.JSONArray a) throws org.json.JSONException { float[][] r = new float[a.length()][]; for (int i = 0; i < r.length; i++) r[i] = row(a.getJSONArray(i)); return r; }
     }
     private Fit fit;
-    private static final float[][] GLOW = {{1, 0.97f, 0.92f}, {1, 0.08f, 0.08f}, {1, 0.50f, 0.06f}};      // faro, stop, direccional
+    static final float[][] GLOW = {{1, 0.97f, 0.92f}, {1, 0.08f, 0.08f}, {1, 0.50f, 0.06f}};      // faro, stop, direccional
+
+    /** Uno de los carros, leído de assets. mark: su emblema (ver {@link #brand}). Se puede pedir desde cualquier hilo. */
+    static Art art(Context c, boolean suv, String mark) throws Exception {
+        String folder = suv ? "suv/" : "";
+        synchronized (CarView.class) {
+            Art a = shared == null ? null : shared.get();
+            if (a != null && a.id.equals(folder + mark)) return a;
+            a = new Art(); a.id = folder + mark;
+            a.mesh = read(c, folder + "car.bin"); a.vert = new String(read(c, "car.vert"), "UTF-8"); a.fit = new Fit(new String(read(c, folder + "fit.json"), "UTF-8"));
+            a.frag = "#extension GL_OES_standard_derivatives : enable\n" + new String(read(c, "car.frag"), "UTF-8").replaceFirst("\n", "\n" + java.util.regex.Matcher.quoteReplacement(a.fit.shader));      // después de «precision»
+            a.art = new Bitmap[a.fit.shader.contains("#define SUV") ? 3 : 2];             // el tercero: el relieve fino, lo que la malla no alcanza a dar
+            for (int i = 0; i < a.art.length; i++) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = i < 2 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888; o.inScaled = false; o.inDither = false;
+                String n = folder + (i == 0 ? "paint" : i == 1 ? "trim" : "relief");
+                byte[] p;
+                try { p = read(c, n + (mark.length() > 0 ? "-" + mark : "") + ".png"); } catch (java.io.IOException e) { p = read(c, n + ".png"); }      // marca sin dibujo: el aro liso
+                a.art[i] = BitmapFactory.decodeByteArray(p, 0, p.length, o);
+            }
+            shared = new java.lang.ref.SoftReference<Art>(a);
+            return a;
+        }
+    }
 
     private void load() {
         try {
-            synchronized (CarView.class) {
-                Art a = shared == null ? null : shared.get();
-                if (a == null || !a.id.equals(folder + mark)) {
-                    a = new Art(); a.id = folder + mark;
-                    a.mesh = read(folder + "car.bin"); a.vert = new String(read("car.vert"), "UTF-8"); a.fit = new Fit(new String(read(folder + "fit.json"), "UTF-8"));
-                    a.frag = "#extension GL_OES_standard_derivatives : enable\n" + new String(read("car.frag"), "UTF-8").replaceFirst("\n", "\n" + java.util.regex.Matcher.quoteReplacement(a.fit.shader));      // después de «precision»
-                    a.art = new Bitmap[a.fit.shader.contains("#define SUV") ? 3 : 2];             // el tercero: el relieve fino, lo que la malla no alcanza a dar
-                    for (int i = 0; i < a.art.length; i++) {
-                        BitmapFactory.Options o = new BitmapFactory.Options();
-                        o.inPreferredConfig = i < 2 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888; o.inScaled = false; o.inDither = false;
-                        String n = folder + (i == 0 ? "paint" : i == 1 ? "trim" : "relief");
-                        byte[] p;
-                        try { p = read(n + (mark.length() > 0 ? "-" + mark : "") + ".png"); } catch (java.io.IOException e) { p = read(n + ".png"); }      // marca sin dibujo: el aro liso
-                        a.art[i] = BitmapFactory.decodeByteArray(p, 0, p.length, o);
-                    }
-                    shared = new java.lang.ref.SoftReference<Art>(a);
-                }
-                mesh = ByteBuffer.allocateDirect(a.mesh.length).order(ByteOrder.LITTLE_ENDIAN); mesh.put(a.mesh).position(0);
-                vert = a.vert; frag = a.frag; art = a.art; fit = a.fit;
-            }
+            Art a = art(getContext(), folder.length() > 0, mark);
+            mesh = ByteBuffer.allocateDirect(a.mesh.length).order(ByteOrder.LITTLE_ENDIAN); mesh.put(a.mesh).position(0);
+            vert = a.vert; frag = a.frag; art = a.art; fit = a.fit;
         } catch (Throwable e) { mesh = null; Guard.log("Carro 3D: " + e); }
     }
 

@@ -11,11 +11,26 @@ uniform sampler2D uRelief; uniform highp mat4 uModel; varying float vO;         
 uniform vec3 uEye, uCol, uGlow; uniform vec4 uDoors; uniform vec3 uLids; uniform float uKind, uPart, uLight, uBrake, uNight, uAlpha, uFlip, uDim, uSweep; uniform vec2 uTurn;
 // uKind: 0 skin, 1 moving panel, 2 inside of a panel, 3 wheel, 4 cabin, 5 mirror, 6 shadow
 vec4 pick(vec2 a, vec2 b, vec2 c, vec2 d, vec4 k, sampler2D t) { vec2 s = 1.0 / vec2(2048.0, 1740.0); return texture2D(t, a*s)*k.x + texture2D(t, b*s)*k.y + texture2D(t, c*s)*k.z + texture2D(t, d*s)*k.w; }
+#ifdef WORLD
+// Only for the arrival (car/arrive): the car stands in a place, not in the studio. uWorld: 1 in the place, 0 back in the studio. uRoom: what is round it
+uniform float uWorld; uniform mat4 uToWorld; uniform sampler2D uRoom; uniform vec3 uAmb, uKey, uKeyCol, uFloor;
+vec3 place(vec3 r) { vec3 w = mat3(uToWorld[0].xyz, uToWorld[1].xyz, uToWorld[2].xyz) * r; vec2 q = w.xy / (1.0 + abs(w.z)) * 0.5; vec3 t = texture2D(uRoom, vec2(0.5 + q.x, 0.5 - q.y)).rgb; t = t * t * 2.2; return w.z > 0.0 ? t : mix(t * 0.5, uFloor, smoothstep(0.0, -0.25, w.z)); }
+vec3 worldly(vec3 N) { return uAmb * (0.72 + 0.55 * N.z) + uKeyCol * max(0.0, dot(N, uKey)); }
+#define LIT wl *
+#else
+#define LIT
+#endif
 vec3 sky(vec3 r) {                                                            // a dark studio: floor, bright horizon, long soft boxes
+#ifdef WORLD
+  if (uWorld > 0.999) return place(r);
+#endif
   float h = r.z + 0.05 * r.x; vec3 c = mix(vec3(0.020,0.022,0.027), vec3(0.10,0.11,0.125), smoothstep(-0.9, -0.05, h));
   c = mix(c, vec3(0.78,0.83,0.90), smoothstep(-0.03, 0.05, h)); c = mix(c, vec3(0.30,0.34,0.40), smoothstep(0.05, 0.42, h));
   float box = smoothstep(0.50, 0.56, h) * smoothstep(0.90, 0.82, h) * smoothstep(0.75, 0.60, abs(r.y + 0.10)); c += vec3(1.05,1.08,1.12) * box;
   c += vec3(0.35) * smoothstep(0.93, 1.0, h);
+#ifdef WORLD
+  if (uWorld > 0.001) return mix(c * mix(1.0, 0.80, uNight), place(r), uWorld);
+#endif
   return c * mix(1.0, 0.80, uNight);
 }
 // the welcome: in the dark only a passing light draws the edges. uDim 1 = everything lit, uSweep = where that light is (x)
@@ -229,6 +244,9 @@ void main() {
   }
   vec3 R = reflect(-V, N); float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), up = N.z * 0.5 + 0.5;
   vec3 L = normalize(vec3(0.35, 0.25, 0.9)); float dif = max(0.0, dot(N, L)); vec3 c; float al = 1.0;
+#ifdef WORLD
+  vec3 wl = mix(vec3(1.0), worldly(N), uWorld);                                 // the light of the place
+#endif
   if (uKind < 0.5 && back) c = vec3(0.012,0.013,0.016);
   else if (uKind > 1.5 && uKind < 2.5) { c = mix(vec3(0.10,0.11,0.13), vec3(0.19,0.20,0.23), up); if (paint.r > 0.5) c = vec3(0.10,0.12,0.15);
     if (uPart > 4.5) {                                                           // under the hood lid and the trunk lid: pressed ribs
@@ -269,7 +287,13 @@ void main() {
     float face = max(0.0, dot(N, V)), flop = pow(face, 2.2);                     // metallic: bright where it faces you, deep at the edges
     float fl = fract(sin(dot(floor(vP * 260.0), vec3(12.99, 78.23, 37.72))) * 43758.55);
     vec3 pearl = mix(uCol * vec3(0.86,0.90,1.02), uCol, flop) * (0.30 + 0.62 * flop) + uCol * (0.34 * dif + 0.26 * up * up);
+#ifdef WORLD
+    pearl *= wl;
+#endif
     c = (pearl + uCol * 0.10 * (fl - 0.5) * flop) * ao + sky(R) * (0.17 + 0.70 * f) * mix(0.5, 1.0, ao);
+#ifdef WORLD
+    c += uWorld * (0.17 * sky(R) * mix(0.5, 1.0, ao) - 0.08 * uCol * (fl - 0.5) * flop * ao);      // outdoors: more mirror, finer flakes
+#endif
     vec3 room = sky(R);                                                          // what the surface mirrors
 #ifdef SUV
     float hole = uKind < 1.5 ? mix(0.30, 1.0, smoothstep(0.15, 0.95, vO)) * relief.b : 1.0;       // less light in the hollows
@@ -279,7 +303,7 @@ void main() {
       vec3 g = mix(vec3(0.020,0.024,0.031), vec3(0.060,0.070,0.085), smoothstep(GLASS.x, GLASS.y, vP.z)) + room * (0.13 + 0.70 * f); c = mix(c, g, paint.r);
       c = mix(c, vec3(0.022,0.025,0.030) + room * 0.05, paint.g * (1.0 - paint.r * 0.6));
 #ifdef SUV
-      vec3 satin = vec3(0.088,0.093,0.102) * (0.55 + 0.75 * up + 0.35 * dif) + room * (0.085 + 0.30 * f) + vec3(0.10,0.11,0.12) * pow(1.0 - face, 3.0); c = mix(c, satin, paint.g * plastic); c *= mix(1.0, hole, max(paint.g, paint.r));
+      vec3 satin = LIT vec3(0.088,0.093,0.102) * (0.55 + 0.75 * up + 0.35 * dif) + room * (0.085 + 0.30 * f) + vec3(0.10,0.11,0.12) * pow(1.0 - face, 3.0); c = mix(c, satin, paint.g * plastic); c *= mix(1.0, hole, max(paint.g, paint.r));
       if (top > 0.5 && vP.z > 1.45) c = mix(c, mix(vec3(0.045,0.068,0.092), vec3(0.16,0.21,0.26), smoothstep(-0.45, 0.25, vP.x + 0.55 + 0.35 * ay)) + room * (0.10 + 0.6 * f), paint.r * step(vP.x, 0.08));       // the glass of the sunroof
 #endif
       c = mix(c, vec3(0.30,0.31,0.33) + room * 0.75, trim.r);
@@ -308,6 +332,9 @@ void main() {
     }
   }
   c = pow(max(c, 0.0), vec3(0.92));
+#ifdef WORLD
+  if (uKind > 1.5 && uKind < 4.5) c *= mix(vec3(1.0), wl, 0.85);
+#endif
   if (uKind > 3.5 && uKind < 4.5) c *= uDim; else if (uKind > 1.5) c = stage(c, N, V);       // the inside stays dark
   gl_FragColor = vec4(c, 1.0) * al * uAlpha;
 }

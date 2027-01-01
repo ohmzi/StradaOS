@@ -917,6 +917,9 @@ public class Main extends Activity {
                 // 2.38: bienvenida completa («bienvenida») o quieta en un instante («bienvenida:3500», en ms)
                 else if ("bienvenida".equals(v)) showWelcome(-1);
                 else if (v.startsWith("bienvenida:")) showWelcome(Long.parseLong(v.substring(11)));
+                // la llegada del carro elegido: completa («entrada») o quieta en un instante («entrada:3500», en ms)
+                else if ("entrada".equals(v)) showArrive(-1);
+                else if (v.startsWith("entrada:")) showArrive(Long.parseLong(v.substring(8)));
                 // 2.47: avisos de «Abrir StradaOS al encender» (Android 10+) y de «Volver a StradaOS al tocar Inicio»
                 else if ("aviso-superponer".equals(v)) askOverlay();
                 else if ("aviso-inicio".equals(v)) askGuardAccess();
@@ -17847,7 +17850,12 @@ public class Main extends Activity {
     private boolean split() { return hybrid() && mapped(); }
 
     /** Antes de armar un carro: el emblema y la forma elegida (0 sedán, 1 SUV). */
-    private void carLook() { CarView.brand = brand(); CarView.suv = prefs.getInt("car_body", 0) == 1; }
+    private void carLook() {
+        int body = prefs.getInt("car_body", 0);
+        CarView.brand = brand(); CarView.suv = body == 1;
+        if (homeBody < 0) homeBody = body;
+        else if (body != homeBody && arriveOn()) arriveLoad();       // lo cambió: se va cargando su llegada
+    }
 
     private String brand() { return Vehicle.brand(prefs.getString("car_vin_brand", null), Mtc.detect(this) ? Mtc.canType(this) : -1); }
 
@@ -19660,6 +19668,11 @@ public class Main extends Activity {
         settingsScroll = null; settingsScrollCat = -1; settingsPendingY = -1;
         if (settingsView != null) { root.removeView(settingsView); settingsView = null; }
         if (board != null) board.setVisibility(View.VISIBLE);
+        int body = prefs.getInt("car_body", 0);
+        if (homeBody >= 0 && body != homeBody) {                     // vuelve al inicio con otro carro: que llegue manejando
+            homeBody = body;
+            if (arriveOn()) h.post(new Runnable() { public void run() { if (atHome()) showArrive(-1); else arriveKit = null; } });
+        }
     }
 
     private void showSettings(int cat) {
@@ -22271,6 +22284,75 @@ public class Main extends Activity {
         welcome = w[0];
         try { addContentView(w[0], new ViewGroup.LayoutParams(-1, -1)); }
         catch (Throwable e) { welcome = null; }
+    }
+
+    // ── Llegada del carro (ver CarArrival): al cambiarlo en Ajustes y volver al inicio ──
+
+    /** La forma del carro la última vez que se vio el inicio. */
+    private int homeBody = -1;
+    private CarStage.Kit arriveKit;
+    private boolean arriveLoading;
+
+    private boolean arriveOn() { return SDK >= 21 && prefs.getBoolean("car_arrival", true); }
+    private static String arriveSound() { return CarView.suv ? "arrive_desert" : "arrive_lot"; }
+
+    /** Lee de assets, aparte, lo de la llegada del carro elegido. */
+    private void arriveLoad() {
+        final boolean suv = prefs.getInt("car_body", 0) == 1; final String mark = brand();
+        if (Sounds.on("snd_arrive")) Sounds.prepare(this, suv ? "arrive_desert" : "arrive_lot");
+        if (arriveLoading || arriveKit != null && arriveKit.suv == suv) return;
+        arriveKit = null; arriveLoading = true;
+        new Thread(new Runnable() { public void run() {
+            final CarStage.Kit k = CarStage.Kit.load(Main.this, suv, mark);
+            h.post(new Runnable() { public void run() {
+                arriveLoading = false;
+                boolean now = prefs.getInt("car_body", 0) == 1;
+                if (k != null && now != suv) { arriveLoad(); return; }       // lo volvió a cambiar mientras tanto
+                arriveKit = k;
+                if (welcome instanceof CarArrival) { ((CarArrival) welcome).with(k); arriveKit = null; }
+            }});
+        }}, "StradaLlegada").start();
+    }
+
+    /** ¿Está a la vista el inicio, sin nada encima, con el carro parado y sin ruta? */
+    private boolean atHome() {
+        return resumed && prefs.getBoolean("setup_done", false) && !(currentKmh() >= 1) && Nav.active == null && !GoogleNav.on() && welcome == null && settingsView == null && drawer == null && Dlg.open == 0
+            && arrivalView == null && navSearch == null && flow == null && tripsView == null && replayView == null && yearView == null && videoBig == null && idleView == null;
+    }
+
+    /** Ajustes → Tu vehículo: verla otra vez, con el carro elegido. */
+    void playArrival() {
+        if (SDK < 21) return;
+        if (currentKmh() >= 1) { toast(I18n.t("Con el carro parado")); return; }
+        homeBody = prefs.getInt("car_body", 0);                      // cerrar Ajustes no la pone dos veces
+        if (settingsView != null) closeSettings();
+        showArrive(-1);
+    }
+
+    /** freeze: solo pruebas, quieta en ese instante (ms). */
+    private void showArrive(long freeze) {
+        removeWelcome();
+        carLook();
+        final boolean sound = freeze < 0 && Sounds.on("snd_arrive");
+        final String name = arriveSound();
+        final CarArrival[] w = new CarArrival[1];
+        w[0] = new CarArrival(this, CAR_RGB[Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)))], new CarArrival.Host() {
+            public boolean carHome() { return floatHome && cardFlow != null && settingsView == null && drawer == null; }
+            public boolean lights() { return mtc != null && mtc.car.lights == 1; }
+            public boolean moving() { return currentKmh() >= 5; }
+            public void homeCar(float v) { homeCarShown(v); }
+            public void homeDrawn(boolean yes) { homeVisible(yes); }
+            public boolean soundReady() { return !sound || Sounds.prepared(name); }
+            public long sound() { return sound ? Sounds.scene(name, 11200) : 0; }
+            public void hush() { Sounds.hush(); }
+            public void end() { if (welcome == w[0]) removeWelcome(); }
+        });
+        w[0].freeze = freeze; w[0].patient = getPackageName().endsWith(".debug");
+        welcome = w[0];
+        try { addContentView(w[0], new ViewGroup.LayoutParams(-1, -1)); }
+        catch (Throwable e) { welcome = null; return; }
+        arriveLoad();
+        if (arriveKit != null) { w[0].with(arriveKit); arriveKit = null; }
     }
 
     /** Al encender: como la app de encendido, solo en los primeros 4 minutos desde que arrancó el equipo. */
