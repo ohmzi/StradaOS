@@ -84,5 +84,5 @@
    2
   ]
  ],
- "shader": "#define WHEEL_F vec2(1.33, 0.355)\n#define WHEEL_R vec2(-1.33, 0.355)\n#define ARCH vec2(0.428, 0.82)\n#define SPLIT vec4(1.64, 2.25, -1.70, -2.40)\n#define HIGH vec2(385.0, 385.0)\n#define POOL vec2(1.85, -1.85)\n#define GLASS vec2(1.58, 1.18)\n#define MIRROR vec2(-0.095, 0.195)\n#define HOOD_Q vec2((vP.x - 1.55) / 0.46, ay / 0.58)\n#define TRUNK_Q vec2((0.93 - vP.z) / 0.30, ay / 0.60)\n#define TRUNK_LAMP vec3(-1.86, 0.52, 1.0)\n#define TAIL_TURN (vP.x < -1.7 && ay > 0.66 && vP.z > 1.00 && vP.z < 1.11)\n"
+ "shader": "#define WHEEL_F vec2(1.33, 0.355)\n#define WHEEL_R vec2(-1.33, 0.355)\n#define ARCH vec2(0.428, 0.82)\n#define SPLIT vec4(1.64, 2.25, -1.70, -2.40)\n#define HIGH vec3(385.0, 580.0, 385.0)\n#define SHADOW 0.50\n#define POOL vec2(1.85, -1.85)\n#define GLASS vec2(1.58, 1.18)\n#define MIRROR vec2(-0.095, 0.195)\n#define HOOD_Q vec2((vP.x - 1.55) / 0.46, ay / 0.58)\n#define TRUNK_Q vec2((0.93 - vP.z) / 0.30, ay / 0.60)\n#define TRUNK_LAMP vec3(-1.86, 0.52, 1.0)\n#define TAIL_TURN false\n#define SUV 1\n#define LAMP_F vec4(0.4000, 0.8000, 1.3889, 3.5714)\n#define LAMP_R vec4(0.3200, 1.0200, 1.2658, 5.0000)\n"
 }

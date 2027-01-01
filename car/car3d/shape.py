@@ -86,7 +86,7 @@ rot = np.array([[0,1,0],[1,0,0],[0,0,1.]]); rv[:,:3] = rv[:,:3] @ rot.T; rv[:,3:
 rv, rf = tilt((rv, rf), np.zeros(3), .42); rv[:,:3] += [.44, .38, .86]; add('steer', rv, rf)
 M.save(OUT)
 # halos: x, y, z, where it looks (x, y), size, strength, and 0 head lamp, 1 tail lamp, 2 indicator. Lids: x, z and degrees. length: nose to tail, as the flat car is drawn
-fit(OUT, dict(WHEEL_F='vec2(1.45, 0.360)', WHEEL_R='vec2(-1.38, 0.360)', ARCH='vec2(0.399, 0.75)', SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec2(400.0, 600.0)', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
+fit(OUT, dict(WHEEL_F='vec2(1.45, 0.360)', WHEEL_R='vec2(-1.38, 0.360)', ARCH='vec2(0.399, 0.75)', SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec3(400.0, 600.0, 600.0)', SHADOW='0.62', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
         MIRROR='vec2(0.0)', HOOD_Q='vec2((vP.x - 1.68) / 0.46, ay / 0.56)', TRUNK_Q='vec2((vP.x + 2.15) / 0.30, ay / 0.50)', TRUNK_LAMP='vec3(-2.05, 0.50, 0.80)',
         TAIL_TURN='(vP.x < -2.0 && ay > 0.44 && ay < 0.76 && vP.z > 0.80 && vP.z < 0.905)'),
     length=4.88, wheels=[[WF, .778, WZ], [WR, .783, WZ]], front=[.93, .90, .6], rear=[-.25, .90, .6], hood=[1.12, .99, -49], trunk=[-1.93, 1.10, 66],

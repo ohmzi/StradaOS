@@ -26,9 +26,10 @@ def inside(poly, a, z, soft):                                        # 0..1, sof
     i = MP(p).contains_points(np.stack([a.ravel(), z.ravel()], 1)).reshape(a.shape); return np.clip(e/soft, 0, 1) * i
 ramp = lambda v, a, b: np.clip((v-a)/(b-a), 0, 1)
 
-def skin(solid, D, X, Y, Z, soft, top):
+def skin(solid, D, X, Y, Z, soft, top, calm=0):
     """The left half of the body (the right one is the same, mirrored when drawn): points with their direction and how they are painted, and triangles.
-    soft(x,y,z): 0..1, where its dents are pressed out. top(P, N, rw, cl): 0..1, painted from the side or from above."""
+    soft(x,y,z): 0..1, where its dents are pressed out. top(P, N, rw, cl): 0..1, painted from the side or from above.
+    calm: how far, in cells, the directions are evened out so that reflections run smooth."""
     gx, gy, gz = np.meshgrid(X, Y, Z, indexing='ij'); vol = solid(gx.ravel(), gy.ravel(), gz.ravel())[0].reshape(gx.shape)
     fine, smoothed = gaussian_filter(vol, .9, mode='mirror'), gaussian_filter(vol, 3.4, mode='mirror'); s = soft(gx, gy, gz)
     vol = fine*(1-s) + smoothed*s; ORG = np.array([X[0], Y[0], Z[0]]); CO = spline_filter(vol, 3, mode='mirror')
@@ -38,6 +39,9 @@ def skin(solid, D, X, Y, Z, soft, top):
     for _ in range(4):                                                   # pull every point exactly onto the surface
         g = slope(P); edge = P[:, 1] < 1e-6; P = P - g * np.clip(F3(P)[:, None] / np.maximum((g*g).sum(1, keepdims=True), .1), -.01, .01); P[edge, 1] = 0
     N = slope(P); N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
+    if calm:
+        fine = CO; CO = spline_filter(gaussian_filter(vol, calm, mode='mirror'), 3, mode='mirror'); n = slope(P, .016); CO = fine      # slope() reads CO
+        n /= np.linalg.norm(n, axis=1, keepdims=True); N = N*.35 + n*.65; N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
     _, rw, cl = solid(*P.T)
     half = np.concatenate([P, N, (.4 + .6*top(P, N, rw, cl))[:, None]], 1).astype('f4')
     t = half[tri]; c = np.cross(t[:,1,:3]-t[:,0,:3], t[:,2,:3]-t[:,0,:3]); bad = (c * t[:,:,3:6].sum(1)).sum(1) < 0; tri = tri.copy(); tri[bad] = tri[bad][:, ::-1]
@@ -154,7 +158,7 @@ class Lay:
         r = w*s.k/2
         for a, b in (pts[0], pts[-1]): s.d.ellipse((a*s.k-r, b*s.k-r, a*s.k+r, b*s.k+r), fill=v)
     def dot(s, p, r, v=255): s.d.ellipse(((p[0]-r)*s.k, (p[1]-r)*s.k, (p[0]+r)*s.k, (p[1]+r)*s.k), fill=v)
-    def out(s): return s.i.resize((W, W), Image.LANCZOS)
+    def out(s, high=0): return s.i.crop((0, 0, W*K//2, high*K//2)).resize((W, W), Image.LANCZOS) if high else s.i.resize((W, W), Image.LANCZOS)
 def spl(p, closed=False, n=14):                                      # smooth line through points
     p = [np.array(a, float) for a in p]; N = len(p); r = []
     for i in range(N if closed else N-1):
@@ -177,14 +181,15 @@ def private_badge():
     l = open(f).read().split('\n'); a = next(i for i, t in enumerate(l) if t.startswith('def badge(')); b = next(i for i in range(a+1, len(l)) if l[i][:1].strip())
     return '\n'.join(l[a:b])
 class Sheet:
-    """side, ends: sheet pixels per metre of height, from the side and round the ends. low, high: heights where there is still body to measure round."""
-    def __init__(s, solid, side=400, ends=600, low=0, high=9):
-        s.solid, s.low, s.high, s.cache = solid, low, high, {}
+    """side, front, rear: sheet pixels per metre of height, from the side and round each end. low, high: heights where there is still body to measure round.
+    digits: how finely the ends are measured, 2 = every centimetre. sharp: the lines go onto the finished sheet in one step, not two."""
+    def __init__(s, solid, side=400, front=600, rear=600, low=0, high=9, digits=2, sharp=False):
+        s.solid, s.low, s.high, s.digits, s.sharp, s.cache = solid, low, high, digits, sharp, {}
         s.glass, s.black, s.lamp, s.chrome, s.open1, s.open2 = [Lay() for _ in range(6)]
         s.SD = lambda P: [((x+2.56)*400, 620-z*side) for x, z in P]  # side
         s.TP = lambda P: [((x+2.56)*400, 650+y*400) for x, y in P]   # top, y = distance from the centre line
-        s.FR = lambda P: [(10+a*700, 1700-z*ends) for a, z in P]     # front: a = angle round the nose
-        s.RR = lambda P: [(1034+a*700, 1700-z*ends) for a, z in P]   # rear
+        s.FR = lambda P: [(10+a*700, 1700-z*front) for a, z in P]    # front: a = angle round the nose
+        s.RR = lambda P: [(1034+a*700, 1700-z*rear) for a, z in P]   # rear
     # ends: the drawing is wrapped round the corner by angle; points are given as (y,z) on the face or ('x',x,z) on the flank
     def outline(s, z, back):
         a = np.linspace(0, 1.50, 400); lo, hi = np.zeros(400), np.full(400, 1.6); c0 = -1.3 if back else 1.3; sg = -1 if back else 1
@@ -192,7 +197,7 @@ class Sheet:
             m = (lo+hi)/2; v = s.solid(c0 + sg*m*np.cos(a), m*np.sin(a), np.full(400, z))[0]; lo = np.where(v < 0, m, lo); hi = np.where(v < 0, hi, m)
         return a, c0 + sg*lo*np.cos(a), lo*np.sin(a)
     def at(s, p, back):
-        flank = len(p) == 3; z = p[-1]; k = (round(min(max(z, s.low), s.high), 2), back)
+        flank = len(p) == 3; z = p[-1]; k = (round(min(max(z, s.low), s.high), s.digits), back)
         if k not in s.cache: s.cache[k] = s.outline(*k)
         a, ox, oy = s.cache[k]
         if flank: sg = 1 if back else -1; return float(np.interp(sg*p[1], sg*ox[150:], a[150:])), z
@@ -210,9 +215,36 @@ class Sheet:
         s.chrome.line(o(.045), 6)
     def save(s, out, mark=''):
         for n, l in (('paint', (s.glass, s.black, s.lamp)), ('trim', (s.chrome, s.open1, s.open2))):
-            a = np.array(Image.merge('RGB', [a.out() for a in l]).crop((0, 0, 2048, 1740)))
+            a = np.array(Image.merge('RGB', [a.out(1740) for a in l]) if s.sharp else Image.merge('RGB', [a.out() for a in l]).crop((0, 0, 2048, 1740)))
+            if s.sharp:
+                m = lambda y: y*2048//1740
+                for k in range(1, 15): a[m(650)-k] = a[m(650)+k]
+                for e in (10, 1034):
+                    for k in range(1, 11): a[m(1072):, e-k] = a[m(1072):, e+k]
+                Image.fromarray(a).save(f'{out}/{n}{mark}.png', optimize=True); print(n, a.shape); continue
             for k in range(1, 13): a[650-k] = a[650+k]
             for e in (10, 1034):
                 for k in range(1, 11): a[1072:, e-k] = a[1072:, e+k]              # no seam on the centre line
             im = Image.fromarray(a).resize((2048, 2048), Image.LANCZOS);      # square, as the graphics chip wants it
             im.save(f'{out}/{n}{mark}.png', optimize=True); print(n, im.size)
+
+class Lamps:
+    """The lamps in detail, lamps.png, 1024 x 1024: the front ones on the left, the rear ones on the right. Above, their colour when off;
+    below, what lights up: red = with the lights, green = with the indicator, blue = where there is lamp at all.
+    box: (from angle, from height, to angle, to height), the piece of each end that it covers."""
+    def __init__(s, front, rear):
+        s.box = (front, rear); s.i = Image.new('RGB', (4096, 4096), (16, 18, 21)); s.d = ImageDraw.Draw(s.i); s.d.rectangle((0, 2048, 4096, 4096), fill=(0, 0, 0)); s.on = [s.i.crop((0, 2048, 4096, 4096)).getchannel(c) for c in 'RGB']
+        s.od = [ImageDraw.Draw(c) for c in s.on]
+    def px(s, back, P):
+        a0, z0, a1, z1 = s.box[back]; return [((back + (a-a0)/(a1-a0))*2048, (1 - (z-z0)/(z1-z0))*2048) for a, z in P]
+    def poly(s, back, P, col=None, on=0, turn=0, lens=False):
+        q = s.px(back, P)
+        if col: s.d.polygon(q, fill=tuple(col))
+        for c, v in zip(s.od, (on, turn, 255 if lens else 0)):
+            if v: c.polygon(q, fill=v)
+    def line(s, back, P, w, col, on=0):
+        q = s.px(back, P); s.d.line(q, fill=tuple(col), width=w, joint='curve')
+        if on: s.od[0].line(q, fill=on, width=w, joint='curve')
+    def save(s, out):
+        s.i.paste(Image.merge('RGB', s.on), (0, 2048)); s.i.resize((1024, 1024), Image.LANCZOS).save(out + '/lamps.png', optimize=True)
+    def shader(s): return {n: 'vec4(%.4f, %.4f, %.4f, %.4f)' % (a, b, 1/(c-a), 1/(d-b)) for n, (a, b, c, d) in zip(('LAMP_F', 'LAMP_R'), s.box)}
