@@ -48,13 +48,13 @@ const CABIN=(()=>{
 
  // ---- the card: panel, dash, paint.air(g) between the dash and the wheel, paint.rest(g) on top
  const sheet=off(CW*Z,CH*Z);
- function card(g,{born,since,stay,hues,on,close},paint){if(since>=stay+OUT)return;if(!back)cabin();
+ function card(g,{born,since,stay,hues,on,glow=on,close},paint){if(since>=stay+OUT)return;if(!back)cabin();
   const i=cl((N.t-born)/IN,0,1),x=i-1,ease=1+2.2*x**3+1.2*x*x,out=cl((since-stay)/OUT,0,1),all=Math.min(1,i*1.6)*(1-out);if(all<.01)return;
   const s=sheet.getContext('2d');s.setTransform(Z,0,0,Z,0,0);s.clearRect(0,0,CW,CH);s.lineCap=s.lineJoin='round';s.globalAlpha=1;
   s.save();const p=box(1,1,CW-2,CH-2,40);s.clip(p);fill(s,p,lg(s,0,0,0,CH,'#1b1f26','#13161b','#0f1114'));
-  hues.forEach((h,i)=>blob(s,i?840:400,210,330,210,h,.13*on));
+  hues.forEach((h,i)=>blob(s,i?840:400,210,330,210,h,.13*glow));
   s.globalAlpha=.6+.4*on;s.drawImage(back,0,0,CW,CH);s.globalAlpha=1;if(on>.02)paint.air(s);s.globalAlpha=.7+.3*on;s.drawImage(front,0,0,CW,CH);s.globalAlpha=1;
-  s.save();s.beginPath();s.rect(543,175,154,92);s.clip();hues.forEach((h,i)=>blob(s,i?674:566,262,92,74,h,.55*on));s.restore();                // the screen in the cabin reflects it
+  s.save();s.beginPath();s.rect(543,175,154,92);s.clip();hues.forEach((h,i)=>blob(s,i?674:566,262,92,74,h,.55*glow));s.restore();                // the screen in the cabin reflects it
   paint.rest(s);edge(s,p,'rgba(255,255,255,.15)',1.5);s.restore();
   const z=(.94+.06*ease-.03*out)*1220/CW,w=CW*z,h=CH*z,y=H/2-6+((1-ease)*46+out*14);
   veil(g,W/2,y+14,w*.62,h*.85,.5*all,[0,0,0]);g.globalAlpha=all;g.drawImage(sheet,(W-w)/2,y-h/2,w,h);g.globalAlpha=1;if(all>.9)hit((W-w)/2,y-h/2,w,h,close)}

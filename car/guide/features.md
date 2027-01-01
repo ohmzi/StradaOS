@@ -15,7 +15,7 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | The chosen car drives in | `CarArrival`, `CarStage`, `assets/arrive/` | After the shape changes in Settings, on the way back to the home screen. Sedan: a parking lot at night. SUV: a rocky hill in the desert. The scene fades into the real home screen, and the car stops where the home screen draws it. Only parked and with no route; a touch, Back or driving off ends it. It draws smaller on slow screens, and is skipped if that is not enough. `car_arrival` turns it off, `snd_arrive` its sound |
 | Arrival summary | `Arrival`, `ArrivalView` | Driver door opens, stopped, after 0.5 mi or more. Each drive once |
 | Sounds | `Sounds`, `Cues`, `assets/sound/` | The same ones as the web demo. They lower the music for a moment, as navigation does; taps do not. Settings, Your vehicle, Sounds |
-| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Sibling of the climate pop-up: same cabin (`ClimaView`, `Wheel`), with sound in place of air. Blue is quiet, orange is loud, gray is muted. [How](#volume) |
+| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Sibling of the climate pop-up: same cabin (`ClimaView`, `Wheel`), with the air the car is blowing now (`Air`) and the sound over it. Sound is violet, gray when muted. [How](#volume) |
 | Welcome | `CarWelcome` | When the screen wakes after a stop. A touch skips it |
 | Settings | `Big`, `showBig` in `Main`, `assets/car/pics/` | Big buttons for 10 to 12 inch screens. [How](#settings) |
 | Updates | `Updates.forkLatest`, `car/download/version.json` | Settings → About → **Check for updates** compares this app with the version on `main`. [How](#updates) |
@@ -49,6 +49,8 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 - Covering needs the accessibility service **StradaOS volume** (`VolumeGuard`): only its windows go above a system popup. It reads the size of new
   windows, which app they are from, and the volume keys. Nothing is saved except where the popup was
 - Without the service: on Microntek the factory popup stays as it is, never both. On plain Android the card shows on the home screen only
+- The air is the real one: color from each side's set temperature, strength and fan speed from the fan level, and the vents in use. Climate off, or no
+  climate data: no air. Without A/C the air is never drawn blue, since it cannot come out colder than outside. The set temperature is used, not a measured one
 - It sits where the climate pop-up does, and moves only as far as needed to cover the factory popup
 - Nothing shows over the reverse camera
 - On Microntek it never changes the volume, it only shows it

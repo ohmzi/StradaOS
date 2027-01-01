@@ -67,6 +67,15 @@ final class Mtc extends BroadcastReceiver {
         int tempL = -1, tempR = -1;
         boolean fahrenheit;
         static final int HI = 0xFF, LO = 0;
+        /** ¿Sale aire? */
+        boolean blows() { return clima == 1 && fan > 0; }
+
+        /** Una temperatura, de -1 a 1: 60 °F frío, 72 °F neutro, 84 °F caliente. */
+        static float warm(int v) { return v == HI ? 1 : v == LO ? -1 : v < 0 ? 0 : Math.max(-1, Math.min(1, (v - 72) / 12f)); }
+
+        /** Lo que sopla con esa temperatura elegida: sin A/C no puede salir frío, solo fresco de afuera. */
+        float air(int v) { float w = warm(v); return ac ? w : Math.max(0, w); }
+
         /** Alguien acaba de cambiar el clima: lo apaga quien muestra el aviso. */
         boolean climaNews;
         private int climaKey;
@@ -245,6 +254,8 @@ final class Mtc extends BroadcastReceiver {
     interface Listener { void onCarData(); }   // en el hilo principal
 
     final Car car = new Car();
+    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeView}); null si no hay datos. */
+    static volatile Car live;
     /** Tipo de caja al empezar a escuchar. */
     final int type;
     /** ¿Se sabe leer (o se está probando)? Si no, no se escucha nada. */
@@ -266,12 +277,14 @@ final class Mtc extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(this, f);
         on = true;
+        live = car;
         link.open();
     }
 
     void stop() {
         if (on) try { ctx.unregisterReceiver(this); } catch (Throwable ignored) { }
         on = false;
+        if (live == car) live = null;
         link.close();
     }
 

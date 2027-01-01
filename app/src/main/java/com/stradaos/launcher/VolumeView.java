@@ -15,8 +15,8 @@ import android.os.SystemClock;
 import android.view.View;
 
 /**
- * El volumen, hermano del aviso del clima ({@link ClimaView}): la misma cabina, con el sonido en vez del aire. Azul bajito, naranja
- * fuerte, gris en silencio. Solo muestra. El fondo es opaco y llena la vista, porque a veces hay que tapar con ella el aviso de fábrica.
+ * El volumen, hermano del aviso del clima ({@link ClimaView}): la misma cabina, con el aire que de verdad está saliendo ({@link Air}) y el
+ * sonido encima. El sonido es violeta, para que no parezca frío ni calor; gris en silencio. Solo muestra. El fondo es opaco y llena la vista, porque a veces hay que tapar con ella el aviso de fábrica.
  */
 final class VolumeView extends View {
     interface Host { void gone(); }
@@ -26,14 +26,15 @@ final class VolumeView extends View {
     static long stay = 2200;
     private static final long IN = 320, OUT = 240, PULSE = 420;
     private static final float CX = ClimaView.CX;
-    private static final int INK = ClimaView.INK, SOFT = ClimaView.SOFT, OFF = ClimaView.OFF, WHITE = 0xFFFFFFFF;
-    private static final int COLUMNS = 28, BARS = 20;
+    private static final int INK = ClimaView.INK, SOFT = ClimaView.SOFT, OFF = ClimaView.OFF, WHITE = 0xFFFFFFFF, SOUND = 0xFFA98BFF;
+    private static final int BARS = 20;
 
     private final Host host;
     private final float u;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), s = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
-    private final Path cone = new Path(), slot = new Path(), sky = new Path();
+    private final Path cone = new Path(), sky = new Path();
+    private final Air wind = new Air();
     private final Typeface light = Typeface.create("sans-serif-light", Typeface.NORMAL), medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private Shader fill;
     private int fillH;
@@ -41,7 +42,7 @@ final class VolumeView extends View {
 
     private int now = -1, max = 1, old = -1;
     private boolean mute, closed;
-    private float aPart = -1, aMute, aScene, wave;
+    private float aPart = -1, aMute, aScene, aClima = -1, wave;
     private long bornAt, newsAt, rollAt, last, asked;
     private float busy;
     /** El aviso de fábrica sigue abajo: no irse antes que él. */
@@ -54,7 +55,6 @@ final class VolumeView extends View {
         u = unitPx; host = h; this.cover = cover; round = 40 * u;
         s.setStyle(Paint.Style.STROKE); s.setStrokeCap(Paint.Cap.ROUND); s.setStrokeJoin(Paint.Join.ROUND);
         cone.moveTo(-20, -7); cone.lineTo(-11, -7); cone.lineTo(1, -17); cone.lineTo(1, 17); cone.lineTo(-11, 7); cone.lineTo(-20, 7); cone.close();
-        for (int i = 0; i <= 12; i++) { float x = CX + 92 + 280 * i / 12f, y = ClimaView.bow(x, 210, 193); if (i == 0) slot.moveTo(x, y); else slot.lineTo(x, y); }
         sky.moveTo(CX, 0); sky.lineTo(W, 0);        // lo que queda por encima del tablero, en el lado derecho
         for (float x = W; x >= CX; x -= 20) sky.lineTo(x, ClimaView.bow(x, 182, 158) - 1);
         sky.close();
@@ -105,8 +105,14 @@ final class VolumeView extends View {
         aMute = ClimaView.to(aMute, mute ? 1 : 0, dt, 110);
         aScene = ClimaView.to(aScene, ready() ? 1 : 0, dt, 140);
         wave = (wave + dt * (0.003f + 0.006f * aPart)) % (float) (Math.PI * 200);
+        Mtc.Car car = Mtc.live;
+        if (car != null && car.clima < 0) car = null;
+        wind.step(car, dt);
+        aClima = aClima < 0 ? car != null && car.clima == 1 ? 1 : 0 : ClimaView.to(aClima, car != null && car.clima == 1 ? 1 : 0, dt, 200);
+        int cl = ClimaView.tint(wind.left), cr = ClimaView.tint(wind.right);
+        float warm = aClima * Math.min(1, wind.fan * 4);
         float on = 1 - aMute;
-        int hue = ClimaView.mix(ClimaView.tint(aPart * 2 - 1), OFF, aMute), ink = ClimaView.mix(ClimaView.mix(hue, WHITE, 0.62f), OFF, aMute);
+        int hue = ClimaView.mix(SOUND, OFF, aMute), ink = ClimaView.mix(ClimaView.mix(hue, WHITE, 0.62f), OFF, aMute);
 
         float w = getWidth(), h = getHeight();
         c.save();
@@ -122,17 +128,17 @@ final class VolumeView extends View {
 
         c.translate((w - W * u) / 2, (h - H * u) / 2);
         c.scale(u, u);
-        blob(c, 400, 210, 330, 210, hue, 0.13f * on);
-        blob(c, 840, 210, 330, 210, hue, 0.13f * on);
-        layer(c, ClimaView.back, 1 - 0.4f * aMute);
+        blob(c, 400, 210, 330, 210, cl, 0.13f * warm);
+        blob(c, 840, 210, 330, 210, cr, 0.13f * warm);
+        layer(c, ClimaView.back, 1);
+        wind.blow(c, p, s, aScene);
         if (on > 0.02f) sound(c, hue, on * aScene);
-        layer(c, ClimaView.front, 1 - 0.3f * aMute);
-        c.save(); c.clipRect(543, 175, 697, 267);
-        blob(c, 566, 262, 92, 74, hue, 0.55f * on * aScene); blob(c, 674, 262, 92, 74, hue, 0.55f * on * aScene);
-        c.restore();
+        layer(c, ClimaView.front, 1);
+        screen(c, cl, cr, warm * aScene, hue, on * aScene);
         level(c, hue, ink, on, at);
         state(c, hue, ink, on, at);
         bars(c, hue, on);
+        if (car != null) fan(c, car);
         c.restore();
 
         // como mucho la mitad del tiempo dibujando, igual que el del clima
@@ -159,41 +165,56 @@ final class VolumeView extends View {
         p.setColorFilter(null); p.setAlpha(255);
     }
 
-    /** Columnas de luz bajo la rejilla y ondas sobre el tablero. El lado izquierdo es el espejo del derecho. */
+    /** Ondas que nacen en los parlantes del tablero y se abren sobre el vidrio. El lado izquierdo es el espejo del derecho. */
     private void sound(Canvas c, int hue, float a) {
+        if (aPart < 0.004f) return;
         int lit = ClimaView.mix(hue, WHITE, 0.45f);
-        Shader fall = new LinearGradient(0, 0, 0, 1, new int[]{ClimaView.alpha(lit, 0.95f * a), ClimaView.alpha(hue, 0.45f * a), ClimaView.alpha(hue, 0)}, null, Shader.TileMode.CLAMP);
+        float n = 1 + aPart * 4, go = wave / 3 % 1;
         for (int side = 0; side < 2; side++) {
             c.save();
             if (side == 0) c.scale(-1, 1, CX, 0);
-            blob(c, CX + 232, 246, 180, 90, hue, (0.10f + 0.22f * aPart) * a);
-            p.setColor(0xFF000000); p.setShader(fall);
-            for (int i = 0; i < COLUMNS; i++) {
-                float x = CX + 96 + i * 10.2f, edge = (float) Math.pow(Math.sin(Math.PI * (i + 1.5) / (COLUMNS + 2)), 0.6);
-                float e = (float) Math.abs(Math.sin(i * 0.55 + 1 + wave * 0.5) * 0.6 + Math.sin(i * 1.37 - wave) * 0.4);
-                float tall = aPart <= 0 ? 0 : (8 + 95 * aPart * (0.35f + 0.65f * e)) * edge;
-                if (tall < 1) continue;
-                c.save();
-                c.translate(x, ClimaView.bow(x, 216, 200) + 6); c.scale(1, tall);
-                c.drawRect(-2.6f, 0, 2.6f, 1, p);
-                c.restore();
-            }
-            p.setShader(null);
-            if (aPart > 0) {
-                s.setStrokeWidth(8); s.setColor(ClimaView.alpha(hue, 0.28f * a)); c.drawPath(slot, s);
-                s.setStrokeWidth(3); s.setColor(ClimaView.alpha(ClimaView.mix(hue, WHITE, 0.55f), a)); c.drawPath(slot, s);
-                c.save(); c.clipPath(sky);
-                float n = 1 + aPart * 4, go = wave / 3 % 1;         // nacen en el parlante y se van abriendo
-                for (int i = 0; i < 6; i++) {
-                    float q = i + go, k = a * 0.8f * Math.min(1, q * 2) * Math.max(0, Math.min(1, (n - q) / Math.min(n, 2.5f)));
-                    if (k < 0.01f) continue;
-                    r.set(CX + 270 - 20 - q * 27, 172 - 14 - q * 20, CX + 270 + 20 + q * 27, 172 + 14 + q * 20);
-                    s.setStrokeWidth(8); s.setColor(ClimaView.alpha(hue, 0.25f * k)); c.drawArc(r, 180, 180, false, s);
-                    s.setStrokeWidth(2.2f); s.setColor(ClimaView.alpha(lit, k)); c.drawArc(r, 180, 180, false, s);
-                }
-                c.restore();
+            c.clipPath(sky);
+            blob(c, CX + 270, 168, 90 + 130 * aPart, 50 + 90 * aPart, hue, (0.16f + 0.24f * aPart) * (0.8f + 0.2f * dance(side)) * a);
+            for (int i = 0; i < 6; i++) {
+                float q = i + go, k = a * 0.9f * Math.min(1, q * 2) * Math.max(0, Math.min(1, (n - q) / Math.min(n, 2.5f)));
+                if (k < 0.01f) continue;
+                r.set(CX + 270 - 20 - q * 27, 172 - 14 - q * 20, CX + 270 + 20 + q * 27, 172 + 14 + q * 20);
+                s.setStrokeWidth(8 + 5 * aPart); s.setColor(ClimaView.alpha(hue, 0.25f * k)); c.drawArc(r, 180, 180, false, s);
+                s.setStrokeWidth(2 + 1.2f * aPart); s.setColor(ClimaView.alpha(lit, k)); c.drawArc(r, 180, 180, false, s);
             }
             c.restore();
+        }
+    }
+
+    /** Un vaivén de 0 a 1 que no se repite a simple vista. */
+    private float dance(int i) { return (float) Math.abs(Math.sin(i * 1.7 + wave * 1.3) * 0.6 + Math.sin(i * 2.9 - wave * 2.1) * 0.4); }
+
+    /** La pantalla de la cabina: refleja el aire de cada lado y muestra la música, más alta con más volumen. */
+    private void screen(Canvas c, int cl, int cr, float air, int hue, float a) {
+        c.save(); c.clipRect(543, 175, 697, 267);
+        blob(c, 566, 262, 92, 74, cl, 0.55f * air); blob(c, 674, 262, 92, 74, cr, 0.55f * air);
+        if (a > 0.02f) {
+            blob(c, CX, 216, 80, 46, hue, 0.30f * a);
+            p.setColor(ClimaView.alpha(ClimaView.mix(hue, WHITE, 0.45f), a));
+            for (int i = 0; i < 11; i++) {
+                float n = 2 + (aPart < 0.004f ? 0 : (3 + 27 * aPart) * (0.25f + 0.75f * dance(i))), x = CX + (i - 5) * 10.5f;
+                r.set(x - 2.5f, 216 - n, x + 2.5f, 216 + n); c.drawRoundRect(r, 2.5f, 2.5f, p);
+            }
+        }
+        c.restore();
+    }
+
+    /** El ventilador del carro, a la velocidad que va. Solo si el carro la dice. */
+    private void fan(Canvas c, Mtc.Car car) {
+        float y = 380;
+        int hue = ClimaView.tint((wind.left + wind.right) / 2);
+        s.setStrokeWidth(1.5f); s.setColor(0x24FFFFFF); c.drawLine(980, y - 20, 980, y + 20, s);
+        wind.wheel(c, p, 1016, y, 0.32f);
+        if (!car.blows()) { text(c, I18n.t("Apagado"), 1088, y + 8, 22, OFF, medium, 100); return; }
+        for (int i = 0; i < 7; i++) {
+            float q = Math.max(0, Math.min(1, wind.fan * 7 - i)), n = 3 + q * (3 + i * 1.5f);
+            p.setColor(ClimaView.mix(0xFF2E343E, ClimaView.mix(hue, WHITE, 0.25f), q));
+            r.set(1048 + i * 13, y - n, 1056 + i * 13, y + n); c.drawRoundRect(r, Math.min(n, 4), Math.min(n, 4), p);
         }
     }
 
@@ -207,7 +228,7 @@ final class VolumeView extends View {
         text(c, I18n.t("Volumen"), x, 256, 21, SOFT, medium, 180);
         for (int i = 0; i < 24; i++) {
             float a = (i + 0.5f) / 24, near = Math.max(0, 1 - Math.abs(a - aPart) * 7) * on;
-            p.setColor(ClimaView.alpha(ClimaView.mix(OFF, ClimaView.tint(a * 2 - 1), on), 0.30f + 0.70f * near));
+            p.setColor(ClimaView.alpha(ClimaView.mix(OFF, hue, on), 0.30f + 0.70f * near));
             r.set(62 + a * 120 - 1.6f, 281 - 7 * near, 62 + a * 120 + 1.6f, 287 + 7 * near);
             c.drawRoundRect(r, 1.6f, 1.6f, p);
         }
