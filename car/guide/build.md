@@ -13,26 +13,24 @@ Development happens here. Work on a branch and open a pull request to `main` of 
 JDK 17 or newer and the Android SDK, platform 35. From the repo's root:
 
 ```bash
-./gradlew assembleAccord
+./gradlew assembleCar
 ```
 
-The file is `app/build/outputs/apk/accord/StradaOS-Accord.apk`, unsigned. To sign it, set these before building:
+The file is `app/build/outputs/apk/car/StradaOS-Car.apk`, unsigned. To sign it, set these before building:
 
 | Variable | What it is |
 |---|---|
-| `ACCORD_KEYSTORE` | Path of your keystore |
-| `ACCORD_KEYSTORE_PASSWORD` | Its password |
-| `ACCORD_KEY_ALIAS` | The key's name, `accord` if left out |
+| `CAR_KEYSTORE` | Path of your keystore |
+| `CAR_KEYSTORE_PASSWORD` | Its password |
+| `CAR_KEY_ALIAS` | The key's name, `accord` if left out |
 
 A build signed with your key does not install over a downloaded one: Android asks to uninstall that first, which erases its trips.
 
 `assembleDebug` makes the original's test version, with hooks for the tests. It is a separate app too.
 
-The build is still named after the first car it was made for.
-
 | | This fork's build | Original's normal build |
 |---|---|---|
-| Package | `com.stradaos.launcher.accord` | `com.stradaos.launcher` |
+| Package | `com.stradaos.launcher.car` | `com.stradaos.launcher` |
 | Car data | On by itself with CAN type 21 | Off until you turn it on |
 | Updates | Links to this fork's main page | Looks at the original's Releases |
 | Paid themes | Locked, same as the original | Locked |
@@ -95,7 +93,7 @@ To make the download, from this repo's root:
 
 ```bash
 K=$(realpath $STRADAOS_PRIVATE)/signing
-ACCORD_KEYSTORE=$K/accord-release.keystore ACCORD_KEYSTORE_PASSWORD=$(cat $K/accord-release.password) ./gradlew assembleAccord
+CAR_KEYSTORE=$K/accord-release.keystore CAR_KEYSTORE_PASSWORD=$(cat $K/accord-release.password) ./gradlew assembleCar
 ```
 
 Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `sha256sum *.apk > SHA256SUMS.txt`.

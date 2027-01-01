@@ -9,7 +9,7 @@ For a car with Honda data, the only one mapped so far.
 
 ## 1. Install
 
-- [ ] **On the stereo, download** StradaOS-Accord.apk and CanProbe.apk from the [main page](https://github.com/ohmzi/StradaOS#download). A USB stick works too.
+- [ ] **On the stereo, download** StradaOS-Car.apk and CanProbe.apk from the [main page](https://github.com/ohmzi/StradaOS#download). A USB stick works too.
 - [ ] **Open both and tap Install.** They install beside any other StradaOS and do not touch its data.
   - See: the map fills the screen, car and speed on top.
 - [ ] **Settings, Your vehicle, Head unit: Car data is on.** Open a door to wake it up.
@@ -57,4 +57,4 @@ Had a passenger? Ask if the speed limit signs were right. A video **by the passe
 
 ## Go back
 
-In the stereo's own settings: Apps, Default apps, Home app, pick the one you had. Then uninstall StradaOS Accord if you want: that erases its trips.
+In the stereo's own settings: Apps, Default apps, Home app, pick the one you had. Then uninstall StradaOS Car if you want: that erases its trips.

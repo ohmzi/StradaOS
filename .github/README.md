@@ -6,7 +6,7 @@
 
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/previews/hero.webp" width="100%" alt="The home screen: the welcome, the power flow, a speed limit, an open door, a search, a fuel check and a drive replay"></a>
 
-<a href="https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Accord.apk"><img src="/car/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
+<a href="https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk"><img src="/car/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
@@ -22,7 +22,8 @@ A home screen for Android car stereos that listens to the car. It reads the smal
 and draws your car live: what moves it, which door is open, how far it can go.
 
 It is made for any car. What your CAN box sends, and the app understands, comes alive on the screen. **So far only Honda messages are mapped** (CAN type 21, from a hybrid
-sedan). In other cars it is a normal StradaOS home screen until someone records theirs: [help add your car](#add-your-car).
+sedan). In other cars you get the new map layout and
+your speed; doors, climate, lights and range wait until someone records theirs: [help add your car](#add-your-car).
 
 - **It only listens.** It never sends a command to the car.
 - **No account, no ads, no tracking.** Your trips and routes stay on the stereo.
@@ -175,7 +176,7 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 
 | File | What it is |
 |---|---|
-| [**StradaOS-Accord.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Accord.apk) | The home screen. The name is from its first version, made for one car |
+| [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
 | [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
 
 Version 13. A new version installs over the old one, and your data stays.
@@ -184,17 +185,18 @@ Version 13. A new version installs over the old one, and your data stays.
 
 | You need | Tried with |
 |---|---|
-| An Android stereo of the Microntek / HCT family | Dasaita, Android 13, 1920 x 720 |
-| For live car data, a CAN box set to type 21 (Honda) | One 2020 hybrid sedan |
+| For live car data, an Android stereo of the Microntek / HCT family | Dasaita, Android 13, 1920 x 720 |
+| And its CAN box set to type 21 (Honda) | One 2020 hybrid sedan |
 
-Other cars and stereos have not been tried. Without mapped car data it still works as a normal StradaOS home screen.
+Other cars and stereos have not been tried. What you see depends on what the car says:
 
-| Today | Next |
+| On the screen | When |
 |---|---|
-| Honda messages | Any car whose messages get mapped |
-| The power flow is drawn for a hybrid | A gas-only view when the car has no hybrid data |
-| No car maker's logo | The maker's logo, only when the car says who made it |
-| The car is drawn as a sedan | Sedan for now |
+| New map layout, speed | Any wide screen. Speed comes from GPS or an OBD adapter |
+| Doors, climate, lights, range | A CAN box type that is mapped. Today: type 21, Honda |
+| Hybrid power flow | An OBD adapter reports hybrid data, or you pick Hybrid in the settings. Otherwise, gas only |
+| Honda emblem | The CAN box is type 21, or the OBD adapter reads a Honda VIN. Otherwise, a plain ring |
+| The car's shape | Always a sedan, for now |
 
 ### Add your car
 
@@ -206,7 +208,7 @@ Other cars and stereos have not been tried. Without mapped car data it still wor
 
 Do this parked.
 
-1. On the stereo, open this page in the browser and download **StradaOS-Accord.apk**. A USB stick works too.
+1. On the stereo, open this page in the browser and download **StradaOS-Car.apk**. A USB stick works too.
 2. Open the file and tap **Install**. Allow it if Android asks.
 3. Follow the first questions, allow location, and choose it as the home app.
 4. Open a car door. The car on the screen should wake up. If it does not, look in **Settings, Your vehicle, Head unit**: the brand should be Microntek, and **Car data** on.
