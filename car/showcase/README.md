@@ -43,7 +43,7 @@ Leave out `controls` to show only the screen. It plays in a loop until somebody 
 a frame: `<iframe src="https://stradaos.ohmz.cloud/?embed#limit" allow="fullscreen"></iframe>`.
 
 To show another feature, change its name in either one. Features: `drive` (one whole drive) `power` `limit` `doorwarn` `battery` `doors`
-`lights` `seats` `climate` `search` `smart` `fuel` `arrival` `replay` `trips` `year` `music` `welcome` `yours`.
+`lights` `seats` `climate` `search` `smart` `fuel` `arrival` `replay` `trips` `year` `music` `volume` `welcome` `yours`.
 
 ## Files
 
@@ -51,6 +51,7 @@ To show another feature, change its name in either one. Features: `drive` (one w
 |---|---|
 | `site/demo.js` | The list of features: texts, the scene each one plays, and its controls. Start here to add one |
 | `site/features.js` | Panels: search, fuel check, warnings, replay, trips, year |
+| `site/volume.js` | The volume pop-up, drawn live with the measures of the app's `VolumeView` |
 | `site/engine.js`, `flat.js`, `icons-map.js` | Home screen, the flat car, icons and the made-up map |
 | `site/car3d.js`, `car-data.js` | The 3D car |
 | `site/page.js`, `style.css` | The page around the screen, the strip of the whole drive, and the small version used inside other pages |

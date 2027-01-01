@@ -3,7 +3,7 @@
 // the drive, the tour and your own taps alike. t is the time of the audio clock, so a whole drive can also be rendered at once.
 function carSound(ctx,to_=ctx.destination){
  const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;if(to)g.connect(to);return g},filt=(type,f,q,to)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(to);return b};
- const limit=ctx.createDynamicsCompressor();limit.threshold.value=-12;limit.ratio.value=6;limit.attack.value=.003;limit.release.value=.18;limit.connect(to_);
+ const limit=ctx.createDynamicsCompressor();limit.threshold.value=-12;limit.ratio.value=6;limit.attack.value=.003;limit.release.value=.18;limit.connect(gain(.82,to_));
  const out=gain(0,limit),fx=gain(1,out),tune=gain(0,out);
  const buf=(s,f)=>{const n=Math.ceil(s*ctx.sampleRate),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=f(i/ctx.sampleRate,i);return b};
  const NOISE=buf(4,()=>Math.random()*2-1),loop=(b,to)=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(to);s.start(0,Math.random()*b.duration);return s};
@@ -60,7 +60,7 @@ function carSound(ctx,to_=ctx.destination){
   move(pads.g,.03*S.brake*cl((16-v)/12,0,1)*go,t);
   const load=S.eng*go;move(eng.gain,.05*load,t,160);const rpm=34+v*.42+(S.bat>.5?6:0);move(e1,rpm,t,200);move(e2,rpm*2,t,200);move(e3,rpm*1.505,t,200);move(engF.frequency,190+v*4,t,200);
   move(mot.gain,go*(.012*S.bat+.02*S.brake)*(1-.5*S.eng),t,120);move(m1,150+v*13,t,60);move(m2,(150+v*13)*2.01,t,60);
-  const plays=N.play&&!N.replay&&!N.year;move(tune.gain,plays?n.warn===2?.16:.42:0,t,plays?220:120);if(plays)song(t);
+  const plays=N.play&&!N.replay&&!N.year;move(tune.gain,plays?(n.warn===2?.16:.42)*volume.loud():0,t,plays?N.t-N.volAt<600?70:220:120);if(plays)song(t);
   if(!same)return;
   n.open.forEach((o,i)=>{const b=w.open[i],up=N.doors>>i&1;if(up&&b<.03&&o>=.03)opens(t,i);if(!up&&b>=.16&&o<.16)shuts(t,i)});
   if(n.turn!==w.turn)tick(t,n.turn);
