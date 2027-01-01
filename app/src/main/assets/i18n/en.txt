@@ -2955,3 +2955,6 @@ Esta pantalla dibuja su propio aviso: sin esto sigue saliendo el de fábrica	Thi
 También con otra app abierta. Sin esto, solo en el inicio	With another app open too. Without this, only on the home screen
 Falta activar la accesibilidad	Accessibility is off
 Por si Android dice «Ajuste restringido»: tres puntos, «Permitir ajustes restringidos»	In case Android says “Restricted setting”: three dots, “Allow restricted settings”
+Forma del carro	Car shape
+El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida	The car drawn on the home screen, when a door opens and in the welcome
+Sedán	Sedan
