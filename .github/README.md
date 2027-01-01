@@ -206,7 +206,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | File | What it is |
 |---|---|
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
-| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
+| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [checks the hybrid battery level](/car/guide/test-battery.md). Version 3.2 |
 
 Version 14. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
@@ -230,7 +230,7 @@ Other cars and stereos have not been tried. What you see depends on what the car
 
 ### Add your car
 
-1. Parked, install **CanProbe.apk** and follow its steps: doors, lights, signals, seats. It only listens.
+1. Parked, install **CanProbe.apk** and follow its steps: doors, lights, signals, seats. It only listens to the CAN box.
 2. It saves a text file in Downloads, with the box's messages, the stereo's model and the GPS speed, never the place. Read it before you share it.
 3. Compare it with [the messages known so far](/car/guide/can-box.md), and propose the new ones in a [pull request](https://github.com/ohmzi/StradaOS/pulls).
 

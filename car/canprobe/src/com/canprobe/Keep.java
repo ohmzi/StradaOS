@@ -18,7 +18,7 @@ public class Keep extends Service {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("drive", "Drive recording", NotificationManager.IMPORTANCE_LOW));
             b = new Notification.Builder(this, "drive");
         } else b = new Notification.Builder(this);
-        startForeground(1, b.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("CAN Probe is recording").setContentText("It only listens. Nothing to do.").setOngoing(true).build());
+        startForeground(1, b.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("CAN Probe is recording").setContentText("Nothing to do.").setOngoing(true).build());
         return START_NOT_STICKY;
     }
 }
