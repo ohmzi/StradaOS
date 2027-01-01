@@ -226,16 +226,33 @@ final class NavSearch extends FrameLayout {
     }
 
     private void cat(final String key, final String label) {
-        chip(label, new Runnable() { public void run() { final int q = ++seq; keyboard(false); busy(); host.category(key, cb(q, null)); } });
+        chip(label, new Runnable() { public void run() { final int q = ++seq; keyboard(false); busy(); host.category(key, cb(q, null, null)); } });
     }
 
     private void busy() { list.removeAllViews(); note(I18n.t("Buscando…"), soft, null); }
 
-    private Nav.SearchCb cb(final int q, final String text) {
+    // ── fallas ──
+    private Runnable redo;
+    private int redoSeq;
+    private final NetBack netBack = new NetBack(new Runnable() { public void run() { if (redo != null && redoSeq == seq) redo.run(); } });
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); netBack.start(getContext()); }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); netBack.stop(); }
+
+    /** Qué pasó y un botón para repetirlo. Si vuelve la red y nadie ha tocado nada, se repite solo. */
+    private void failed(String error, Runnable again) {
+        note(error, Main.LIGHT ? 0xFF9A5B00 : 0xFFFFB02E, null);
+        item(I18n.t("Intentar de nuevo"), "", soft, "›", true, again);
+        space();
+        redo = again; redoSeq = seq;
+    }
+    private void space() { list.addView(new View(getContext()), new LinearLayout.LayoutParams(-1, px(10))); }
+
+    private Nav.SearchCb cb(final int q, final String text, final Runnable again) {
         return new Nav.SearchCb() { public void onResult(List<Nav.Place> l, String error) {
             if (q != seq) return;
             list.removeAllViews();
             if (google && text != null) item(I18n.t("Buscar en Google Maps") + ": " + text, I18n.t("Google encuentra la dirección"), soft, "›", true, new Runnable() { public void run() { host.google(null, text); } });
+            if (l == null && error != null && again != null) { failed(error, again); return; }
             if (l == null || l.isEmpty()) { note(error != null && l == null ? error : I18n.t("No se encontraron resultados"), soft, null); return; }
             for (Nav.Place s : l) place(s, s.name);
         }};
@@ -247,7 +264,7 @@ final class NavSearch extends FrameLayout {
         removeCallbacks(later);
         int q = ++seq;
         if (!partial) busy();
-        host.find(t, partial, cb(q, t));
+        host.find(t, partial, cb(q, t, new Runnable() { public void run() { search(false); } }));
     }
 
     private void place(final Nav.Place s, String name) { item(name, s.sub == null ? "" : s.sub, soft, "", false, new Runnable() { public void run() { pick(s); } }); }
@@ -265,7 +282,7 @@ final class NavSearch extends FrameLayout {
             if (q != seq) return;
             if (l == null || l.isEmpty()) {
                 list.removeAllViews();
-                note(error != null ? error : I18n.t("No se encontró ruta"), 0xFFFFB02E, null);
+                failed(error != null ? error : I18n.t("No se encontró ruta"), new Runnable() { public void run() { pick(s); } });
                 if (hasMaps) item(I18n.t("Probar con Google Maps"), s.name, soft, "›", true, new Runnable() { public void run() { host.google(s, null); } });
                 return;
             }
@@ -326,7 +343,7 @@ final class NavSearch extends FrameLayout {
         stop.name = st.name;
         host.routesVia(stop, to, new Nav.RoutesCb() { public void onRoutes(final List<Nav.Route> l, String error) {
             if (q != seq) return;
-            if (l == null || l.isEmpty()) { list.removeAllViews(); note(error != null ? error : I18n.t("No se encontró ruta"), 0xFFFFB02E, null); return; }
+            if (l == null || l.isEmpty()) { list.removeAllViews(); failed(error != null ? error : I18n.t("No se encontró ruta"), new Runnable() { public void run() { via(to, st); } }); return; }
             fuelled = st.name;
             routes(to, l, 0);
             fuelled = null;

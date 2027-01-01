@@ -239,7 +239,27 @@ public class LiveMapView extends View {
     private float aBr, dBr = Float.NaN;
     private long aStart, aDur = 1, lastFixAt;
     private int zoom = 16;
-    private int netErrors;
+    private static volatile int netErrors;
+    private static volatile long netErrorAt;
+
+    /** Algo de internet contestó: no está caído. */
+    static void reached() { netErrors = 0; netOffline = false; }
+
+    /** Una tesela no bajó. Solo los cortes cuentan: un servidor que contesta con un error no es falta de internet. */
+    private static void missed(Throwable e) {
+        if (!NetFail.offline(NetFail.kind(e))) { reached(); return; }
+        netErrorAt = SystemClock.elapsedRealtime();
+        netOffline = ++netErrors >= 3;
+    }
+
+    /** Volvió la red: lo que falló se pide ya, sin esperar su turno (hasta un minuto). */
+    private final NetBack netBack = new NetBack(new Runnable() { public void run() {
+        reached();
+        rounds = 0;
+        tries.clear();
+        synchronized (queue) { failed.clear(); }
+        invalidate();
+    }});
 
     // Zoom suave (en «Seguir»): «zoom» es el nivel al que se va; zv es el que se ve, que llega a él en ZOOM_MS (antes
     // saltaba de golpe, p. ej. al pasar de 70 km/h). Mientras cambia, se agrandan o achican las teselas que ya se estaban
@@ -904,7 +924,8 @@ public class LiveMapView extends View {
     }
     static volatile boolean netOffline;
     public boolean offline() { return netErrors >= 3; }
-    static boolean isOffline() { return netOffline; }
+    /** Sin teselas nuevas que bajar nadie volvía a probar y quedaba «sin internet» para siempre: lo que se supo hace rato ya no vale. */
+    static boolean isOffline() { return netOffline && SystemClock.elapsedRealtime() - netErrorAt < 20000; }
 
     private static String sources() {
         StringBuilder b = new StringBuilder();
@@ -1262,8 +1283,14 @@ public class LiveMapView extends View {
         ui.postDelayed(this, 1000);
     }};
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        netBack.start(getContext());
+    }
+
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        netBack.stop();
         ui.removeCallbacks(returnCheck);
     }
 
@@ -2574,7 +2601,7 @@ public class LiveMapView extends View {
                         }
                         if (f.exists()) b = BitmapFactory.decodeFile(f.getAbsolutePath());
                         // sin internet: no esperar a que falle la descarga si ya hay una tesela guardada de otra fuente
-                        if (b == null && layer == 0 && offline()) {
+                        if (b == null && layer == 0 && isOffline()) {
                             Object[] any = cachedAny(z, x, y);
                             if (any != null) { b = (Bitmap) any[0]; pv = (Integer) any[1]; }
                         }
@@ -2594,8 +2621,7 @@ public class LiveMapView extends View {
                                 if (layer == 0) {
                                     Object[] any = cachedAny(z, x, y);
                                     if (any != null) {
-                                        netErrors++;
-                                        netOffline = netErrors >= 3;
+                                        missed(ex);
                                         final Bitmap ab = DARKEN[(Integer) any[1]] ? MapStyle.apply((Bitmap) any[0], Main.MAP_LIGHT, bright) : (Bitmap) any[0];
                                         final long fk0 = k;
                                         ui.post(new Runnable() { public void run() {
@@ -2620,14 +2646,14 @@ public class LiveMapView extends View {
                                 FileOutputStream os = new FileOutputStream(f);
                                 os.write(data);
                                 os.close();
-                                netErrors = 0;
-                                netOffline = false;
+                                reached();
+                                rounds = 0;
                             }
                         }
                         if (b != null && DARKEN[pv] && layer == 0) b = MapStyle.apply(b, Main.MAP_LIGHT, bright);   // 2.50: estilo del mapa (#100)
                     }
                 } catch (Throwable e) {
-                    if (layer != L_FILE && layer != L_TRAFFIC) { netErrors++; netOffline = netErrors >= 3; }
+                    if (layer != L_FILE && layer != L_TRAFFIC) missed(e);
                     else if (layer == L_FILE) lastError = "[archivo] " + e;
                 }
                 final long fk = k;
