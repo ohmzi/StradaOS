@@ -150,7 +150,7 @@ black.poly(roof(.016)); chrome.poly(roof(.008), 190); chrome.poly(roof(.001), 0)
 for y in (.14, .29): ribs.line(TP([(-.74,y),(-1.50,y-.01)]), 13)        # pressed lines of the roof
 hd = [(.972,-.05)] + spl([(.972,0),(.956,.32),(.905,.56),(.850,.690),(.905,.738),(1.10,.758),(1.50,.775),(1.74,.795),(1.90,.90)], n=12) + [(2.6,.90),(2.6,-.05)]; open1.poly(TP(hd)); joint(TP(hd[:-2]))
 hp = bv[(bv[:,0] > .9) & (bv[:,0] < 1.95) & (bv[:,2] > .86) & (bv[:,5] > .02)]; hz = griddata(hp[:,:2], hp[:,2], [p for p in hd if 1.00 < p[0] < 1.80 and p[1] > .70])
-fl = [(x, z) for (x, y), z in zip([p for p in hd if 1.00 < p[0] < 1.80 and p[1] > .70], hz)]; joint(SD(fl)); joint(F_([('x', x, z) for x, z in fl if x > 1.58]))        # the same edge where it runs down the flank, at the height the skin has there
+fl = [(x, z) for (x, y), z in zip([p for p in hd if 1.00 < p[0] < 1.80 and p[1] > .70], hz)]; black.line(SD(fl), 1.5); black.line(F_([('x', x, z + .0015) for x, z in fl if x > 1.58]), 2.0)        # the same edge where it runs down the flank, at the height the skin has there
 open2.poly(TP([(-1.655,-.05),(-1.655,.50),(-1.70,.60),(-2.3,.60),(-2.3,-.05)])); joint(TP([(-1.655,0)] + spl([(-1.655,.46),(-1.662,.54),(-1.70,.60)])))
 # front
 black.poly(F_([(0,.98),(.20,.98),(.42,.98)]) + spl(F_([(.44,.905),(.30,.893),(.215,.880),(.165,.850),(.125,.805),(.070,.777),(0,.771)])))       # from lamp to lamp, and down round the emblem
