@@ -86,7 +86,7 @@ android {
         car {
             initWith release
             applicationIdSuffix '.car'
-            versionNameSuffix '-car.16'
+            versionNameSuffix '-car.17'
             manifestPlaceholders = [appLabel: 'StradaOS Car']
             signingConfig carKey ? signingConfigs.car : null
         }
