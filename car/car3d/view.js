@@ -9,7 +9,7 @@ const M = {
 };
 async function car(canvas, base, dir = OUTDIR) {
   const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true}); const fine = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n' : '';
-  const [vs, fs, bin, a, b, fit] = await Promise.all([fetch(base+'car.vert').then(r=>r.text()), fetch(base+'car.frag').then(r=>r.text()), fetch(base+dir+'car.bin').then(r=>r.arrayBuffer()), img(base+dir+'paint.png'), img(base+dir+'trim.png'), fetch(base+dir+'fit.json').then(r=>r.json())]), lamps = fit.shader.includes('LAMP_F') ? [await img(base+dir+'lamps.png')] : [];
+  const [vs, fs, bin, a, b, fit] = await Promise.all([fetch(base+'car.vert').then(r=>r.text()), fetch(base+'car.frag').then(r=>r.text()), fetch(base+dir+'car.bin').then(r=>r.arrayBuffer()), img(base+dir+'paint.png'), img(base+dir+'trim.png'), fetch(base+dir+'fit.json').then(r=>r.json())]), relief = fit.shader.includes('SUV') ? [await img(base+dir+'relief.png')] : [];
   function img(u){return new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u})}
   const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fine+fs.replace('\n','\n'+fit.shader)]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
   ['aPos','aSec','aNor'].forEach((n,i)=>gl.bindAttribLocation(pr,i,n)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -17,12 +17,12 @@ async function car(canvas, base, dir = OUTDIR) {
   for (let i=0;i<np;i++,o+=16) { let n=''; for (let k=0;k<8;k++) { const c=dv.getUint8(o+k); if(c) n+=String.fromCharCode(c); } P[n]=[dv.getUint32(o+8,true), dv.getUint32(o+12,true)]; }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin,o,nv*16), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin,o+nv*16,ni*2), gl.STATIC_DRAW);
-  gl.vertexAttribPointer(0,3,gl.SHORT,true,16,0); gl.vertexAttribPointer(1,1,gl.SHORT,true,16,6); gl.vertexAttribPointer(2,3,gl.SHORT,true,16,8); [0,1,2].forEach(i=>gl.enableVertexAttribArray(i));
-  [a,b,...lamps].forEach((im,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.vertexAttribPointer(0,3,gl.SHORT,true,16,0); gl.vertexAttribPointer(1,1,gl.SHORT,true,16,6); gl.vertexAttribPointer(2,4,gl.SHORT,true,16,8); [0,1,2].forEach(i=>gl.enableVertexAttribArray(i));
+  [a,b,...relief].forEach((im,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     const c=document.createElement('canvas'); c.width=c.height=2048; c.getContext('2d').drawImage(im,0,0,2048,2048); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,c); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE); });
   const U = n => gl.getUniformLocation(pr,n), u = {}; ['uVP','uModel','uShrink','uPaint','uTrim','uEye','uCol','uDoors','uLids','uKind','uPart','uLight','uBrake','uNight','uAlpha','uGlow','uFlip','uTurn','uDim','uSweep'].forEach(n=>u[n]=U(n));
-  gl.uniform1i(u.uPaint,0); gl.uniform1i(u.uTrim,1); gl.uniform1i(gl.getUniformLocation(pr,'uLamps'),2); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1i(u.uPaint,0); gl.uniform1i(u.uTrim,1); gl.uniform1i(gl.getUniformLocation(pr,'uRelief'),2); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   return function draw(p) {
     const W=canvas.width,H=canvas.height; gl.viewport(0,0,W,H); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const cp=Math.cos(p.pitch), sp=Math.sin(p.pitch), cy=Math.cos(p.yaw), sy=Math.sin(p.yaw), D=p.dist||13, t=[p.tx||0,p.ty||0,p.tz==null?.62:p.tz];

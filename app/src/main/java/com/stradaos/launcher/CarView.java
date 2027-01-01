@@ -228,11 +228,11 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
                     a = new Art(); a.id = folder + mark;
                     a.mesh = read(folder + "car.bin"); a.vert = new String(read("car.vert"), "UTF-8"); a.fit = new Fit(new String(read(folder + "fit.json"), "UTF-8"));
                     a.frag = "#extension GL_OES_standard_derivatives : enable\n" + new String(read("car.frag"), "UTF-8").replaceFirst("\n", "\n" + java.util.regex.Matcher.quoteReplacement(a.fit.shader));      // después de «precision»
-                    a.art = new Bitmap[a.fit.shader.contains("LAMP_F") ? 3 : 2];                  // el tercero: los faros, dibujados aparte y más grandes
+                    a.art = new Bitmap[a.fit.shader.contains("#define SUV") ? 3 : 2];             // el tercero: el relieve fino, lo que la malla no alcanza a dar
                     for (int i = 0; i < a.art.length; i++) {
                         BitmapFactory.Options o = new BitmapFactory.Options();
                         o.inPreferredConfig = i < 2 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888; o.inScaled = false; o.inDither = false;
-                        String n = folder + (i == 0 ? "paint" : i == 1 ? "trim" : "lamps");
+                        String n = folder + (i == 0 ? "paint" : i == 1 ? "trim" : "relief");
                         byte[] p;
                         try { p = read(n + (mark.length() > 0 ? "-" + mark : "") + ".png"); } catch (java.io.IOException e) { p = read(n + ".png"); }      // marca sin dibujo: el aro liso
                         a.art[i] = BitmapFactory.decodeByteArray(p, 0, p.length, o);
@@ -270,7 +270,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         }
         GLES20.glBindAttribLocation(prog, 0, "aPos"); GLES20.glBindAttribLocation(prog, 1, "aSec"); GLES20.glBindAttribLocation(prog, 2, "aNor");
         GLES20.glLinkProgram(prog); GLES20.glUseProgram(prog);
-        for (String s : new String[]{"uVP", "uModel", "uShrink", "uFlip", "uPaint", "uTrim", "uLamps", "uEye", "uCol", "uDoors", "uLids", "uKind", "uPart", "uLight", "uBrake", "uNight", "uAlpha", "uGlow", "uTurn", "uDim", "uSweep"}) uni.put(s, GLES20.glGetUniformLocation(prog, s));
+        for (String s : new String[]{"uVP", "uModel", "uShrink", "uFlip", "uPaint", "uTrim", "uRelief", "uEye", "uCol", "uDoors", "uLids", "uKind", "uPart", "uLight", "uBrake", "uNight", "uAlpha", "uGlow", "uTurn", "uDim", "uSweep"}) uni.put(s, GLES20.glGetUniformLocation(prog, s));
         int np = mesh.getInt(0); vertices = mesh.getInt(4); indices = mesh.getInt(8);
         int o = 12;
         for (int i = 0; i < np; i++, o += 16) {
@@ -281,7 +281,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         int[] buf = new int[2]; GLES20.glGenBuffers(2, buf, 0);
         mesh.position(o); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buf[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices * 16, mesh, GLES20.GL_STATIC_DRAW);
         mesh.position(o + vertices * 16); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, buf[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, indices * 2, mesh, GLES20.GL_STATIC_DRAW);
-        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_SHORT, true, 16, 0); GLES20.glVertexAttribPointer(1, 1, GLES20.GL_SHORT, true, 16, 6); GLES20.glVertexAttribPointer(2, 3, GLES20.GL_SHORT, true, 16, 8);
+        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_SHORT, true, 16, 0); GLES20.glVertexAttribPointer(1, 1, GLES20.GL_SHORT, true, 16, 6); GLES20.glVertexAttribPointer(2, 4, GLES20.GL_SHORT, true, 16, 8);
         int[] tex = new int[art.length]; GLES20.glGenTextures(tex.length, tex, 0);
         for (int i = 0; i < 3; i++) GLES20.glEnableVertexAttribArray(i);
         for (int i = 0; i < tex.length; i++) {
@@ -291,7 +291,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
         }
         mesh = null; art = null;                                     // ya está en la tarjeta gráfica
-        GLES20.glUniform1i(u("uPaint"), 0); GLES20.glUniform1i(u("uTrim"), 1); GLES20.glUniform1i(u("uLamps"), 2);
+        GLES20.glUniform1i(u("uPaint"), 0); GLES20.glUniform1i(u("uTrim"), 1); GLES20.glUniform1i(u("uRelief"), 2);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         GLES20.glClearColor(0, 0, 0, 0);
         ready = true;

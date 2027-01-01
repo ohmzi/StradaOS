@@ -108,7 +108,8 @@ Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `s
 - `car/car3d/`: builds the 3D cars (numpy, scipy, scikit-image, matplotlib, Pillow). `python shape.py out` is the sedan, `python suv.py out` the SUV, and both use `kit.py`. `out` must exist
   - Copy the sedan to `app/src/main/assets/car/`, the SUV to `assets/car/suv/`, and `car.frag` and `car.vert` to `assets/car/`
   - `fit.json` holds what is different in each car: wheels, hinges, lamp glow and the measures the shader needs
-  - `lamps.png` is only in the SUV: its lamps, drawn larger than the rest
+  - `relief.png` is only in the SUV: small depth that the mesh is too coarse for, such as gaps, grille cells and glass edges. Red and green are the slope, blue is how dark it is in there
+  - The lamps of both cars are worked out in `car.frag`, from outlines in `fit.json`
   - `BADGE=<script>` draws a maker's emblem from a script kept out of this repo. Rename the result to `paint-<name>.png` and `trim-<name>.png`
   - To look at one: serve the folder and open a page that loads `view.js`, with `?car=<folder>/`
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads

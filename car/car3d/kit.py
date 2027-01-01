@@ -41,7 +41,7 @@ def skin(solid, D, X, Y, Z, soft, top, calm=0):
     N = slope(P); N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
     if calm:
         fine = CO; CO = spline_filter(gaussian_filter(vol, calm, mode='mirror'), 3, mode='mirror'); n = slope(P, .016); CO = fine      # slope() reads CO
-        n /= np.linalg.norm(n, axis=1, keepdims=True); N = N*.35 + n*.65; N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
+        n /= np.linalg.norm(n, axis=1, keepdims=True); N = N*.15 + n*.85; N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
     _, rw, cl = solid(*P.T)
     half = np.concatenate([P, N, (.4 + .6*top(P, N, rw, cl))[:, None]], 1).astype('f4')
     t = half[tri]; c = np.cross(t[:,1,:3]-t[:,0,:3], t[:,2,:3]-t[:,0,:3]); bad = (c * t[:,:,3:6].sum(1)).sum(1) < 0; tri = tri.copy(); tri[bad] = tri[bad][:, ::-1]
@@ -60,10 +60,10 @@ class Mesh:
         n = sum(len(x) for x in s.F)*3; s.V.append(v); s.F.append(f + s.base); s.base += len(v); s.parts.append((name, n, len(f)*3))
     def sub(s, name, v, f, test):                                    # a piece of the skin that can move on its own: same points, their own triangles
         f = f[test(v[f][:, :, :3].mean(1))]; s.parts.append((name, sum(len(x) for x in s.F)*3, len(f)*3)); s.F.append(f)
-    def save(s, out):
-        v = np.concatenate(s.V).astype('<f4'); f = np.concatenate(s.F).astype('<u2'); assert len(v) < 65536, len(v)
+    def save(s, out):                                                # an 8th column is how open to the light a point is, 0..1
+        v = np.concatenate([x if x.shape[1] > 7 else np.pad(x, ((0, 0), (0, 1))) for x in s.V]).astype('<f4'); f = np.concatenate(s.F).astype('<u2'); assert len(v) < 65536, len(v)
         q = np.zeros(len(v), dtype=[('p','<i2',3),('s','<i2'),('n','<i2',3),('z','<i2')])
-        q['p'] = np.round(v[:,:3]*10000); q['s'] = np.round(v[:,6]*10000); q['n'] = np.round(np.clip(v[:,3:6],-1,1)*32767)
+        q['p'] = np.round(v[:,:3]*10000); q['s'] = np.round(v[:,6]*10000); q['n'] = np.round(np.clip(v[:,3:6],-1,1)*32767); q['z'] = np.round(np.clip(v[:,7],0,1)*32767)
         with open(out + '/car.bin', 'wb') as o:
             o.write(struct.pack('<III', len(s.parts), len(v), f.size))
             for n, a, c in s.parts: o.write(n.encode().ljust(8, b'\0') + struct.pack('<II', a, c))
@@ -158,7 +158,7 @@ class Lay:
         r = w*s.k/2
         for a, b in (pts[0], pts[-1]): s.d.ellipse((a*s.k-r, b*s.k-r, a*s.k+r, b*s.k+r), fill=v)
     def dot(s, p, r, v=255): s.d.ellipse(((p[0]-r)*s.k, (p[1]-r)*s.k, (p[0]+r)*s.k, (p[1]+r)*s.k), fill=v)
-    def out(s, high=0): return s.i.crop((0, 0, W*K//2, high*K//2)).resize((W, W), Image.LANCZOS) if high else s.i.resize((W, W), Image.LANCZOS)
+    def out(s, high=0): return s.i.resize((W, W), Image.LANCZOS, (0, 0, W*K//2, high*K//2)) if high else s.i.resize((W, W), Image.LANCZOS)
 def spl(p, closed=False, n=14):                                      # smooth line through points
     p = [np.array(a, float) for a in p]; N = len(p); r = []
     for i in range(N if closed else N-1):
@@ -185,6 +185,7 @@ class Sheet:
     digits: how finely the ends are measured, 2 = every centimetre. sharp: the lines go onto the finished sheet in one step, not two."""
     def __init__(s, solid, side=400, front=600, rear=600, low=0, high=9, digits=2, sharp=False):
         s.solid, s.low, s.high, s.digits, s.sharp, s.cache = solid, low, high, digits, sharp, {}
+        s.side, s.ends = side, (front, rear)
         s.glass, s.black, s.lamp, s.chrome, s.open1, s.open2 = [Lay() for _ in range(6)]
         s.SD = lambda P: [((x+2.56)*400, 620-z*side) for x, z in P]  # side
         s.TP = lambda P: [((x+2.56)*400, 650+y*400) for x, y in P]   # top, y = distance from the centre line
@@ -219,32 +220,31 @@ class Sheet:
             if s.sharp:
                 m = lambda y: y*2048//1740
                 for k in range(1, 15): a[m(650)-k] = a[m(650)+k]
-                for e in (10, 1034):
-                    for k in range(1, 11): a[m(1072):, e-k] = a[m(1072):, e+k]
+                for e in (11, 1035):
+                    for k in range(0, 11): a[m(1072):, e-k] = a[m(1072):, e+max(k, 1)]
                 Image.fromarray(a).save(f'{out}/{n}{mark}.png', optimize=True); print(n, a.shape); continue
             for k in range(1, 13): a[650-k] = a[650+k]
             for e in (10, 1034):
                 for k in range(1, 11): a[1072:, e-k] = a[1072:, e+k]              # no seam on the centre line
             im = Image.fromarray(a).resize((2048, 2048), Image.LANCZOS);      # square, as the graphics chip wants it
             im.save(f'{out}/{n}{mark}.png', optimize=True); print(n, im.size)
-
-class Lamps:
-    """The lamps in detail, lamps.png, 1024 x 1024: the front ones on the left, the rear ones on the right. Above, their colour when off;
-    below, what lights up: red = with the lights, green = with the indicator, blue = where there is lamp at all.
-    box: (from angle, from height, to angle, to height), the piece of each end that it covers."""
-    def __init__(s, front, rear):
-        s.box = (front, rear); s.i = Image.new('RGB', (4096, 4096), (16, 18, 21)); s.d = ImageDraw.Draw(s.i); s.d.rectangle((0, 2048, 4096, 4096), fill=(0, 0, 0)); s.on = [s.i.crop((0, 2048, 4096, 4096)).getchannel(c) for c in 'RGB']
-        s.od = [ImageDraw.Draw(c) for c in s.on]
-    def px(s, back, P):
-        a0, z0, a1, z1 = s.box[back]; return [((back + (a-a0)/(a1-a0))*2048, (1 - (z-z0)/(z1-z0))*2048) for a, z in P]
-    def poly(s, back, P, col=None, on=0, turn=0, lens=False):
-        q = s.px(back, P)
-        if col: s.d.polygon(q, fill=tuple(col))
-        for c, v in zip(s.od, (on, turn, 255 if lens else 0)):
-            if v: c.polygon(q, fill=v)
-    def line(s, back, P, w, col, on=0):
-        q = s.px(back, P); s.d.line(q, fill=tuple(col), width=w, joint='curve')
-        if on: s.od[0].line(q, fill=on, width=w, joint='curve')
-    def save(s, out):
-        s.i.paste(Image.merge('RGB', s.on), (0, 2048)); s.i.resize((1024, 1024), Image.LANCZOS).save(out + '/lamps.png', optimize=True)
-    def shader(s): return {n: 'vec4(%.4f, %.4f, %.4f, %.4f)' % (a, b, 1/(c-a), 1/(d-b)) for n, (a, b, c, d) in zip(('LAMP_F', 'LAMP_R'), s.box)}
+def open_sky(solid, v):
+    """How open each point of the skin is, 0..1: in a hollow or under a lip the solid is near, and less light gets in."""
+    P, N = v[:, :3].astype(float), v[:, 3:6].astype(float); o = np.zeros(len(v))
+    for d, w in ((.02, .22), (.045, .30), (.09, .28), (.18, .20)): o += w*np.clip(solid(*(P + N*d + [0, 0, d*.25]).T)[0]/d, 0, 1)
+    return np.clip(o, 0, 1)
+def relief(T, out, parts, dark, reach=1.6):
+    """relief.png: the small depth that the mesh is too coarse for. parts: (sheet, metres, blur in pixels), up or down. dark: (sheet, 0..1, blur).
+    Red and green: how steep it is across and down the sheet, 128 = flat, reach = the steepest kept. Blue: how dark it is in there."""
+    h = np.zeros((W, W), 'f4'); d = np.ones((W, W), 'f4'); m = W/1740
+    def f(l):                                                            # the other half of the car goes on past the centre line
+        a = np.array(l.out(1740), 'f4')/255; lo, mid = int(1071*m) + 1, int(np.ceil(650*m)) + 1
+        for e in (11, 1035): a[lo:, e-9:e] = a[lo:, e+9:e:-1]; a[lo:, e] = a[lo:, e+1]
+        a[mid-9:mid] = a[mid+9:mid:-1]; return a
+    for l, t, b in parts: h += t*gaussian_filter(f(l), b)
+    for l, t, b in dark: d *= 1 - t*gaussian_filter(f(l), b)
+    gy, gx = np.gradient(h); y = np.arange(W)/m; side, ends = y < 645, y > 1071
+    gx *= np.where(ends, 740, 400)[:, None]; gy *= m; fr = np.zeros(W) + 400.; fr[side] = T.side; gy *= fr[:, None]
+    gy[ends, :1024] *= T.ends[0]/400; gy[ends, 1024:] *= T.ends[1]/400
+    a = np.stack([np.clip(128 + 127*gx/reach, 0, 255), np.clip(128 + 127*gy/reach, 0, 255), np.clip(255*d, 0, 255)], -1)
+    Image.fromarray(np.round(a).astype('u1')).save(out + '/relief.png', optimize=True)
