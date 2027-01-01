@@ -55,6 +55,7 @@ To show another feature, change its name in either one. Features: `drive` (one w
 | `site/car3d.js`, `car-data.js` | The 3D car |
 | `site/page.js`, `style.css` | The page around the screen, the strip of the whole drive, and the small version used inside other pages |
 | `site/road.js` | The dusk road over the dashboard. It passes at the speed of the demo car |
+| `site/sound.js` | The sounds: doors, indicators, road, engine, chimes and the song. All made in the browser from what the demo car is doing; there are no sound files |
 | `site/embed.js` | The `<stradaos-demo>` tag for other pages |
 | `site/thumb/` | Tile pictures and their moving versions |
 | `tools/` | Makes the pictures and the 3D car's file. Not part of the site |
