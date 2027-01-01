@@ -3,6 +3,7 @@
 //   node tools/pictures.js which              which features show the 3D car or the dash
 //   node tools/pictures.js preview limit,fuel  previews/<id>.webp, for the README
 //   node tools/pictures.js thumb limit,fuel    site/thumb/<id>.jpg and .webp, for the tiles
+//   A feature with cuts (the full drive) is recorded only inside those moments.
 //   node tools/pictures.js hero                previews/hero.webp, from the frames of its seven previews
 //   node tools/pictures.js og                  site/og.jpg, the link picture: only the screen inside its frame is drawn again
 // Frames are kept in FRAMES (a folder), and hero needs those of: welcome power limit doorwarn search fuel replay
@@ -39,9 +40,9 @@ const HERO = [['power', 30, 52], ['limit', 28, 50], ['doorwarn', 62, 92], ['sear
   }
   for (const id of ['preview', 'thumb'].includes(what) ? list.split(',') : []) {
     if (what === 'preview') {
-      const dir = fresh(`${T}/${id}`), [len, still] = await p.evaluate(id => { big.width = 960; big.height = 360; open_(id); return [feature.len, feature.still]; }, id), n = Math.floor(Math.min(len, 14500) / 100);
-      for (let i = 0; i < n; i += 10) save(dir, i, await p.evaluate(k => { const o = []; for (let q = 0; q < k; q++) { for (let j = 0; j < 2; j++) { advance(20); advance(20); advance(20); draw(); } o.push(big.toDataURL('image/jpeg', .9)); } return o; }, Math.min(10, n - i)));
-      const r = fresh(`${T}/r-${id}`), a = Math.max(0, Math.min(n - 1, Math.floor(still / 100) - 6));     // starts at the key moment: that is what a still shows
+      const dir = fresh(`${T}/${id}`), [len, still] = await p.evaluate(id => { big.width = 960; big.height = 360; open_(id); return [feature.len, feature.still]; }, id), cuts = await p.evaluate(() => feature.cuts || null), n = cuts ? cuts.reduce((s, [a, b]) => s + Math.round((b - a) / 120), 0) : Math.floor(Math.min(len, 14500) / 100);
+      for (let i = 0; i < n; i += 10) save(dir, i, await p.evaluate(k => { const o = []; for (let q = 0; q < k; q++) { if (feature.cuts) while (!feature.cuts.some(([a, b]) => N.t >= a && N.t < b)) { advance(20); if (N.t % 400 < 20) draw(); } for (let j = 0; j < 2; j++) { advance(20); advance(20); advance(20); draw(); } o.push(big.toDataURL('image/jpeg', .9)); } return o; }, Math.min(10, n - i)));
+      const r = fresh(`${T}/r-${id}`), a = cuts ? 0 : Math.max(0, Math.min(n - 1, Math.floor(still / 100) - 6));     // starts at the key moment: that is what a still shows
       for (let i = 0; i < n; i++) fs.copyFileSync(`${dir}/${name((a + i) % n)}`, `${r}/${name(i)}`);
       webp(r, 10, 'fps=8,scale=640:240:flags=lanczos', 50, `${home}/previews/${id}.webp`);
     } else {

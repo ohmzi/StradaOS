@@ -22,7 +22,7 @@ To move it, point the README buttons, the link preview and the embed code at the
 ./set-url.sh https://demo.example.com
 ```
 
-A link can open a feature directly: add `#limit`, `#replay`, `#fuel` and so on.
+The page opens with one whole drive, from the welcome to the mpg of the trip. A link can open a feature directly: add `#limit`, `#replay`, `#fuel` and so on.
 
 ## Show a feature somewhere else
 
@@ -42,7 +42,7 @@ A link can open a feature directly: add `#limit`, `#replay`, `#fuel` and so on.
 Leave out `controls` to show only the screen. It plays in a loop until somebody touches it, and sets its own height. Without the script, use
 a frame: `<iframe src="https://stradaos.ohmz.cloud/?embed#limit" allow="fullscreen"></iframe>`.
 
-The site writes both snippets for the feature you picked, under **Put it on your page**. Features: `power` `limit` `doorwarn` `battery` `doors`
+The site writes both snippets for the feature you picked, under **Put it on your page**. Features: `drive` (one whole drive) `power` `limit` `doorwarn` `battery` `doors`
 `lights` `seats` `climate` `search` `smart` `fuel` `arrival` `replay` `trips` `year` `music` `welcome` `yours`.
 
 ## Files

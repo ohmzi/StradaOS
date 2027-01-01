@@ -77,5 +77,5 @@ const ON=1750,HOLD=4300,MOVE=1300;
 function welcome(g){const t=N.wel,o=ramp(t,0,HOLD),m=ramp(t,HOLD,HOLD+MOVE),wink=Math.max(ramp(t,250,310)-ramp(t,520,640),ramp(t,800,860)-ramp(t,1070,1190)),lamp=t<ON-250?0:t<ON-90?.55*ramp(t,ON-250,ON-150):t<ON?.22:lerp(.22,1,ramp(t,ON,ON+220)),lit=ramp(t,ON-60,ON+1100),b=1-ramp(t,HOLD+120,HOLD+MOVE*.85);
  g.save();g.globalAlpha=b;g.fillStyle='#08090c';g.fillRect(0,0,W,H);g.globalAlpha=b*lit;g.fillStyle=lg(g,0,360,0,720,'#08090c','#14171d','#0a0b0f');g.fillRect(0,360,W,360);g.restore();blob(g,W*.655,396,756,756,[110,139,184],.18*lit*b);
  const a=1-ramp(t,HOLD+MOVE-60,HOLD+MOVE+290);solid(g,{yaw:lerp(lerp(16,37,o),180,m),pitch:lerp(lerp(3.5,9,o),90,m),len:lerp(1080,452,m),cx:lerp(W*.655,372,m),cy:lerp(415,396,m),light:lamp,turn:[wink,wink],dim:lerp(.035,1,lit),sweep:lerp(3.6,-3.8,cl((t-350)/1500,0,1)),night:1,a});
- const w=1-ramp(t,HOLD,HOLD+350),l=(s,y,z,c,k,f)=>{F(g,s,110,y+16*(1-k),z,f,rgb(c,k*w))};l('Good evening',372,72,[242,245,250],ramp(t,ON+50,ON+650),300);l('538 mi range  ·  34°F',446,25,[174,184,200],ramp(t,ON+550,ON+1150),400);return a}
+ const w=1-ramp(t,HOLD,HOLD+350),l=(s,y,z,c,k,f)=>{F(g,s,110,y+16*(1-k),z,f,rgb(c,k*w))};l('Good evening',372,72,[242,245,250],ramp(t,ON+50,ON+650),300);l(Math.round(N.miles)+' mi range  ·  34°F',446,25,[174,184,200],ramp(t,ON+550,ON+1150),400);return a}
 let STEP=16;
