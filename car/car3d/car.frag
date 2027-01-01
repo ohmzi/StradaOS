@@ -243,7 +243,10 @@ void main() {
     }
     else if (vS < 0.40) c = vec3(0.016,0.017,0.019) + 0.03 * sk;                                      // deep and dark
     else if (vS < 0.55) c = vec3(0.40,0.415,0.435) * (0.35 + 0.65 * dif) + sk * 0.62;                  // machined face
-    else if (vS < 0.70) c = vec3(0.060,0.063,0.070) + sk * 0.10;                                      // painted flank
+#ifdef SUV
+    if (vS > 0.45 && vS < 0.55 && abs(r - 0.25) < 0.0295) c = vec3(0.060,0.063,0.070) + sk * 0.22;                 // two colours: bright spokes in a black rim
+#endif
+    if (vS < 0.55) {} else if (vS < 0.70) c = vec3(0.060,0.063,0.070) + sk * 0.10;                                      // painted flank
     else if (vS < 0.85) c = (vec3(0.20) + 0.18 * dif) * (0.85 + 0.15 * sin(r * 900.0));               // brake disc
     else c = r > 0.026 ? vec3(0.45) + 0.3 * sk : vec3(0.035) + 0.1 * sk;
   } else if (uKind > 3.5 && uKind < 4.5) {
@@ -284,7 +287,17 @@ void main() {
       if (vP.x < SPLIT.z) c = mix(c, vec3(0.47,0.48,0.50) * (0.62 + 0.38 * dif + 0.25 * up) + 0.08 * sky(R), cov(max(ay - PLATE.x, abs(vP.z - PLATE.y) - PLATE.z), lampPx));      // number plate: matt, no text
 #endif
       c = stage(c, N, V);
+#ifdef SUV
+      if (vP.x < 0.0)
+#endif
       if (vP.x > 0.0) c = mix(c, mix(mix(vec3(0.46,0.49,0.54) * uDim, vec3(1.30), uLight), mix(vec3(0.50,0.22,0.04) * uDim, vec3(1.35,0.62,0.08), vP.y > 0.0 ? uTurn.x : uTurn.y), trim.r), paint.b); else c = mix(c, mix(vec3(0.42,0.035,0.045) * uDim, vec3(1.0,0.10,0.12), max(uLight * 0.75, uBrake) * REFLECT), paint.b);
+#ifdef SUV
+      if (paint.b > 0.01 && vP.x > 1.5) {                                        // the fog lamp: a clear glass over a cut mirror, with a bulb cap in the middle
+        vec2 q = vec2((ay - FOG.x) / 0.74, vP.z - FOG.y) / FOG.z; float l = length(q); vec3 T, B; across(N, 1.0, T, B); vec2 cell = fract(q * vec2(2.2, 2.8) + 0.5) * 2.0 - 1.0;
+        vec3 m = vec3(0.10,0.105,0.115) + 0.55 * cut(cell, N, V, T, B, 0.9, 0.12) + 0.35 * sky(reflect(-V, normalize(N - 0.9 * (q.x * T + q.y * B)))) * smoothstep(0.25, 0.9, l);
+        m = mix(m, vec3(0.16,0.165,0.18) + 0.5 * sky(reflect(-V, normalize(N + 1.6 * (q.x * T + q.y * B)))), smoothstep(0.34, 0.28, l)) * mix(1.0, 0.45, smoothstep(0.86, 1.0, l)) + room * 0.10;
+        c = mix(c, mix(m * uDim, vec3(1.35,1.34,1.28) * (0.80 + 0.25 * exp(-l * l * 2.0)), uLight), paint.b); }
+#endif
 #ifdef LAYERS
       if (lampAt.z > 0.5) c = lampAt.x > 0.0 ? headLamp(c, lampAt.xy, N, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx) : tailLamp(c, vec2(-lampAt.x, lampAt.y), N, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx);
 #endif

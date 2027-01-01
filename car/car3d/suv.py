@@ -40,10 +40,10 @@ def solid(x, y, z):                                                  # < 0 insid
     t = t + on_*.16*np.minimum(fold(z-zs, .008), .07) - on_*.0035 + mid*(.20*np.minimum(fold(z-zl, .010), .060) - .008)
     side = y - (Wide(x) - t + flare)
     cr = Crease(x); d = y - cr       # the raised middle of the hood
-    drop = .030*(y/.7)**2 + np.where(x > .8, .42*(np.sqrt(d**2 + .009**2) + d) * np.interp(x, [.85,1.15,1.6,1.95], [0,.16,.16,0]), 0)
+    drop = .030*(y/.7)**2 + np.where(x > .8, .42*(np.sqrt(d**2 + .009**2) + d) * np.interp(x, [.85,1.15,1.6,1.95], [0,.16,.16,0]) + .017*(1 - np.exp(-(np.sqrt(d**2 + .012**2) + d)/.07)) * np.interp(x, [.90,1.10,1.6,1.95], [0,1,1,0]), 0)
     top = (z - (Hood(x) - drop)) * .97
     fr = x - (Nose(z) - NoseY(y) - .060*dent(GRILLE, y, z, .032) - .048*dent(UPPER, y, z, .026) - .050*dent(FOG, y, z, .034) + .016*swell(BAR, y, z, .030) + .012*swell(CHEEK, y, z, .050))
-    bk = -x - (Tail(z) - TailY(y) - .034*swell(PLATE, y, z, .045))
+    bk = -x - (Tail(z) - TailY(y) - .034*swell(PLATE, y, z, .034)*np.interp(z, [.84,.93,1.04], [0,.45,1]))
     kf = np.clip((x-1.4)/.5, 0, 1); low = smax(smax(smax(side, top, .05 + .04*kf), fr, .035 + .05*kf), bk, .035 + .05*np.clip((z-.95)/.12, 0, 1))
     low = smax(low, (FLOOR + .045*np.clip((np.abs(x)-1.8)/.45, 0, 1)) - z, .03)
     xs_ = x + np.where(x > 0, .17, -.12) * y*y * np.clip(np.abs(x+.3)/.6, 0, 1)
@@ -80,7 +80,8 @@ sub('front', lambda c: (c[:,0] < 1.0) & (c[:,0] > -.40) & (c[:,1] > .45) & (c[:,
 sub('rear', lambda c: (c[:,0] < -.1) & (c[:,0] > -1.42) & (c[:,1] > .45) & (c[:,2] < 1.66))
 sub('hood', lambda c: (c[:,0] > .76) & (c[:,2] > .84))
 sub('trunk', lambda c: (c[:,0] < -1.55) & (c[:,2] > .50) & (c[:,1] < .84))
-add('wheel', *wheel(WRAD, lambda t: (.035 + .29*max(0, t-.25)**1.15, .0185 - .003*t)))      # five spokes that open in two towards the rim
+def spoke(t): r = .020 + t*.207; return float(np.arctan2(max(0, r-.098)*.56, r)), .0150 - .0052*min(1, max(0, (t-.30)/.25))
+w_ = [wheel(WRAD, spoke)] + [part(.052*np.cos(a), .090, .052*np.sin(a), .0080, .014, .0080, .6, 2.4, 5) for a in np.pi/2 + np.pi/5 + np.arange(5)*2*np.pi/5]; add('wheel', *join(w_))      # five spokes that fork into a Y, and the nuts between them
 MIRROR = (-.095, .195)                                               # the same mirrors, nearer the glass and higher
 add('mirror', *moved(mirrors(), (.085, MIRROR[0], MIRROR[1]), (1, .82, 1.40), (0, .96, 1.0)))
 seats = []
@@ -156,22 +157,25 @@ black.poly(F_([(0,.98),(.20,.98),(.42,.98)]) + spl(F_([(.44,.905),(.30,.893),(.2
 rnd_line = lambda q: [q[0]] + [p for i in range(1, len(q)-1) for p in rnd([q[i-1], q[i], q[i+1]], 14)[12:24]] + [q[-1]]
 def hole(P, R):                                                       # an opening: black, deep, with a rounded edge
     q = rnd(F_(P), R); black.poly(q); sunk.poly(q); return q
+EDGE = 9; bars = chrome
 def comb(q, w, hgt):                                              # a honeycomb inside an opening, in sheet pixels
     m_ = Lay(); x0, x1, y0, y1 = min(a for a, _ in q), max(a for a, _ in q), min(b for _, b in q), max(b for _, b in q)
-    for j, y in enumerate(np.arange(y0, y1 + hgt, hgt*.80)):
-        for x in np.arange(x0 - w, x1 + w, w) + (w/2 if j % 2 else 0):
-            m_.d.polygon([((x + a*w*.41)*m_.k, (y + b*hgt*.40)*m_.k) for a, b in ((-1,0),(-.55,-1),(.55,-1),(1,0),(.55,1),(-.55,1))], fill=255)
-    c = Lay(); c.poly(q); c.line(q, 9, 0); mesh.i.paste(ImageChops.multiply(m_.i, c.i), mask=c.i)
-comb(hole([(0,.748),(.455,.745),(.508,.717),(.566,.688),(.30,.672),(0,.664)], [1,8,8,6,8,1]), 46, 19)
-comb(hole([(0,.590),(.548,.588),(.612,.556),(.720,.394),(.672,.362),(0,.354)], [1,16,16,10,10,1]), 46, 25)
+    for j, y in enumerate(np.arange(y0, y1 + hgt, hgt*.5)):
+        for x in np.arange(x0 - 2*w, x1 + 2*w, w*1.84) + (w*.92 if j % 2 else 0):
+            m_.d.polygon([((x + a*w*.56)*m_.k, (y + b*hgt*.42)*m_.k) for a, b in ((-1,0),(-.62,-1),(.62,-1),(1,0),(.62,1),(-.62,1))], fill=255)
+    c = Lay(); c.poly(q); c.line(q, EDGE*2, 0); bars.i.paste(Image.new('L', bars.i.size, 34), mask=ImageChops.subtract(c.i, m_.i)); mesh.i.paste(ImageChops.multiply(m_.i, c.i), mask=c.i)
+comb(hole([(0,.748),(.455,.745),(.508,.717),(.566,.688),(.30,.672),(0,.664)], [1,8,8,6,8,1]), 42, 17)
+comb(hole([(0,.590),(.548,.588),(.612,.556),(.720,.394),(.672,.362),(0,.354)], [1,16,16,10,10,1]), 42, 21)
 hole([(.900,.682),(.706,.646),(.728,.585),(.795,.468),(.850,.456),(.885,.50)], [10,12,12,12,12,10])
-for r_, l_, v_ in ((.042, chrome, 200), (.035, black, 255), (.029, lamp, 150)):
+for r_, l_, v_ in ((.043, chrome, 200), (.0375, black, 255), (.0345, lamp, 255)):
     q = F_([(.822 + .72*r_*np.cos(t), .572 + r_*np.sin(t)) for t in np.linspace(0, 2*np.pi, 72)]); l_.poly(q, v_); (ribs if l_ is chrome else Lay()).line(q + q[:1], 2)
     if l_ is black: chrome.poly(q, 0)
 low_ = smooth(F_([(0,.348),(.50,.352),(.66,.372),(.78,.418),('x',1.90,.440),('x',1.70,.440)])) + F_([('x',1.70,.16),(.70,.16),(0,.16)]); black.poly(low_); proud.poly(low_, 200)
 af = F_([('x',x,z) for x, z in arch(WF, .494, -.35, 1.35) if x > 1.56]) + F_([('x',1.56,.16)]); black.poly(af); proud.poly(af)
 skid = rnd(F_([(0,.336),(.44,.336),(.53,.322),(.630,.262),(.56,.256),(.44,.266),(0,.266)]), [1,10,12,5,5,8,1]); chrome.poly(skid, 255); proud.poly(skid)
 # rear
+lamp.poly(B_([(0,1.566),(.135,1.565),(.135,1.549),(0,1.550)]))      # the high brake light, in the edge of the spoiler
+pl = B_([(0,1.036),(.1575,1.036),(.1575,.874),(0,.874)]); black.poly(pl); proud.poly(pl, 120)
 gate = spl(B_([(0,.566),(.30,.566),(.52,.568),(.610,.600),(.668,.670),(.688,.80),(.694,.95),(.698,1.10),(.694,1.18),(.680,1.245),(.612,1.38),(.566,1.50),(.546,1.56)]), n=12)
 open2.poly([(1034,1040)] + [(gate[-1][0], 1040)] + gate[::-1] + [(1034, gate[0][1])]); joint(gate)
 bg = B_([(0,1.545),(.535,1.535),(.560,1.50),(.605,1.38),(.655,1.245),(.660,1.222),(.40,1.205),(0,1.200)]); glass.poly(rnd(bg, [1,8,8,8,12,8,10,1])); sunk.poly(rnd(bg, [1,8,8,8,12,8,10,1]))
@@ -223,6 +227,6 @@ lamps = {'HL_AT': f'dot(vec2(vP.x, ay), {v2(dh)})', 'TL_AT': f'dot(vec2(vP.x, ay
     'TL_POST(p)': stroke(TL([(1082,545),(1084,775)])), 'TL_UP(p)': stroke(TL(c_([(1138,552),(1250,572),(1410,594),(1448,616)]))), 'TL_DOWN(p)': stroke(TL(c_([(1138,704),(1172,698),(1208,664),(1290,654),(1456,636)])))}
 fit(OUT, dict(WHEEL_F='vec2(1.33, 0.355)', WHEEL_R='vec2(-1.33, 0.355)', ARCH='vec2(0.428, 0.82)', SPLIT='vec4(1.64, 2.25, -1.70, -2.40)', HIGH='vec3(385.0, 580.0, 385.0)', SHADOW='0.50', POOL='vec2(1.85, -1.85)', GLASS='vec2(1.58, 1.18)',
         MIRROR=f'vec2({MIRROR[0]}, {MIRROR[1]})', HOOD_Q='vec2((vP.x - 1.44) / 0.56, ay / 0.58)', TRUNK_Q='vec2((0.93 - vP.z) / 0.30, ay / 0.60)', TRUNK_LAMP='vec3(-1.86, 0.52, 1.0)',
-        TAIL_TURN='false', SUV='1', **lamps),
+        TAIL_TURN='false', SUV='1', FOG='vec3(.822, .572, .0345)', PLATE='vec3(.1500, .955, .0735)', REFLECT='1.0', **lamps),
     length=4.60, wheels=[[WF, .772, WZ], [WR, .776, WZ]], front=[.84, .88, .7], rear=[-.21, .88, .7], hood=[.93, 1.20, -44], trunk=[-1.66, 1.60, 84],
     halos=[[2.02, .72, .93, 1, .35, .50, .42, 0], [-2.14, .74, 1.14, -1, .45, .44, .55, 1], [1.96, .62, .90, .9, .5, .40, .95, 2], [-2.06, .80, 1.07, -.9, .6, .42, .95, 2], [.66, .99, 1.18, .5, 1, .24, .7, 2]])
