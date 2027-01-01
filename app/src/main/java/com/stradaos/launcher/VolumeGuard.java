@@ -49,7 +49,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         if (Build.VERSION.SDK_INT >= 22) { windows = new VolumeWindows(this); Volume.over = this; }
         I18n.init(this, prefs);
         Volume.start(this);
-        h.postDelayed(new Runnable() { public void run() {       // para que el primer aviso salga completo, sin estorbar al arranque
+        if (windows != null) h.postDelayed(new Runnable() { public void run() {       // para que el primer aviso salga completo, sin estorbar al arranque
             wm.getDefaultDisplay().getRealSize(size);
             if (Volume.on(VolumeGuard.this)) ClimaView.prepareAny(VolumeGuard.this, unit(), wheel());
         } }, 6000);
