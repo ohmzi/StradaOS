@@ -10,10 +10,10 @@ const M = {
   about(p,r){return M.mul(M.tr(...p),M.mul(r,M.tr(-p[0],-p[1],-p[2])))}
 };
 async function car(canvas, base) {
-  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true});
+  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true}); const fine = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n' : '';
   const [vs, fs, bin, a, b] = [CAR.vert, CAR.frag, Uint8Array.from(atob(CAR.mesh), c => c.charCodeAt(0)).buffer, await img('data:image/png;base64,'+CAR.paint), await img('data:image/png;base64,'+CAR.trim)];
   function img(u){return new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u})}
-  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
+  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fine+fs]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
   ['aPos','aSec','aNor'].forEach((n,i)=>gl.bindAttribLocation(pr,i,n)); gl.linkProgram(pr); gl.useProgram(pr);
   const dv = new DataView(bin), np = dv.getUint32(0,true), nv = dv.getUint32(4,true), ni = dv.getUint32(8,true), P = {}; let o = 12;
   for (let i=0;i<np;i++,o+=16) { let n=''; for (let k=0;k<8;k++) { const c=dv.getUint8(o+k); if(c) n+=String.fromCharCode(c); } P[n]=[dv.getUint32(o+8,true), dv.getUint32(o+12,true)]; }
@@ -37,7 +37,7 @@ async function car(canvas, base) {
     gl.depthMask(false); go('ground',6); go('ground',6,null,0,0,-1); const big=new Float32Array([3,0,0,0,0,3,0,0,0,0,1,0,0,0,0,1]); go('beam',7,big); go('beam',7,big,0,0,-1); gl.depthMask(true);
     go('body',0); go('body',0,null,0,0,-1); go('seats',4); go('cabin',4); go('wells',4); if (hood>.002) go('bay',4); if (trunk>.002) go('boot',4); go('steer',4);
     const st=p.steer||0, sp2=p.spin||0;
-    for (const [x,y] of [[1.45,.778],[1.45,-.778],[-1.38,.783],[-1.38,-.783]]) { let m=M.mul(M.tr(x,y,.360), M.mul(M.rot(0,0,1,(x>0?st:0)+(y<0?Math.PI:0)), M.rot(0,1,0,y<0?-sp2:sp2))); go('wheel',3,m); }
+    for (const [x,y,z] of CAR.fit.wheels.flatMap(([x,y,z])=>[[x,y,z],[x,-y,z]])) { let m=M.mul(M.tr(x,y,z), M.mul(M.rot(0,0,1,(x>0?st:0)+(y<0?Math.PI:0)), M.rot(0,1,0,y<0?-sp2:sp2))); go('wheel',3,m); }
     const panel=(part,id,m,flip)=>{ for (const s of [.006,.012,.018,.024,.030,.036,.042,.048]) go(part,2,m,s,id,flip); go(part,1,m,0,id,flip); };
     const HF=[.93,.90,.6], HB=[-.25,.90,.6];
     [['L',1,0],['R',-1,1]].forEach(([n,s,i])=>{ const mf=M.about([HF[0],HF[1]*s,HF[2]],M.rot(-.03,0,1,-s*1.15*d[i])), mr=M.about([HB[0],HB[1]*s,HB[2]],M.rot(-.03,0,1,-s*1.15*d[i+2]));
@@ -48,8 +48,7 @@ async function car(canvas, base) {
     const halo=(x,y,z,dx,dy,size,c,a)=>{ const l=Math.max(0,(f[0]*dx+f[1]*dy)/Math.hypot(dx,dy)); a*=Math.min(1,l*2.5); if(a<.01) return; const o=.12; gl.uniform3f(u.uGlow,c[0]*a,c[1]*a,c[2]*a);
       go('halo',8,new Float32Array([f[0]*size,f[1]*size,f[2]*size,0,r[0]*size,r[1]*size,r[2]*size,0,up[0]*size,up[1]*size,up[2]*size,0,x+f[0]*o,y+f[1]*o,z+f[2]*o,1])); };
     for (const s of [1,-1]) { const L=p.light||0, T=tn[s>0?0:1], am=[1,.50,.06];
-      halo(2.22,.74*s,.66,1,.35*s,.50,[1,.97,.92],.42*L); halo(-2.36,.70*s,.86,-1,.4*s,.42,[1,.08,.08],.55*L);
-      halo(2.02,.86*s,.75,.8,.7*s,.42,am,.95*T); halo(-2.40,.60*s,.86,-1,.25*s,.46,am,.95*T); halo(.66,1.08*s,.99,.5,1*s,.24,am,.7*T); }
+      for (const [x,y,z,dx,dy,size,a,k] of CAR.fit.halos) halo(x,y*s,z,dx,dy*s,size,[[1,.97,.92],[1,.08,.08],am][k],a*[L,L,T][k]); }
     gl.depthMask(true);
   };
 }

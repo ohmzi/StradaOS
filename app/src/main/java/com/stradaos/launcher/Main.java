@@ -17846,6 +17846,9 @@ public class Main extends Activity {
     /** El reparto entre motor y batería se estima con la aguja del consumo, que solo manda la caja CAN. */
     private boolean split() { return hybrid() && mapped(); }
 
+    /** Antes de armar un carro: el emblema y la forma elegida (0 sedán, 1 SUV). */
+    private void carLook() { CarView.brand = brand(); CarView.suv = prefs.getInt("car_body", 0) == 1; }
+
     private String brand() { return Vehicle.brand(prefs.getString("car_vin_brand", null), Mtc.detect(this) ? Mtc.canType(this) : -1); }
 
     private boolean floatWanted() { return prefs.getBoolean("home_float", true) && (mapped() ? flowInCard() : anyCar); }
@@ -18118,12 +18121,13 @@ public class Main extends Activity {
 
         car3d = null;
         if (SDK >= 21 && prefs.getBoolean("car_3d", true)) {
-            CarView.brand = brand();
+            carLook();
             car3d = new CarView(this);
             int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
             car3d.color(CAR_RGB[cc][0], CAR_RGB[cc][1], CAR_RGB[cc][2]);
             place(board, car3d, 0, 0, 840 / 1.2f, 600);
         }
+        carLook();
         cardFlow = new FlowView(this, true, true);
         final FlowView cf = cardFlow;
         cardFlow.closed = car3d != null;
@@ -18407,6 +18411,7 @@ public class Main extends Activity {
     private boolean flowInCard() { return mapped() && prefs.getBoolean("mtc_card", true); }
 
     private View newCardFlow() {
+        carLook();
         cardFlow = new FlowView(this, true);
         if (SDK >= 21) {
             cardFlow.setOutlineProvider(new android.view.ViewOutlineProvider() { public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 20 * s); } });
@@ -18911,7 +18916,7 @@ public class Main extends Activity {
         closeYear();
         Units.load(prefs);
         int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
-        CarView.brand = brand();
+        carLook();
         yearView = new YearView(this, y, way, System.currentTimeMillis(), CAR_RGB[cc], RED, new YearView.Host() { public void close() { closeYear(); } });
         root.addView(yearView, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -18972,6 +18977,7 @@ public class Main extends Activity {
         closeDrawer();
         closeFlow();
         Units.load(prefs);
+        carLook();
         flow = new FlowPanel(this, uiS > 0 ? uiS : s, new FlowPanel.Source() {
             public float kmh() { return currentKmh(); }
             public Mtc.Car car() { return Main.this.car(); }
@@ -20285,6 +20291,9 @@ public class Main extends Activity {
         row(c, "Tu nombre", "Aparece en el saludo de la pantalla de inicio", prefs.getString("user_name", ""), edit("user_name", "Tu nombre", ""));
         row(c, "Nombre del vehículo", null, prefs.getString("car_name", "Mi vehículo"), edit("car_name", "Nombre del vehículo", "Mi vehículo"));
         row(c, "Etiqueta", "Versión o placa. Déjala vacía para ocultarla", prefs.getString("car_tag", ""), edit("car_tag", "Etiqueta (vacío para ocultarla)", ""));
+        segmented(c, "Forma del carro", "El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida", new String[]{"Sedán", "SUV"}, prefs.getInt("car_body", 0), new IntCb() { public void on(int i) {
+            prefs.edit().putInt("car_body", i).apply(); rebuild(); showSettings(settingsCat);
+        }});
         LinearLayout f = section(body, "Foto");
         row(f, "Foto del vehículo", "Se usa tal cual; si quieres, le puedes quitar el fondo", CarPhoto.load(this) != null ? "Configurada" : "Sin foto",
             new Runnable() { public void run() { photoMenu(); } });
@@ -22236,7 +22245,7 @@ public class Main extends Activity {
         }
         final Welcome.Voice say = v;
         final CarWelcome[] w = new CarWelcome[1];
-        CarView.brand = brand();
+        carLook();
         w[0] = new CarWelcome(this, g, CAR_RGB[Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)))], v, new CarWelcome.Host() {
             public String facts() {
                 StringBuilder b = new StringBuilder();
