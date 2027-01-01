@@ -87,7 +87,16 @@ void main() {
       c = mix(c, vec3(0.022,0.025,0.030) + sky(R) * 0.05, paint.g * (1.0 - paint.r * 0.6));
       c = mix(c, vec3(0.30,0.31,0.33) + sky(R) * 0.75, trim.r);
       c = stage(c, N, V);
-      if (vP.x > 0.0) c = mix(c, mix(mix(vec3(0.46,0.49,0.54) * uDim, vec3(1.30), uLight), mix(vec3(0.50,0.22,0.04) * uDim, vec3(1.35,0.62,0.08), vP.y > 0.0 ? uTurn.x : uTurn.y), trim.r), paint.b); else c = mix(c, mix(vec3(0.42,0.035,0.045) * uDim, vec3(1.0,0.10,0.12), max(uLight * 0.75, uBrake)), paint.b);
+      if (vP.x > 0.0) c = mix(c, mix(mix(vec3(0.46,0.49,0.54) * uDim, vec3(1.30), uLight), mix(vec3(0.50,0.22,0.04) * uDim, vec3(1.35,0.62,0.08), vP.y > 0.0 ? uTurn.x : uTurn.y), trim.r), paint.b); else
+#ifdef LAYERS
+      {                                                                          // red glass, the light bars in it, and the brake row (drawn in trim.g, free at this end)
+        float gl = smoothstep(0.12, 0.34, paint.b), ba = smoothstep(0.52, 0.92, paint.b), on = max(uLight * 0.80, uBrake);
+        vec3 re = vec3(0.235,0.014,0.022) + vec3(0.24,0.020,0.028) * ba + sky(R) * (0.07 + 0.35 * f); re *= mix(uDim, 1.0, on); on *= step(0.62, vP.z);      // the strip in the bumper only reflects
+       
+        c = mix(c, re + vec3(0.34,0.012,0.020) * on + vec3(0.72,0.11,0.12) * ba * on + vec3(0.95,0.20,0.17) * trim.g * uBrake, gl); }
+#else
+      c = mix(c, mix(vec3(0.42,0.035,0.045) * uDim, vec3(1.0,0.10,0.12), max(uLight * 0.75, uBrake)), paint.b);
+#endif
       if (TAIL_TURN) c = mix(c, vec3(1.30,0.58,0.07), smoothstep(0.15, 0.40, trim.r) * (vP.y > 0.0 ? uTurn.x : uTurn.y));
     }
   }
