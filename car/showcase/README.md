@@ -51,7 +51,9 @@ To show another feature, change its name in either one. Features: `drive` (one w
 |---|---|
 | `site/demo.js` | The list of features: texts, the scene each one plays, and its controls. Start here to add one |
 | `site/features.js` | Panels: search, fuel check, warnings, replay, trips, year |
-| `site/volume.js` | The volume pop-up, drawn live with the measures of the app's `VolumeView` |
+| `site/climate.js`, `volume.js` | The climate and volume pop-ups, drawn live with the measures of the app's `ClimaView` and `VolumeView` |
+| `site/cabin.js` | What both share: colors, the dash, the steering wheel, and how a card comes and goes |
+| `site/air/` | The moving air, the same files as the app's `assets/clima/`. Made by `car/clima-air/bake.py` |
 | `site/engine.js`, `flat.js`, `icons-map.js` | Home screen, the flat car, icons and the made-up map |
 | `site/car3d.js`, `car-data.js` | The 3D car |
 | `site/page.js`, `style.css` | The page around the screen, the strip of the whole drive, and the small version used inside other pages |
