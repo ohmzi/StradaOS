@@ -13910,20 +13910,28 @@ public class Main extends Activity {
         chip.setPadding(c2, c2, c2, c2);
         for (int i = 0; i < 2; i++) {
             boolean on = (i == 1) == light;
-            TextView o = tv(i == 0 ? "Oscuro" : "Claro", 10.5f, on ? Color.WHITE : 0xFFDDDDDD, on);
+            TextView o = tv(i == 0 ? "Oscuro" : "Claro", big ? 12 : 10.5f, on ? Color.WHITE : 0xFFDDDDDD, on);
             o.setText(o.getText() + " ");
             o.setEllipsize(null);
-            o.setPadding((int) (8 * s), (int) (3 * s), (int) (6 * s), (int) (3 * s));
+            if (big) o.setPadding((int) (13 * s), (int) (7 * s), (int) (11 * s), (int) (7 * s));
+            else o.setPadding((int) (8 * s), (int) (3 * s), (int) (6 * s), (int) (3 * s));
             if (on) o.setBackground(round(RED, 10));
             chip.addView(o);
         }
-        chip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+        View chipHit = chip;
+        if (big) {                                                  // se ve chico para no tapar la miniatura, pero se toca alrededor
+            FrameLayout f = new FrameLayout(this);
+            f.setPadding((int) (26 * s), (int) (22 * s), (int) (6 * s), (int) (6 * s));
+            f.addView(chip);
+            chipHit = f;
+        }
+        chipHit.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             if (!styleFlip.remove(id)) styleFlip.add(id);
             showSettings(C_STYLE);
         }});
         FrameLayout.LayoutParams chlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
-        chlp.rightMargin = chlp.bottomMargin = (int) (6 * s);
-        tb.addView(chip, chlp);
+        if (!big) chlp.rightMargin = chlp.bottomMargin = (int) (6 * s);
+        tb.addView(chipHit, chlp);
         cell.addView(tb, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -13958,6 +13966,12 @@ public class Main extends Activity {
         TextView more = tv("Ver más", 12, SOFT, false);
         more.setPadding((int) (12 * s), (int) (8 * s), (int) (8 * s), (int) (8 * s));
         br.addView(more);
+        if (big) {
+            ((LinearLayout.LayoutParams) ds.getLayoutParams()).weight = 1;     // los botones, a la misma altura en toda la fila
+            bigCellKey(btn, inUse ? Big.key() : Big.fill(), inUse ? TEXT : Big.onFill(), 1.25f);
+            bigCellKey(more, Big.key(), TEXT, 1);
+            ((LinearLayout.LayoutParams) more.getLayoutParams()).leftMargin = (int) (8 * s);
+        }
         cell.addView(br);
         if (!unlocked && !free && Trial.offer(this, id) != Trial.NONE) {
             // 2.61: 20 min gratis, una vez por tema. 2.51: viendo un anuncio en el celular (nunca en la pantalla de StradaOS)
@@ -13972,6 +13986,7 @@ public class Main extends Activity {
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
             tlp.topMargin = (int) (8 * s);
             cell.addView(tr, tlp);
+            if (big) { bigCellKey(tr, Big.key(), TEXT, 0); tlp.width = -1; }
             tr.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { trialAsk(id); } });
         }
         if (trying) {
@@ -20504,6 +20519,19 @@ public class Main extends Activity {
         } catch (Throwable e) { Guard.note("retrato del carro: " + n); }
         if (b != null) carPics.put(n, b);
         return b;
+    }
+
+    /** Un botón de la tarjeta de un tema, con el alto de los demás botones grandes. Allí «s» ya viene agrandada (ver bigStyle). */
+    private void bigCellKey(TextView b, int bg, int fg, float weight) {
+        int p = (int) (6 * s);
+        b.setTextColor(fg);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13 * s * FONT);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(p, 0, p, 0);
+        b.setBackground(Big.button(bg, 14 * s));
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+        lp.height = (int) (Big.KEY * s / (bigW >= 700 ? 1.22f : 1));
+        if (weight > 0) { lp.width = 0; lp.weight = weight; }
     }
 
     private int bigPerRow() { return bigW >= 1150 ? 3 : 2; }

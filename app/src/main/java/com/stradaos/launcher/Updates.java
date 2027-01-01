@@ -163,7 +163,7 @@ public class Updates {
             r.source = i == 0 ? "GitHub" : "GitHub (raw)";
             rep.append(r.source).append(": ").append(r.version).append('\n');
             return r;
-        } catch (Throwable e) { lastError = "GitHub: " + e; rep.append(i == 0 ? "GitHub: " : "GitHub (raw): ").append(shortErr(e)).append('\n'); }
+        } catch (Throwable e) { lastError = "GitHub: " + e; rep.append(i == 0 ? "GitHub: " : "GitHub (raw): ").append(I18n.t(shortErr(e))).append('\n'); }
         return null;
     }
 
