@@ -10,7 +10,7 @@
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
-<a href="#download"><img src="https://img.shields.io/badge/version-14-FE3211?labelColor=16181d" alt="Version 14"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-15-FE3211?labelColor=16181d" alt="Version 15"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/car_data-Honda_so_far-FE3211?labelColor=16181d" alt="Car data: Honda so far"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
@@ -208,7 +208,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
 | [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
 
-Version 14. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
+Version 15: new sounds for doors, welcome, taps, trip summary and turns. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
 ### Will it work in my car?
 
@@ -277,6 +277,7 @@ This is a young project. Honest status:
 | Power flow, climate pop-up, doors, trip data | In one Honda hybrid, in early versions. The power flow agreed with the car's own display 54% of the time |
 | The new home screen, 3D car, navigation, speed limits, warnings, replay, year in review | In a simulator with recorded drives. **Not in the car yet** |
 | Any-car layout, gas-only view, hybrid question, Honda emblem | In an emulator and in code tests. **Not in any car yet** |
+| Sounds | In an emulator with a made-up drive. **Not in any car yet**, so nobody has heard them through car speakers |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
 | Turn signals, heated seats | Drawn only. Their messages have not been found yet |
 | Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |

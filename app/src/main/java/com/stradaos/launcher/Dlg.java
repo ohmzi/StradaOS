@@ -106,6 +106,14 @@ class Dlg extends AlertDialog {
 
     private static void changed() { Runnable r = onChange; if (r != null) r.run(); }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        View d = getWindow().getDecorView();
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) Sounds.quiet(d, e.getX(), e.getY());
+        boolean used = super.dispatchTouchEvent(e);
+        Sounds.touch(d, e, used);
+        return used;
+    }
+
     private int px(float v) { return (int) (v * S); }
 
     private TextView text(CharSequence t, float size, int color, boolean bold) {

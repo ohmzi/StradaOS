@@ -51,6 +51,7 @@ car/tests/run.sh
 | `ExtrasTest` | Door warning, fuel check, usual places, route files, year numbers |
 | `GoogleNavTest` | Reading Google Maps guidance |
 | `TurnTest` | Steering angle |
+| `CuesTest` | When doors and Google Maps turns make a sound |
 | `VehicleTest` | Hybrid or gas, car maker, gas-only view, trips without a CAN box |
 | `AddressTest` | Typed addresses. By hand only: it needs a `.map` file, a latitude, a longitude and searches |
 
@@ -102,6 +103,7 @@ Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `s
 
 ## Other tools
 
+- `car/showcase/tools/sounds.js`: writes the app's sounds (`app/src/main/assets/sound/`) from the demo's `sound.js`
 - `car/car3d/`: `python shape.py out` builds the 3D car (numpy, scipy, scikit-image, matplotlib, Pillow). Copy `out/*` and the shaders to `app/src/main/assets/car/`
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
 - `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up

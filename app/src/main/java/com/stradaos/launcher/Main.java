@@ -213,6 +213,8 @@ public class Main extends Activity {
         // esta bifurcación: si la pantalla trae una caja CAN que se sabe leer, sus datos vienen encendidos. Solo la primera vez
         if (Updates.fork(this) && !prefs.contains("hw") && !prefs.contains("mtc_data") && Mtc.known(Mtc.canType(this)) && Mtc.detect(this))
             prefs.edit().putString("hw", "mtc").putBoolean("mtc_data", true).apply();
+        Sounds.car = anyCar;
+        Sounds.load(this);
         I18n.init(this, prefs);
         Mirage.init(this, prefs);
         Trial.refresh(this, false);              // 2.51: interruptor de la prueba de temas (prueba.json)
@@ -629,7 +631,11 @@ public class Main extends Activity {
             winTouchAt = SystemClock.elapsedRealtime();
             if (e.getAction() == MotionEvent.ACTION_UP) { h.removeCallbacks(winAgain); h.postDelayed(winAgain, 80); }
         }
-        return super.dispatchTouchEvent(e);
+        View d = getWindow().getDecorView();
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) Sounds.quiet(d, e.getX(), e.getY());
+        boolean used = super.dispatchTouchEvent(e);
+        Sounds.touch(d, e, used);
+        return used;
     }
 
     private int idleColor() {
@@ -1030,7 +1036,8 @@ public class Main extends Activity {
                 else if ("llegada-demo".equals(v) && arrival != null) showArrival(Arrival.ARRIVED, System.currentTimeMillis(), Arrival.demo(System.currentTimeMillis()));
                 else if ("buscar".equals(v)) openFloatSearch(false);
                 else if (v.startsWith("buscar:")) { openFloatSearch(false); navSearch.say(v.substring(7).replace('_', ' ')); }
-                else if (v.startsWith("google-demo:")) { String[] a = v.substring(12).replace('_', ' ').split("\\|"); GoogleNav.info = a.length < 3 ? null : GoogleNav.parse(a[0], a[1], a[2]); updateNavHud(); }
+                else if (v.startsWith("google-demo:")) { String[] a = v.substring(12).replace('_', ' ').split("\\|"); GoogleNav.info = a.length < 3 ? null : GoogleNav.parse(a[0], a[1], a[2]); googleGuide(); }
+                else if (v.startsWith("sonido:")) Sounds.play(v.substring(7));
                 else if (v.startsWith("asiento:") && mtc != null) { String[] a = v.substring(8).split(","); mtc.car.seatL = Integer.parseInt(a[0]); mtc.car.seatR = Integer.parseInt(a[1]); updateFloatTemps(); }
                 else if ("grabar".equals(v)) { if (rec == null) { DriveLog d = new DriveLog(); if (d.open(Main.this, SystemClock.elapsedRealtime())) rec = d; } else recStop(); }
                 else if ("vehiculo".equals(v)) showSettings(C_VEHICLE);
@@ -17915,6 +17922,8 @@ public class Main extends Activity {
         paintFloatNav();
     }
 
+    private final Cues.Turns googleTurns = new Cues.Turns();
+
     private void endGuide() {
         if (Nav.active != null) { stopInternalNav(); return; }
         if (GoogleNav.on() && !GoogleNav.stop()) { toast("Termina la guía en Google Maps"); launchPkg(GoogleNav.PKG); }
@@ -17923,6 +17932,9 @@ public class Main extends Activity {
     /** Llegó o cambió la guía de Google. La primera vez, StradaOS vuelve al frente: Google sigue hablando por detrás. */
     private void googleGuide() {
         updateNavHud();
+        GoogleNav.Info g = GoogleNav.info;
+        if (g == null) googleTurns.clear();
+        else if (Nav.active == null) { int k = googleTurns.tick(g.road, Cues.meters(g.dist)); if (k != Cues.NONE) Sounds.turn(k == Cues.NOW); }
         if (!GoogleNav.on() || googleAsked == 0) return;
         boolean fresh = SystemClock.elapsedRealtime() - googleAsked < 90000;
         googleAsked = 0;
@@ -18496,6 +18508,8 @@ public class Main extends Activity {
         saveTrips();                     // la pantalla puede apagarse en cualquier momento
         if (!prefs.getBoolean("mtc_arrival", true) || !resumed || root == null || root.getWidth() == 0 || settingsView != null || tripsView != null) return;
         showArrival(k, wall, trips);
+        // un momento después de la puerta, que suena a la vez
+        if (arrivalView != null && Sounds.on("snd_summary")) h.postDelayed(new Runnable() { public void run() { if (arrivalView != null) Sounds.play("summary"); } }, 700);
     }
 
     private void showArrival(int kind, long wall, Trips t) {
@@ -18542,13 +18556,19 @@ public class Main extends Activity {
     // ── Puerta abierta andando (ver DoorWarn) ──
     private final DoorWarn doorWarn = new DoorWarn();
 
+    private final Cues.Doors doorCues = new Cues.Doors();
+
     private void doorTick(long real, int doors, float kmh) {
+        Sounds.car = carUi();
+        if (doorCues.tick(mapped() && car().raw24.length() > 0, doors) && Sounds.on("snd_doors")) Sounds.doors(doorCues);
+        boolean fine = doorWarn.fine;
         if (!prefs.getBoolean("door_warn", true)) { doorWarn.level = 0; doorWarn.fine = false; if (floatNav != null) floatNav.warn(0, 0, false); return; }
         doorWarn.tick(real, doors, kmh / 1.609344f);
         if (floatNav != null) floatNav.warn(doorWarn.level, doors, doorWarn.fine);
+        if (doorWarn.fine && !fine && prefs.getBoolean("door_sound", true)) Sounds.play("closed");      // ya quedó todo cerrado
         if (!doorWarn.chime) return;
         doorWarn.chime = false;
-        if (prefs.getBoolean("door_sound", true)) Beep.play(this, doorWarn.level == DoorWarn.FAST ? Beep.TWO : Beep.UP, 260);
+        if (prefs.getBoolean("door_sound", true)) Sounds.play(doorWarn.level == DoorWarn.FAST ? "door_alarm" : "door_warn");
         if (!resumed || !floatHome) toast(DoorWarn.name(doors));                       // con otra app encima también se avisa
     }
 
@@ -18969,6 +18989,10 @@ public class Main extends Activity {
             now.length() > 0 ? now : I18n.t("Esperando datos"), new Runnable() { public void run() { showSettings(settingsCat); } });
     }
 
+    private void soundToggle(LinearLayout eq, String title, String sub, final String key) {
+        toggle(eq, title, sub, prefs.getBoolean(key, true), new IntCb() { public void on(int i) { prefs.edit().putBoolean(key, i == 1).apply(); showSettings(settingsCat); }});
+    }
+
     /** Ajustes → Tu vehículo: lo que no depende de la caja CAN. */
     private void carSettings(LinearLayout eq) {
         segmented(eq, "Motor del carro", prefs.getBoolean("car_hybrid_seen", false) ? "El escáner OBD dice que es híbrido" : "Auto: híbrido solo si el escáner OBD lo dice; si no, gasolina",
@@ -18979,6 +19003,16 @@ public class Main extends Activity {
         if (floatHome) {
             if (mapped()) toggle(eq, "Carro en 3D al abrir una puerta", "Gira hacia el lado de la puerta y la abre", prefs.getBoolean("car_3d", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("car_3d", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
             segmented(eq, "Color del carro en 3D", "El del dibujo", new String[]{"Gris", "Blanco", "Negro", "Plata", "Rojo", "Azul"}, prefs.getInt("car_color", 0), new IntCb() { public void on(int i) { prefs.edit().putInt("car_color", i).apply(); rebuild(); } });
+        }
+        segmented(eq, "Sonidos", "Puertas, bienvenida, toques, resumen y giros. El aviso de puerta abierta tiene su propio ajuste", new String[]{"Apagados", "Suaves", "Normales"}, Sounds.volume(), new IntCb() { public void on(int i) {
+            prefs.edit().putInt("snd", i).apply(); if (i > 0) Sounds.play("closed"); showSettings(settingsCat);
+        }});
+        if (Sounds.volume() > 0) {
+            if (mapped()) soundToggle(eq, "Sonido de las puertas", "Al abrir y cerrar cada una, de su lado", "snd_doors");
+            soundToggle(eq, "Sonido de bienvenida", "Con la animación, al encender el carro", "snd_welcome");
+            soundToggle(eq, "Sonido al tocar", "Un toque suave en vez del clic de Android", "snd_tap");
+            soundToggle(eq, "Sonido del resumen", "Cuando aparece el resumen al llegar", "snd_summary");
+            soundToggle(eq, "Sonido de los giros", "Un aviso suave antes de cada giro y otro al girar. También con Google Maps", "snd_turn");
         }
         row(eq, "Carro en vivo", "Lo que mueve las ruedas, en grande. También con un botón de la barra", null,
             new Runnable() { public void run() { openFlow(); } });
@@ -22110,6 +22144,13 @@ public class Main extends Activity {
         else { if (car3d != null) car3d.setAlpha(1); cardFlow.flat(v, 0); }
     }
 
+    /** El sonido de la bienvenida y, detrás, la voz si está encendida. */
+    private void greet(final Welcome.Voice say) {
+        boolean sound = Sounds.on("snd_welcome");
+        if (sound) Sounds.play("welcome");
+        if (say != null) h.postDelayed(new Runnable() { public void run() { say.speak(); } }, sound ? 900 : 0);
+    }
+
     private void showCarWelcome(long freeze) {
         Welcome.Voice v = null;
         String g = greetingText();
@@ -22133,7 +22174,11 @@ public class Main extends Activity {
             public boolean lights() { return mtc != null && mtc.car.lights == 1; }
             public void homeCar(float v) { homeCarShown(v); }
             public void homeDrawn(boolean yes) { homeVisible(yes); }
-            public void impact() { if (say != null) say.speak(); }
+            public void wink(int k) {
+                if (!Sounds.on("snd_welcome")) return;
+                if (k == 0) Sounds.open(4500); else Sounds.play("unlock", 0, k == 1 ? 1 : 0.8f);
+            }
+            public void impact() { greet(say); }
             public void end() { if (welcome == w[0]) removeWelcome(); }
         });
         w[0].freeze = freeze;
@@ -22174,8 +22219,8 @@ public class Main extends Activity {
             final Welcome.Voice v = new Welcome.Voice(this, g + ".", I18n.loc);
             welcomeVoice = v;
             w.voice = v;
-            w.onImpact = new Runnable() { public void run() { v.speak(); } };
         }
+        w.onImpact = new Runnable() { public void run() { greet(w.voice); } };
         w.onEnd = new Runnable() { public void run() { if (welcome == w) removeWelcome(); } };
         welcome = w;
         try { addContentView(w, new ViewGroup.LayoutParams(-1, -1)); }
@@ -22271,7 +22316,7 @@ public class Main extends Activity {
         final AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         h.postDelayed(new Runnable() { public void run() {
             try {
-                if (am.isMusicActive() || projectionActive()) return;
+                if (am.isMusicActive() && SystemClock.elapsedRealtime() >= Beep.until || projectionActive()) return;      // la bienvenida no es música
                 long t = SystemClock.uptimeMillis();
                 for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
                     Intent i = new Intent(Intent.ACTION_MEDIA_BUTTON);
@@ -22284,7 +22329,7 @@ public class Main extends Activity {
         }}, 2200);
         h.postDelayed(new Runnable() { public void run() {
             try {
-                if (am.isMusicActive() || projectionActive()) return;
+                if (am.isMusicActive() && SystemClock.elapsedRealtime() >= Beep.until || projectionActive()) return;      // la bienvenida no es música
                 sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY);
                 BtBridge.log("Al encender: ▶ por tecla multimedia (" + pkg + " no sonó con la primera)");
             } catch (Throwable e) { Guard.log("Reproducir al abrir: " + e); }

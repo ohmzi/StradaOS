@@ -12,6 +12,7 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | Floating home | `Floating` | Map edge to edge; day and night follow the headlights; the player shows only with music |
 | 3D car | `CarView`, `assets/car/` | Appears when something opens, turns to that side, goes back when closed |
 | Arrival summary | `Arrival`, `ArrivalView` | Driver door opens, stopped, after 0.5 mi or more. Each drive once |
+| Sounds | `Sounds`, `Cues`, `assets/sound/` | The same ones as the web demo. They lower the music for a moment, as navigation does; taps do not. Settings, Your vehicle, Sounds |
 | Welcome | `CarWelcome` | When the screen wakes after a stop. A touch skips it |
 
 ## Navigation

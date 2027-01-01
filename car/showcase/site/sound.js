@@ -36,6 +36,8 @@ function carSound(ctx,to_=ctx.destination){
  const tick=(t,on)=>{const p=side(-.15);click(t,on?.85:.65,on?2650:1900,p);puff(t,.24,.001,.03,'bandpass',on?760:560,3,p)};
  const unlock=(t,k)=>{for(const x of[-.5,.5])click(t+(x>0?.012:0),.34*k,1500,side(x));note(t,150,.36*k,.07,{f2:90,a:.002})};
  const start=t=>{click(t,.4,1500);note(t,90,.05,1.5,{f2:420,a:.5});puff(t+.05,.06,.5,.9,'bandpass',500,1,fx,1600);[[0,392],[.13,523.25],[.26,659.25],[.42,783.99]].forEach(([d,f])=>bell(t+.1+d,f,.13,1.5))};
+ const warn=t=>beep(t,880,.12,.16),alarm=t=>{for(const d of[0,.17,.34])beep(t+d,1175,.15,.085)},closed=t=>{bell(t,659.25,.13,.7);bell(t+.13,987.77,.13,1)},sum=t=>[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(t+i*.12,f,.11,1.3));
+ const ahead=t=>bell(t,783.99,.09,.7),turn=t=>{bell(t,783.99,.1,.45);bell(t+.14,1046.5,.1,.9)};                                            // guidance: a turn is coming, turn here
  const tap=t=>{note(t,1150,.09,.05,{f2:820,a:.002});click(t,.06,2400)};
 
  // ---- the song on the player: four chords at an easy pace, made up for this page
@@ -49,8 +51,8 @@ function carSound(ctx,to_=ctx.destination){
 
  // ---- one look at the car
  let was=null,rang=-1e9,t0=-1e9;const DING=1500;
- const look=()=>({t:N.t,open:N.open.slice(),turn:N.turn&&N.t%667<350?1:0,wel:N.wel,ta:N.ta,typed:N.typed|0,warn:N.warn,fine:N.fineAt,guide:N.guide,sum:N.sumAt,lamp:ui.li>0,seat:N.seatL+N.seatR*4,hot:N.hot>.5,next:N.next,cl:N.clima});
- return{out,frame(t,on){
+ const look=()=>({t:N.t,open:N.open.slice(),turn:N.turn&&N.t%667<350?1:0,wel:N.wel,ta:N.ta,typed:N.typed|0,warn:N.warn,fine:N.fineAt,guide:N.guide,far:N.guide?N.turnY-Y:1e9,sum:N.sumAt,lamp:ui.li>0,seat:N.seatL+N.seatR*4,hot:N.hot>.5,next:N.next,cl:N.clima});
+ return{out,once:{opens,shuts,unlock,start,tap,warn,alarm,closed,sum,ahead,turn},frame(t,on){
   const n=look(),same=was&&n.t>=was.t&&n.t-was.t<400,w=was;was=n;move(out.gain,on?.9:0,t,on?60:35);if(!on)return;
   const v=S.mph,k=cl(v/55,0,1.3),go=cl(v/4,0,1),dash=N.wel>=0&&N.wel<1750,door=Math.max(...n.open.slice(0,4)),any=Math.max(door,n.open[4]*.6);
   move(road.g,(.05*go+.5*k**.9),t);move(road.f,130+v*5.5,t);move(tires.g,.26*k**1.25,t);move(tires.f,300+v*6,t);move(wind.g,.085*k**2,t);move(wind.f,700+v*12,t);
@@ -64,10 +66,11 @@ function carSound(ctx,to_=ctx.destination){
   if(n.turn!==w.turn)tick(t,n.turn);
   if(n.wel>=0||w.wel>=0){const p=m=>w.wel<m&&n.wel>=m;if(p(250))unlock(t,1);if(p(800))unlock(t,.8);if(p(1750))start(t)}
   if(n.ta!==w.ta&&n.ta>0)tap(t);if(n.typed>w.typed)click(t,.09,2900+300*(n.typed%3));
-  if(n.warn>w.warn||n.warn===2&&n.t-rang>=DING){rang=n.t;if(n.warn===2)for(const d of[0,.17,.34])beep(t+d,1175,.15,.085);else beep(t,880,.12,.16)}
-  if(n.fine!==w.fine&&n.fine>0){bell(t,659.25,.13,.7);bell(t+.13,987.77,.13,1)}
+  if(n.warn>w.warn||n.warn===2&&n.t-rang>=DING){rang=n.t;n.warn===2?alarm(t):warn(t)}
+  if(n.fine!==w.fine&&n.fine>0)closed(t);
   if(n.guide&&!w.guide){bell(t+.12,587.33,.1,.5);bell(t+.24,880,.1,.8)}
-  if(n.sum!==w.sum&&n.sum>0)[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(t+.1+i*.12,f,.11,1.3));
+  if(n.guide&&w.guide){const p=m=>w.far>m&&n.far<=m;if(p(160))ahead(t);if(p(60))turn(t)}
+  if(n.sum!==w.sum&&n.sum>0)sum(t+.1);
   if(n.lamp!==w.lamp){click(t,.4,1700);click(t+.03,.25,2300)}
   if(n.seat!==w.seat||n.cl!==w.cl&&n.ta===w.ta)note(t,980,.08,.09);
   if(n.hot&&!w.hot){beep(t,988,.11,.1);beep(t+.2,988,.11,.1)}if(n.next&&!w.next)beep(t,784,.09,.14)}}}
