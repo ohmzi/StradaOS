@@ -68,6 +68,9 @@ final class FlowView extends View {
     private boolean tall;
     /** La tarjeta del vehículo del inicio: el carro hacia arriba, sobre la vía, con la velocidad; con menos cuadros por segundo. */
     private final boolean mini;
+    /** La forma elegida: el SUV es más ancho y corto, con barras en el techo. Mismo largo de dibujo, 1000. */
+    private final boolean suv = CarView.suv;
+    private final float rearAxle = suv ? 221 : 190;
     private long changedAt;
 
     FlowView(Context c) { this(c, false); }
@@ -303,6 +306,7 @@ final class FlowView extends View {
     }
 
     private void paintCar(Canvas c) {
+        if (suv) { paintSuv(c); return; }
         Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), l = new Paint(Paint.ANTI_ALIAS_FLAG);
         l.setStyle(Paint.Style.STROKE);
         l.setStrokeCap(Paint.Cap.ROUND);
@@ -384,6 +388,93 @@ final class FlowView extends View {
         c.drawPath(body, l);
         l.setShader(null);
 
+    }
+
+    /** El SUV desde arriba, con las medidas de car3d/suv.py (4,60 m de largo = 1000). */
+    private void paintSuv(Canvas c) {
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), l = new Paint(Paint.ANTI_ALIAS_FLAG);
+        l.setStyle(Paint.Style.STROKE);
+        l.setStrokeCap(Paint.Cap.ROUND);
+        Path body = sym(0, 0, 0, -60, 4, -104, 22, -142, 36, -168, 62, -190, 112, -196, 180, -201, 240, -202, 300, -199,
+            420, -196, 580, -196, 690, -197, 760, -202, 830, -202, 876, -196, 930, -184, 966, -150, 986, -102, 996, -62, 1000, -30, 1000, 0);
+
+        f.setColor(0xD0000000);
+        f.setMaskFilter(new BlurMaskFilter(34, BlurMaskFilter.Blur.NORMAL));
+        c.save(); c.translate(0, 14); c.drawPath(body, f); c.restore();
+        f.setMaskFilter(null);
+
+        for (int d = -1; d <= 1; d += 2) {                          // espejos
+            Path m = poly(d, 640, -178, 634, -196, 626, -212, 628, -222, 632, -230, 648, -229, 662, -222, 676, -214, 682, -198, 686, -178);
+            f.setColor(0xFF000000); f.setShader(new LinearGradient(0, -230 * d, 0, -178 * d, d < 0 ? 0xFF7B8494 : 0xFF4A5260, 0xFF2A2F39, Shader.TileMode.CLAMP));
+            c.drawPath(m, f);
+        }
+
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(0, -202, 0, 202, new int[]{0xFF8A94A5, 0xFF4C5463, 0xFF343B47, 0xFF2A303B, 0xFF2E343F, 0xFF3A414E, 0xFF5A6373},
+            new float[]{0, 0.06f, 0.22f, 0.5f, 0.78f, 0.94f, 1}, Shader.TileMode.CLAMP));
+        c.drawPath(body, f);
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(0, 0, 1000, 0, new int[]{0x66080A0E, 0x00080A0E, 0x00080A0E, 0x59080A0E}, new float[]{0, 0.10f, 0.86f, 1}, Shader.TileMode.CLAMP));
+        c.drawPath(body, f);
+        f.setShader(null);
+        // plástico negro sobre las ruedas
+        f.setColor(0xFF12151B);
+        for (int d = -1; d <= 1; d += 2) for (int i = 0; i < 2; i++) {
+            float x = i == 0 ? rearAxle : 800;
+            c.drawPath(poly(d, x - 104, -195, x - 60, -206, x + 60, -206, x + 104, -195, x + 56, -189, x - 56, -189, x - 104, -195), f);
+        }
+
+        for (int d = -1; d <= 1; d += 2) {                          // pliegues del capó, parachoques y puertas
+            l.setStrokeWidth(9); l.setColor(0x14FFFFFF); l.setMaskFilter(new BlurMaskFilter(6, BlurMaskFilter.Blur.NORMAL));
+            c.drawPath(curve(d, 760, -130, 830, -124, 900, -106, 960, -84), l);
+            l.setMaskFilter(null); l.setStrokeWidth(1.6f); l.setColor(0x4DFFFFFF);
+            c.drawPath(curve(d, 760, -130, 830, -124, 900, -106, 960, -84), l);
+            l.setColor(0x66000000); l.setStrokeWidth(2.2f);
+            c.drawPath(curve(d, 740, -156, 800, -166, 850, -170, 880, -176), l);           // borde del capó
+            c.drawPath(curve(d, 964, 0, 964, -40, 962, -70, 956, -92), l);
+            c.drawPath(curve(d, 16, 0, 16, -60, 20, -100, 34, -130), l);                   // escalón del parachoques de atrás
+            c.drawPath(curve(d, 694, -196, 696, -186, 696, -176, 696, -168), l);
+            c.drawPath(curve(d, 463, -196, 463, -186, 463, -176, 463, -164), l);
+            c.drawPath(curve(d, 236, -198, 236, -186, 238, -176, 240, -164), l);
+            l.setColor(0x40FFFFFF); l.setStrokeWidth(2);
+            c.drawPath(curve(d, 126, -186, 330, -188, 640, -188, 850, -184), l);           // línea del costado
+        }
+
+        int glassA = 0xF20C0F14, glassB = 0xF2242B37;
+        Path wind = sym(597, 0, 597, -50, 594, -92, 584, -121, 630, -134, 680, -145, 724, -146, 748, -112, 762, -58, 762, 0);
+        Path rear = sym(38, 0, 38, -60, 42, -104, 56, -140, 74, -138, 92, -132, 108, -124, 96, -84, 82, -44, 82, 0);
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(584, -150, 762, 150, new int[]{glassB, glassA, glassA, 0xF21A202A}, null, Shader.TileMode.CLAMP));
+        c.drawPath(wind, f);
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(38, -140, 108, 140, new int[]{glassB, glassA, glassA, 0xF21A202A}, null, Shader.TileMode.CLAMP));
+        c.drawPath(rear, f);
+        for (int d = -1; d <= 1; d += 2) {
+            Path side = poly(d, 190, -130, 320, -132, 460, -132, 570, -131, 620, -142, 664, -154, 694, -165, 560, -167, 360, -166, 168, -158, 172, -148, 180, -138, 190, -130);
+            f.setColor(0xFF000000); f.setShader(new LinearGradient(0, -167 * d, 0, -130 * d, glassA, 0xF2202733, Shader.TileMode.CLAMP));
+            c.drawPath(side, f);
+            l.setColor(0xFF2A2F39); l.setStrokeWidth(9); c.drawLine(458, -163 * d, 460, -134 * d, l); c.drawLine(250, -160 * d, 258, -134 * d, l);
+        }
+        Path roof = sym(78, 0, 78, -56, 86, -96, 104, -124, 240, -131, 440, -131, 578, -122, 588, -92, 592, -50, 592, 0);      // hasta el alerón
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(0, -131, 0, 131, new int[]{0xFF4A5260, 0xFF2A303B, 0xFF20252E, 0xFF262B35, 0xFF343A46}, null, Shader.TileMode.CLAMP));
+        c.drawPath(roof, f);
+        f.setShader(null);
+        l.setColor(0x38FFFFFF); l.setStrokeWidth(1.6f);
+        c.drawPath(roof, l); c.drawPath(wind, l); c.drawPath(rear, l);
+        l.setColor(0x59000000); l.setStrokeWidth(2);
+        c.drawPath(sym(150, 0, 150, -50, 148, -90, 140, -124, 140, -124, 140, -124, 140, -124), l);                      // unión con la puerta de atrás
+        for (int d = -1; d <= 1; d += 2) {                          // barras del techo
+            l.setColor(0xB3080A0E); l.setStrokeWidth(13); c.drawLine(168, -113 * d, 516, -117 * d, l);
+            l.setColor(0xFFB9C1CD); l.setStrokeWidth(6); c.drawLine(172, -113 * d, 512, -117 * d, l);
+        }
+        Path shine = new Path();                                    // reflejo en el parabrisas
+        shine.moveTo(600, -118); shine.lineTo(714, -142); shine.lineTo(746, -96); shine.lineTo(604, -40); shine.close();
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(654, -140, 690, -50, 0x38C9D8F0, 0x00C9D8F0, Shader.TileMode.CLAMP));
+        f.setMaskFilter(new BlurMaskFilter(7, BlurMaskFilter.Blur.NORMAL));
+        c.save(); c.clipPath(wind); c.drawPath(shine, f); c.restore();
+        f.setMaskFilter(null);
+        f.setShader(null);
+
+        l.setStrokeWidth(mini ? 4.5f : 2);
+        l.setColor(0xFF000000); l.setShader(new LinearGradient(0, -202, 0, 202, new int[]{0xFFFFFFFF, 0x66FFFFFF, 0x59FFFFFF, 0xB3FFFFFF}, new float[]{0, 0.18f, 0.82f, 1}, Shader.TileMode.CLAMP));
+        c.drawPath(body, l);
+        l.setShader(null);
     }
 
     // ───────────────────────── cada cuadro ─────────────────────────
@@ -496,7 +587,7 @@ final class FlowView extends View {
 
     private void wheels(Canvas c) {
         for (int i = 0; i < 4; i++) {
-            float x = i < 2 ? 800 : 190, y = i % 2 == 0 ? -178 : 178;
+            float x = i < 2 ? 800 : rearAxle, y = (suv ? 186 : 178) * (i % 2 == 0 ? -1 : 1);
             r.set(x - 60, y - 17, x + 60, y + 17);
             p.setColor(0xFF050608); c.drawRoundRect(r, 12, 12, p);
         }
@@ -516,9 +607,12 @@ final class FlowView extends View {
     }
 
     private static final Path HL = curve(-1, 912, -156, 944, -146, 966, -122, 976, -92), HR = curve(1, 912, -156, 944, -146, 966, -122, 976, -92),
-        TL = curve(-1, 18, -84, 18, -118, 28, -144, 58, -160), TR = curve(1, 18, -84, 18, -118, 28, -144, 58, -160);
+        TL = curve(-1, 18, -84, 18, -118, 28, -144, 58, -160), TR = curve(1, 18, -84, 18, -118, 28, -144, 58, -160),
+        HL2 = curve(-1, 876, -187, 912, -178, 940, -140, 962, -88), HR2 = curve(1, 876, -187, 912, -178, 940, -140, 962, -88),
+        TL2 = curve(-1, 34, -72, 42, -118, 62, -160, 124, -183), TR2 = curve(1, 34, -72, 42, -118, 62, -160, 124, -183);
     /** Bisagra de cada puerta, lado y largo. */
-    private static final float[][] DOORS = {{640, -186, -1, 178}, {640, 186, 1, 178}, {440, -188, -1, 158}, {440, 188, 1, 158}};
+    private static final float[][] DOORS = {{640, -186, -1, 178}, {640, 186, 1, 178}, {440, -188, -1, 158}, {440, 188, 1, 158}},
+        DOORS2 = {{690, -192, -1, 188}, {690, 192, 1, 188}, {464, -192, -1, 166}, {464, 192, 1, 166}};
     private static final int WARN = 0xFFFFB457;
     private final Path lid = line(170, -140, 170, -140);
 
@@ -536,7 +630,7 @@ final class FlowView extends View {
             if (a < 0.02f) continue;
             blob(c, 948, 128 * d, 95, 75, 0xFFFF9A1F, 0.95f * a); blob(c, 28, 116 * d, 95, 75, 0xFFFF9A1F, 0.95f * a);
             s.setStrokeCap(Paint.Cap.ROUND); s.setStrokeWidth(13); s.setColor(alpha(0xFFFFB43C, a));
-            c.drawLine(905, 142 * d, 955, 118 * d, s); c.drawLine(22, 98 * d, 40, 126 * d, s);
+            c.drawLine(905, 142 * d, 955, 118 * d, s); if (suv) c.drawLine(50, 134 * d, 82, 164 * d, s); else c.drawLine(22, 98 * d, 40, 126 * d, s);
         }
         if (turnSig != 0 || litL > 0.02f || litR > 0.02f) postInvalidateDelayed(33);
     }
@@ -564,7 +658,7 @@ final class FlowView extends View {
         for (int i = 0; i < 4; i++) {
             float o = aDoor[i];
             if (o < 0.02f) continue;
-            float[] a = DOORS[i];
+            float[] a = (suv ? DOORS2 : DOORS)[i];
             c.save();
             c.translate(a[0], a[1]);
             c.rotate(-a[2] * o * 57);
@@ -577,7 +671,7 @@ final class FlowView extends View {
         r.set(-ML, -MY, 1000 + MR, MY);
         p.setColor(0xFF000000);
         c.drawBitmap(car, null, r, p);
-        lid(c, aDoor[4], 170, 20, 90);
+        lid(c, aDoor[4], suv ? 146 : 170, suv ? 8 : 20, 90);
         lid(c, aDoor[5], 772, 972, 880);
         // faros y stops: los stops se ven con las luces puestas y brillan al frenar
         float tail = Math.max(0.38f * low, aBrake);
@@ -586,8 +680,8 @@ final class FlowView extends View {
             blob(c, 24, 122 * d, 112, 88, 0xFFFF2B3A, 0.90f * tail);
         }
         s.setStrokeWidth(mini ? 10 : 7);
-        s.setColor(mix(0xFF6A7382, 0xFFFFFFFF, on)); c.drawPath(HL, s); c.drawPath(HR, s);
-        s.setColor(mix(0xFF6B2A33, 0xFFFF404C, Math.min(1, tail * 1.7f))); c.drawPath(TL, s); c.drawPath(TR, s);
+        s.setColor(mix(0xFF6A7382, 0xFFFFFFFF, on)); c.drawPath(suv ? HL2 : HL, s); c.drawPath(suv ? HR2 : HR, s);
+        s.setColor(mix(0xFF6B2A33, 0xFFFF404C, Math.min(1, tail * 1.7f))); c.drawPath(suv ? TL2 : TL, s); c.drawPath(suv ? TR2 : TR, s);
         machinery(c);
     }
 
@@ -708,7 +802,7 @@ final class FlowView extends View {
         for (int d = -1; d <= 1; d += 2) {
             blob(c, 800, 168 * d, 120, 74, cWheel, 0.55f * aWheel);
             c.save(); c.translate(800, 171 * d); c.rotate(aSteer); c.translate(-800, -171 * d); tyre(c, 800, d, aWheel); c.restore();      // las de adelante doblan
-            tyre(c, 190, d, 0);
+            tyre(c, rearAxle, d, 0);
         }
         boolean back = state == Flow.CHARGING;
         if (hybrid) stream(c, pBat, cBat, aBat, back || state == Flow.ENGINE_CHARGE, 1);     // con el motor encendido, lo que sobra vuelve a la batería
