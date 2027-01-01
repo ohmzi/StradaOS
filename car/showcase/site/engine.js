@@ -8,17 +8,16 @@ const F=(g,s,x,y,z,w,c,al='left')=>{g.font=`${w} ${z}px Roboto,"Helvetica Neue",
 // icons as pictures, one set for night and one for day
 const pic={};for(const[n,d]of Object.entries(I))for(const[k,c]of[['n','#f4f6fa'],['d','#12171f'],['s','#98a2b2'],['x','#0b0d12']]){const i=new Image;i.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="${c}" color="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);pic[n+k]=i}
 const icon=(g,n,x,y,z,a=1,k)=>{g.globalAlpha=a;g.drawImage(pic[n+(k||(day>.5?'d':'n'))],x-z/2,y-z/2,z,z);g.globalAlpha=1};
-const climate=['cold.jpg','warm.jpg'].map(u=>{const i=new Image;i.src=u;return i});
 
 // what the car and the driver are doing
 const N={}; // reset() fills it
-function reset(){Object.assign(ui,{st:0,li:1,man:true,steer:0,doors:0,rev:false});Object.assign(N,{t:0,doors:0,turn:0,music:0,play:false,seatL:0,seatR:0,sL:0,sR:0,clima:0,warm:0,sum:0,sumAt:0,bar:1,barGoal:1,wel:-1,shown:0,turned:0,yaw:38,side:38,open:[0,0,0,0,0,0],closed:-1e9,lL:0,lR:0,air:1});for(const k of['mph','power','bat','eng','wh','brake','steer','bend'])S[k]=0;S.low=1;day=0;Y=2350;P.p=.32}
+function reset(){Object.assign(ui,{st:0,li:1,man:true,steer:0,doors:0,rev:false});Object.assign(N,{t:0,doors:0,turn:0,music:0,play:false,seatL:0,seatR:0,sL:0,sR:0,clima:0,sum:0,sumAt:0,bar:1,barGoal:1,wel:-1,shown:0,turned:0,yaw:38,side:38,open:[0,0,0,0,0,0],closed:-1e9,lL:0,lR:0,air:1});for(const k of['mph','power','bat','eng','wh','brake','steer','bend'])S[k]=0;S.low=1;day=0;Y=2350;P.p=.32}
 const P={p:.32,g:0,e:Array(24).fill(.1)};
 let cur3=null,cv3=off(3000,H);
 function advance(dt){N.t+=dt;
  ui.steer=cl((hdg(Y+60)-hdg(Y-20))*3.2,-1,1)*(S.mph>1?1:0);step(dt);S.door=[0,0,0,0,0];day=to(day,ui.li?0:1,dt,300);Y+=S.mph*dt*.0042;
  P.g+=dt/1000*(N.play?1:.05);if(N.play)P.p=(P.p+dt/180000)%1;P.e=P.e.map((v,i)=>to(v,N.play?.2+.76*Math.abs(Math.sin(P.g*(2.1+i*.37)+i*1.7)*Math.sin(P.g*3.1+i)):.1,dt,100));
- for(const[a,b,ms]of[['mus','music',260],['cl','clima',170],['w','warm',300],['bar','barGoal',260]])N[a]=to(N[a]||0,N[b],dt,ms);
+ for(const[a,b,ms]of[['mus','music',260],['cl','clima',170],['bar','barGoal',260]])N[a]=to(N[a]||0,N[b],dt,ms);
  N.sL=to(N.sL,N.seatL>0?1:0,dt,160);N.sR=to(N.sR,N.seatR>0?1:0,dt,160);
  const beat=N.t%667<350;N.lL=near(N.lL,beat&&N.turn&1?1:0,dt,45);N.lR=near(N.lR,beat&&N.turn&2?1:0,dt,45);
  // the same steps as CarView.java
@@ -71,7 +70,6 @@ function summary(g){const t=N.t-N.sumAt;if(!N.sumAt)return;N.so=N.sum?1:Math.max
  ['Battery','Engine','Charging'].forEach((l,i)=>{const e=A(900+120*i,500);g.globalAlpha=e;g.beginPath();g.arc(i*350+8,454,7,0,7);g.fillStyle=col[i];g.fill();g.globalAlpha=1;const w=F(g,Math.round(sh[i]*100*gr)+'%',i*350+26,464,32,500,ink(e));F(g,l,i*350+36+w,464,22,400,soft(e))});
  F(g,`Your best drive this month  ·  ${(MILES/53.5).toFixed(2)} gal of gas`,2,556,25,500,rgb(day>.5?[27,127,78]:[53,224,143],A(1500,500)));g.restore()}
 const sm=off(W,H),sc=sm.getContext('2d');
-function clima(g){const a=N.cl||0;if(a<.01)return;const z=.94+.06*a,w=1220*z,h=w*climate[0].height/climate[0].width;g.save();g.globalAlpha=.45*a;g.fillStyle='#000';g.fillRect(0,0,W,H);g.beginPath();g.roundRect((W-w)/2,(H-h)/2-6+30*(1-a),w,h,46*z);g.clip();g.globalAlpha=a;g.drawImage(climate[0],(W-w)/2,(H-h)/2-6+30*(1-a),w,h);g.globalAlpha=a*(N.w||0);g.drawImage(climate[1],(W-w)/2,(H-h)/2-6+30*(1-a),w,h);g.restore()}
 // the welcome, same timing as CarWelcome.java
 const ON=1750,HOLD=4300,MOVE=1300;
 function welcome(g){const t=N.wel,o=ramp(t,0,HOLD),m=ramp(t,HOLD,HOLD+MOVE),wink=Math.max(ramp(t,250,310)-ramp(t,520,640),ramp(t,800,860)-ramp(t,1070,1190)),lamp=t<ON-250?0:t<ON-90?.55*ramp(t,ON-250,ON-150):t<ON?.22:lerp(.22,1,ramp(t,ON,ON+220)),lit=ramp(t,ON-60,ON+1100),b=1-ramp(t,HOLD+120,HOLD+MOVE*.85);

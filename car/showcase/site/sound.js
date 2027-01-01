@@ -56,7 +56,7 @@ function carSound(ctx,to_=ctx.destination){
   const n=look(),same=was&&n.t>=was.t&&n.t-was.t<400,w=was;was=n;move(out.gain,on?.9:0,t,on?60:35);if(!on)return;
   const v=S.mph,k=cl(v/55,0,1.3),go=cl(v/4,0,1),dash=N.wel>=0&&N.wel<1750,door=Math.max(...n.open.slice(0,4)),any=Math.max(door,n.open[4]*.6);
   move(road.g,(.05*go+.5*k**.9),t);move(road.f,130+v*5.5,t);move(tires.g,.26*k**1.25,t);move(tires.f,300+v*6,t);move(wind.g,.085*k**2,t);move(wind.f,700+v*12,t);
-  move(rush.g,door*.42*Math.min(1,v/22),t);move(rush.f,480+v*14,t);move(fan.g,.11*(N.cl||0)+(dash?0:.006),t,160);move(outside.g,.05*any*(1-go*.6),t,140);move(bugs.gain,.022*any*(1-go),t,140);
+  move(rush.g,door*.42*Math.min(1,v/22),t);move(rush.f,480+v*14,t);move(fan.g,.022*climate.car().fan*(N.cl||0)+(dash?0:.006),t,160);move(outside.g,.05*any*(1-go*.6),t,140);move(bugs.gain,.022*any*(1-go),t,140);
   move(pads.g,.03*S.brake*cl((16-v)/12,0,1)*go,t);
   const load=S.eng*go;move(eng.gain,.05*load,t,160);const rpm=34+v*.42+(S.bat>.5?6:0);move(e1,rpm,t,200);move(e2,rpm*2,t,200);move(e3,rpm*1.505,t,200);move(engF.frequency,190+v*4,t,200);
   move(mot.gain,go*(.012*S.bat+.02*S.brake)*(1-.5*S.eng),t,120);move(m1,150+v*13,t,60);move(m2,(150+v*13)*2.01,t,60);
@@ -72,5 +72,5 @@ function carSound(ctx,to_=ctx.destination){
   if(n.guide&&w.guide){const p=m=>w.far>m&&n.far<=m;if(p(160))ahead(t);if(p(60))turn(t)}
   if(n.sum!==w.sum&&n.sum>0)sum(t+.1);
   if(n.lamp!==w.lamp){click(t,.4,1700);click(t+.03,.25,2300)}
-  if(n.seat!==w.seat||n.cl!==w.cl&&n.ta===w.ta)note(t,980,.08,.09);
+  if(n.seat!==w.seat||n.cl>w.cl&&n.ta===w.ta)note(t,980,.08,.09);
   if(n.hot&&!w.hot){beep(t,988,.11,.1);beep(t+.2,988,.11,.1)}if(n.next&&!w.next)beep(t,784,.09,.14)}}}
