@@ -2985,3 +2985,4 @@ Reproductor	Player
 Desarrollador: {}	Developer: {}
 Compara la tuya con la última de GitHub	Compares yours with the latest on GitHub
 Buscar ahora	Check now
+Sonido de llegada de la SUV	SUV arrival sound

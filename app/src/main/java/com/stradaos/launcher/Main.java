@@ -23459,6 +23459,7 @@ public class Main extends Activity {
         row(l, "Códigos QR", "QR Code generator library · Project Nayuki (MIT)", null, null);
         row(l, "Íconos", "Material Symbols (Apache 2.0)", null, null);
         row(l, "Certificados raíz", "Mozilla CA (certifi, MPL-2.0)", null, null);
+        row(l, "Sonido de llegada de la SUV", "Mike Koenig, SpeedJunkie (CC BY 3.0) · Mito551, halleck (CC BY-SA 3.0) · Trigger Rally (CC0)", null, null);
     }
 
     // ───────────────────────── actualizaciones, estrella y donaciones ─────────────────────────

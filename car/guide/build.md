@@ -117,7 +117,7 @@ together: **Check for updates** in the app reads `version.json`, and `car/tests/
   - After a change in a car, `node car/car3d/portraits.js` (Playwright) makes the pictures in Settings again: `app/src/main/assets/car/pics/`
   - To look at one: serve the folder and open a page that loads `view.js`, with `?car=<folder>/`
 - `car/arrive/`: makes the two scenes in which the chosen car drives in (numpy, scipy, Pillow). `build.sh` writes everything into the app
-  - `lot.py` and `desert.py` are the places, `lot_track.py` and `desert_track.py` the driving, `sound.py` the sound, all from code. The track holds 60 moments a second of the car, the wheels, the camera, the dust and the fade
+  - `lot.py` and `desert.py` are the places, `lot_track.py` and `desert_track.py` the driving, `sound.py` the sound. The SUV's is built on free recordings in `sounds/` ([credits](../arrive/sounds/CREDITS.md)) by `real.py`; the rest is code. Made again, it comes out the same but for small random details. The track holds 60 moments a second of the car, the wheels, the camera, the dust and the fade
   - The drawing is `assets/arrive/gl/`, plus the car's own `car.frag` with `WORLD` defined. The app (`CarStage`) and the browser (`stage.js`) use the same files. A change to the car reaches the scenes by itself
   - To look without a device: `node shot.js lot 960 360 out.jpg 3 1 3 5` for pictures, `video.js` for a film
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads

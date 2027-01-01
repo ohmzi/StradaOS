@@ -314,5 +314,6 @@ Like StradaOS? Star and support [the original](https://github.com/lordnordic-deb
 ## Credits
 
 [StradaOS](https://github.com/lordnordic-debug/StradaOS) by lordnordic-debug, GPL-3.0; this fork keeps the same [license](/LICENSE). Maps, places and speed limits © OpenStreetMap
-contributors, ODbL. Battery level request from [OBDb](https://github.com/OBDb/Honda-Accord-Hybrid), CC BY-SA 4.0. Car makers' names
+contributors, ODbL. Battery level request from [OBDb](https://github.com/OBDb/Honda-Accord-Hybrid), CC BY-SA 4.0. Recordings in the SUV's arrival
+sound: [credits](/car/arrive/sounds/CREDITS.md). Car makers' names
 are trademarks of their owners. Not affiliated with any car maker, Dasaita, Google or the StradaOS author.
