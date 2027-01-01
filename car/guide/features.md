@@ -5,7 +5,8 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | Feature | Files | Rule in one line |
 |---|---|---|
 | Car data | `Mtc` | Reads the box's messages. See [the messages](can-box.md) |
-| Power flow | `Flow`, `FlowView`, `FlowPanel`, `Motion`, `Turn` | For hybrids. Guesses the state from the economy gauge, speed and motion sensor. Never shown as exact |
+| Which car | `Vehicle`, `Meter` | Hybrid only from OBD data (`0151` fuel type 17 to 22, or `015B` above 0) or the owner's choice. Maker from the OBD VIN, else from the CAN type. Unknown means gas and no emblem |
+| Power flow | `Flow`, `FlowView`, `FlowPanel`, `Motion`, `Turn` | For hybrids with a mapped box. Guesses the state from the economy gauge, speed and motion sensor. Never shown as exact |
 | Trip computer | `Trips`, `TripDb`, `TripsPanel` | One counter that only goes up; every view is a subtraction, so nothing is stored twice |
 | Climate pop-up | `ClimaView`, `Wheel` | Appears for a few seconds when a value changes |
 | Floating home | `Floating` | Map edge to edge; day and night follow the headlights; the player shows only with music |
@@ -37,7 +38,9 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 - Music without a song name (some CarPlay apps) shows `Floating.Ribbon` instead of a source name
 
 
-## Add a steering wheel for another brand
+## Add another car
 
-In `Wheel.java`, copy the `Plain` class, draw an emblem in `badge` (and change `spokes`, `rim` or `pad` if the wheel is
-different), and add it to `ALL`. It shows up by itself in Settings, Your vehicle, Head unit, Steering wheel. The setting appears once there is more than one.
+- **CAN box**: `Mtc` reads only the types in `known`. The same command means something else in another box, so a new type needs its own
+  recording first. Settings has **Try with this box**, off by default, to read an unknown box like type 21 and see what matches
+- **Emblem**: in `Wheel.java` copy the `Honda` class, draw the emblem in `badge`, use the name `Vehicle.brand` returns, and add it to `ALL`.
+  For the 3D car add `paint-<name>.png` and `trim-<name>.png` in `assets/car/`. Without them it uses a plain ring

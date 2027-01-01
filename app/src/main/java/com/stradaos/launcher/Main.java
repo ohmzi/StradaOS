@@ -209,8 +209,9 @@ public class Main extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
-        // StradaOS Accord: si la pantalla trae la caja CAN de Honda, sus datos vienen encendidos. Solo la primera vez
-        if (Updates.accord(this) && !prefs.contains("hw") && !prefs.contains("mtc_data") && Mtc.known(Mtc.canType(this)) && Mtc.detect(this))
+        anyCar = Updates.fork(this);
+        // esta bifurcación: si la pantalla trae una caja CAN que se sabe leer, sus datos vienen encendidos. Solo la primera vez
+        if (Updates.fork(this) && !prefs.contains("hw") && !prefs.contains("mtc_data") && Mtc.known(Mtc.canType(this)) && Mtc.detect(this))
             prefs.edit().putString("hw", "mtc").putBoolean("mtc_data", true).apply();
         I18n.init(this, prefs);
         Mirage.init(this, prefs);
@@ -2117,7 +2118,7 @@ public class Main extends Activity {
         }
         String lmode = prefs.getString("layout_mode", "auto");
         vertical = "vertical".equals(lmode) ? canVertical(W, H) : !"horizontal".equals(lmode) && H >= W * 1.05f;
-        floatHome = !premium && !vertical && flowInCard() && prefs.getBoolean("home_float", true) && W >= H * 2.2f;
+        floatHome = !premium && !vertical && floatWanted() && W >= H * WIDE;
         if (floatHome) { sideDock = false; compactDock = false; showCar = true; }     // la barra se quita igual que siempre, en Ajustes
         if (vertical) sideDock = false;   // en vertical la barra va abajo (la lateral le quitaría ancho al mapa)
         if (premium) sideDock = false;
@@ -4950,14 +4951,14 @@ public class Main extends Activity {
         {"carplay", "CarPlay", "phone_iphone"}, {"web", "Navegador web", "public"}, {"files", "Archivos", "folder"},
         {"nav_home", "Ir a Casa", "location_on"}, {"nav_work", "Ir a Trabajo", "directions_car"},
         {"obd", "Vehículo (OBD-II)", "car_repair"}, {"phone", "Celular", "phone_android"},
-        {"flow", "Flujo de energía", "electric_bolt"}, {"trips", "Viajes", "speed"},   // solo se ofrecen en pantallas Microntek / HCT (ver fnRows)
+        {"flow", "Carro en vivo", "electric_bolt"}, {"trips", "Viajes", "speed"},   // solo con el diseño nuevo o en pantallas Microntek / HCT (ver fnRows)
         {"settings", "Ajustes", "settings"}, {"strada", "Ajustes de StradaOS", "settings"}, {"apps", "Apps", "apps"},
     };
 
     /** Las funciones para elegir en una lista. Los dos ajustes, uno junto al otro y sin confundirse (2.57). */
     private static List<String[]> fnRows() {
         List<String[]> l = new ArrayList<String[]>();
-        for (String[] f : DOCK_FNS) if (!"flow".equals(f[0]) && !"trips".equals(f[0]) || Mtc.seen()) l.add("settings".equals(f[0]) ? new String[]{"fn:settings", "Ajustes de la pantalla (Android)", "tune"} : new String[]{"fn:" + f[0], f[1], f[2]});
+        for (String[] f : DOCK_FNS) if (!"flow".equals(f[0]) && !"trips".equals(f[0]) || Mtc.seen() || anyCar) l.add("settings".equals(f[0]) ? new String[]{"fn:settings", "Ajustes de la pantalla (Android)", "tune"} : new String[]{"fn:" + f[0], f[1], f[2]});
         return l;
     }
 
@@ -17779,6 +17780,13 @@ public class Main extends Activity {
 
     /** Solo con la opción activada. */
     private void startMtc() {
+        openMtc();
+        if (!carUi()) return;
+        floatFirst();
+        startTrips();
+    }
+
+    private void openMtc() {
         Mtc.detect(this);
         if (mtc != null || !mtcOn() || !prefs.getBoolean("mtc_data", false)) return;
         try {
@@ -17789,12 +17797,10 @@ public class Main extends Activity {
                     lightsWas = mtc.car.lights;
                     if (themeUses("lights")) { h.removeCallbacks(themeRecheck); h.postDelayed(themeRecheck, 1200); }
                 }
-                if (root != null && root.getWidth() > 0 && prefs.getBoolean("mtc_climapop", true)) ClimaView.prepare(Main.this, climaScale(), Wheel.of(prefs.getString("mtc_wheel", "")));     // que esté listo antes de que lo cambien
+                if (root != null && root.getWidth() > 0 && prefs.getBoolean("mtc_climapop", true)) ClimaView.prepare(Main.this, climaScale(), Wheel.of(brand()));     // que esté listo antes de que lo cambien
                 if (mtc != null && mtc.car.climaNews) { mtc.car.climaNews = false; showClima(); }
             } });
             mtc.start();
-            floatFirst();
-            if (Mtc.known(mtc.type)) startTrips();
         } catch (Throwable e) { Guard.log("Microntek CAN: " + e); mtc = null; }
     }
 
@@ -17807,12 +17813,75 @@ public class Main extends Activity {
         updateCarData();
     }
 
-    // ── Inicio «Todo sobre el mapa» (ver Floating): solo horizontal ancho, con los datos del carro ──
+    // ── Qué carro es (ver Vehicle): los datos que haya, de la caja CAN, del escáner OBD o solo del GPS ──
+    /** Esta bifurcación: el diseño nuevo en cualquier carro, también sin una caja CAN que se sepa leer. */
+    private static boolean anyCar;
+    /** Ancho de la pantalla, en altos, desde el que cabe todo sobre el mapa. */
+    private static final float WIDE = 2.2f;
+    /** Lo que se sabe de un carro sin caja CAN conocida: nada más que la distancia, el consumo y las luces. */
+    private final Mtc.Car plainCar = new Mtc.Car();
+    private final Meter meter = new Meter();
+
+    /** ¿Hay una caja CAN que se sabe leer? */
+    private boolean mapped() { return mtc != null && mtc.reads; }
+    private boolean carUi() { return anyCar || mapped(); }
+    private Mtc.Car car() { return mapped() ? mtc.car : plainCar; }
+
+    private boolean hybrid() { return Vehicle.hybrid(prefs.getInt("car_power", Vehicle.AUTO), prefs.getBoolean("car_hybrid_seen", false)); }
+    /** El reparto entre motor y batería se estima con la aguja del consumo, que solo manda la caja CAN. */
+    private boolean split() { return hybrid() && mapped(); }
+
+    private String brand() { return Vehicle.brand(prefs.getString("car_vin_brand", null), Mtc.detect(this) ? Mtc.canType(this) : -1); }
+
+    private boolean floatWanted() { return prefs.getBoolean("home_float", true) && (mapped() ? flowInCard() : anyCar); }
+
+    private boolean wideScreen() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return !premium && m.widthPixels >= m.heightPixels * WIDE;
+    }
+
+    /** Lo que dice el escáner OBD del carro: se recuerda, para no esperarlo en cada arranque. El VIN no se guarda. */
+    private void learnCar(float kmh) {
+        if (!obdOn() || "demo".equals(prefs.getString("obd_addr", "demo"))) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!prefs.getBoolean("car_hybrid_seen", false)) {
+            byte[] f;
+            synchronized (Obd.extra) { f = Obd.extra.get(0x51); }
+            float pack = Obd.HYBRID.has() && now - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1;
+            if (Vehicle.hybridData(f == null || f.length == 0 ? -1 : f[0] & 0xFF, pack)) prefs.edit().putBoolean("car_hybrid_seen", true).apply();
+        }
+        String b = Vehicle.vinBrand(Obd.vin);
+        if (b == null || b.equals(prefs.getString("car_vin_brand", null)) || kmh >= 1) return;     // rearmar el inicio, solo parado
+        String was = brand();
+        prefs.edit().putString("car_vin_brand", b).apply();
+        if (!was.equals(brand()) && floatHome && settingsView == null) rebuild();
+    }
+
+    private boolean askedPower;
+
+    /**
+     * La caja CAN no dice si el carro es híbrido: se pregunta una vez, parado y con el inicio a la vista. Si el carro se
+     * mueve, la pregunta se quita sola y vuelve otro día.
+     */
+    private void askPower(float kmh) {
+        if (powerAsk != null) { if (kmh >= 5) { powerAsk.dismiss(); powerAsk = null; } return; }
+        if (askedPower || !anyCar || !mapped() || !(kmh < 1) || prefs.contains("car_power") || prefs.getBoolean("car_hybrid_seen", false)) return;
+        if (!resumed || !hasWindowFocus() || !prefs.getBoolean("setup_done", false) || welcome != null || settingsView != null || arrivalView != null || navSearch != null || flow != null || tripsView != null || Nav.active != null) return;
+        askedPower = true;
+        powerAsk = new TB(this, dlg()).setTitle("¿Tu carro es híbrido?").setMessage("El carro no lo dice. Si lo es, se dibuja cuándo trabajan la batería y el motor. Se cambia en Ajustes → Tu vehículo")
+            .setPositiveButton("Sí, híbrido", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putInt("car_power", Vehicle.HYBRID).apply(); } })
+            .setNegativeButton("No, solo gasolina", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putInt("car_power", Vehicle.GAS).apply(); } }).show();
+        powerAsk.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface d) { powerAsk = null; } });
+    }
+
+    private android.app.AlertDialog powerAsk;
+
+    // ── Inicio «Todo sobre el mapa» (ver Floating): solo horizontal ancho, con los datos del carro que haya ──
     private boolean floatHome;
     private FrameLayout floatMedia;
     private CarView car3d;
     private Floating.Seat seatL, seatR;
-    /** Colores del Accord 2018-2022 para el carro en 3D. */
+    /** Colores del carro en 3D. */
     private static final float[][] CAR_RGB = {{0.335f, 0.345f, 0.362f}, {0.80f, 0.81f, 0.82f}, {0.050f, 0.054f, 0.062f}, {0.56f, 0.575f, 0.59f}, {0.50f, 0.035f, 0.055f}, {0.055f, 0.13f, 0.30f}};
     private Floating.Veil floatVeil;
     private Floating.Wave floatWave;
@@ -17829,7 +17898,7 @@ public class Main extends Activity {
     private long googleAsked;
 
     /** ¿Guía StradaOS? Con el inicio sobre el mapa siempre puede, aunque el botón del mapa abra otra app. */
-    private boolean navInside() { return "internal".equals(prefs.getString("nav_app", null)) || flowInCard() && prefs.getBoolean("home_float", true); }
+    private boolean navInside() { return "internal".equals(prefs.getString("nav_app", null)) || floatWanted() && (mapped() || wideScreen()); }
 
     private void buildFloatNav() {
         if (micIc == null) { micIc = FloatNav.micIcon(); glassIc = FloatNav.glassIcon(); }
@@ -18029,6 +18098,7 @@ public class Main extends Activity {
 
         car3d = null;
         if (SDK >= 21 && prefs.getBoolean("car_3d", true)) {
+            CarView.brand = brand();
             car3d = new CarView(this);
             int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
             car3d.color(CAR_RGB[cc][0], CAR_RGB[cc][1], CAR_RGB[cc][2]);
@@ -18151,7 +18221,7 @@ public class Main extends Activity {
     /** La temperatura elegida en cada lado: solo se muestra, StradaOS no maneja el clima. */
     private void updateFloatTemps() {
         if (!floatHome || floatTl == null) return;
-        Mtc.Car c = mtc == null ? null : mtc.car;
+        Mtc.Car c = car();
         boolean on = c != null && c.clima == 1 && c.tempL >= 0;
         floatTl.setText(on ? ClimaView.temp(c.tempL) : "");
         if (on && floatTl.getCompoundDrawables()[0] == null) {
@@ -18219,8 +18289,9 @@ public class Main extends Activity {
 
     /** La primera vez: mapa inclinado y según tu dirección, y claro u oscuro según las luces del carro. */
     private void floatFirst() {
-        if (prefs.getBoolean("home_float_init", false) || !Mtc.known(mtc.type)) return;
-        SharedPreferences.Editor e = prefs.edit().putBoolean("home_float_init", true).putString("theme", "lights");
+        if (prefs.getBoolean("home_float_init", false) || !floatWanted() || !mapped() && !wideScreen()) return;
+        SharedPreferences.Editor e = prefs.edit().putBoolean("home_float_init", true);
+        if (mapped()) e.putString("theme", "lights");
         if (!prefs.contains("map_tilt")) { e.putBoolean("map_tilt", true); LiveMapView.tilt3d = true; }
         if (!prefs.contains("map_heading")) { e.putBoolean("map_heading", true); LiveMapView.headingUp = true; }
         e.apply();
@@ -18236,7 +18307,7 @@ public class Main extends Activity {
         if (!resumed || root == null || root.getWidth() == 0 || !prefs.getBoolean("mtc_climapop", true)) return;
         if (climaPop == null || climaPop.getParent() != root) {
             float k = climaScale();
-            climaPop = new ClimaView(this, k, Wheel.of(prefs.getString("mtc_wheel", "")), new ClimaView.Host() { public void gone() { if (climaPop != null) { root.removeView(climaPop); climaPop = null; } } });
+            climaPop = new ClimaView(this, k, Wheel.of(brand()), new ClimaView.Host() { public void gone() { if (climaPop != null) { root.removeView(climaPop); climaPop = null; } } });
             root.addView(climaPop, new FrameLayout.LayoutParams(ClimaView.widthPx(k), ClimaView.heightPx(k), Gravity.CENTER));
         }
         climaPop.show(mtc.car);
@@ -18247,7 +18318,7 @@ public class Main extends Activity {
     /** El flujo de energía en la tarjeta del vehículo, en vez de la foto. */
     private FlowView cardFlow;
 
-    private boolean flowInCard() { return mtc != null && Mtc.known(mtc.type) && prefs.getBoolean("mtc_card", true); }
+    private boolean flowInCard() { return mapped() && prefs.getBoolean("mtc_card", true); }
 
     private View newCardFlow() {
         cardFlow = new FlowView(this, true);
@@ -18261,20 +18332,21 @@ public class Main extends Activity {
 
     /** Luces, puertas, reversa y hacia dónde van las ruedas. */
     private void outside(FlowView v) {
-        Mtc.Car c = mtc == null ? null : mtc.car;
-        if (c != null) v.outside(c.lights, c.high, c.reverse, c.doors, wheels, turn.curve());
-        if (c != null && v == cardFlow && car3d != null) car3d.set(c.doors, c.lights, !LIGHT, c.turn);
-        if (c != null) v.turnSignal(c.turn);
+        Mtc.Car c = car();
+        v.outside(c.lights, c.high, c.reverse, c.doors, wheels, turn.curve());
+        if (v == cardFlow && car3d != null) car3d.set(c.doors, c.lights, !LIGHT, c.turn);
+        v.turnSignal(c.turn);
     }
 
     /** Carga de la batería híbrida según el escáner OBD; -1 si no hay escáner o el dato es viejo. */
-    private float hybridLevel() { return obdOn() && Obd.HYBRID.has() && SystemClock.elapsedRealtime() - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1; }
+    private float hybridLevel() { return hybrid() && obdOn() && Obd.HYBRID.has() && SystemClock.elapsedRealtime() - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1; }
 
     private void showCardFlow(Mtc.Car c, int st, float kmh) {
         String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.reverse ? "Reversa" : Flow.title(st);
         Units.load(prefs);
         cardFlow.number(0, Float.isNaN(kmh) ? "--" : I18n.integer(Math.round(useMph() ? kmh / 1.609344f : kmh)), useMph() ? "mph" : "km/h");
         cardFlow.number(1, Double.isNaN(c.range) ? "" : I18n.integer(Math.round(Units.to("km", (float) c.range))) + " " + Units.unit("km"), Double.isNaN(c.range) ? "" : I18n.t("Autonomía"));
+        cardFlow.hybrid(hybrid());
         cardFlow.level(hybridLevel());
         // la señal dice lo que dice la de la calle: en Canadá, km/h aunque el velocímetro esté en millas
         boolean mph = useMph(), posted = RoadInfo.metric;
@@ -18363,14 +18435,19 @@ public class Main extends Activity {
 
     private final Runnable tripTick = new Runnable() { public void run() {
         h.postDelayed(this, 100);
-        if (mtc == null || trips == null) return;
+        if (trips == null) return;
         try {
             long real = SystemClock.elapsedRealtime(), wall = System.currentTimeMillis();
             float kmh = currentKmh();
             // tripGps pide lecturas más seguidas que el resto de StradaOS: si la pantalla las da, van primero
             if (!testKmhOn && tripFixAt > 0 && real - tripFixAt < 5000 && (Float.isNaN(kmh) || tripFixAt > lastFix && !(Obd.SPEED.has() && real - Obd.SPEED.at < 5000))) kmh = tripKmh;
-            Mtc.Car c = mtc.car;
-            int st = flowNow.tick(real, kmh, c.eco, motionHas ? motion.accel(real) : Float.NaN);
+            final boolean mapped = mapped(), split = split();
+            Mtc.Car c = car();
+            if (!mapped) {
+                meter.tick(real, kmh, obdOn() && Obd.FUEL_H.has() && real - Obd.FUEL_H.at < 5000 ? Obd.FUEL_H.value : Float.NaN);
+                c.trip = meter.trip; c.avg = meter.avg; c.lights = fytLights();
+            }
+            int st = split ? flowNow.tick(real, kmh, c.eco, motionHas ? motion.accel(real) : Float.NaN) : flowNow.plain(kmh, c.eco, !hybrid());
             wheels = turn.tick(real, kmh / 1.609344f, c.reverse, c.wheel, motionHas ? motion.side(real) : Float.NaN);
             doorTick(real, c.doors, kmh);
             if (cardFlow != null && cardFlow.isShown()) showCardFlow(c, st, kmh);
@@ -18381,9 +18458,10 @@ public class Main extends Activity {
                 if (rec.over(real)) recStop();
             }
             if (++tripN % 3 != 0) return;       // lo demás, unas 3 veces por segundo
+            if (tripN % 30 == 0) { learnCar(kmh); askPower(kmh); }
             // sin una hora confiable (la pantalla recién encendida, antes del GPS o de internet) no se abren recorridos
             if (wall < 1735689600000L) return;
-            trips.tick(SystemClock.uptimeMillis(), wall, kmh, st, c.frames > 0 && !Double.isNaN(c.trip), c.trip, c.avg, c.range);
+            trips.tick(SystemClock.uptimeMillis(), wall, kmh, Flow.forTrips(st, split), !mapped || c.frames > 0 && !Double.isNaN(c.trip), c.trip, c.avg, c.range);
             placeTick(wall, real, kmh, st);
             if (trips.refueled) {
                 trips.refueled = false;
@@ -18445,7 +18523,11 @@ public class Main extends Activity {
         return "24".equals(f) || "auto".equals(f) && android.text.format.DateFormat.is24HourFormat(this);
     }
 
+    private boolean tripsOn;
+
     private void startTrips() {
+        if (tripsOn) return;
+        tripsOn = true;
         if (trips == null) {
             tripDb = new TripDb(this);
             trips = tripDb.load();
@@ -18735,6 +18817,7 @@ public class Main extends Activity {
         closeYear();
         Units.load(prefs);
         int cc = Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)));
+        CarView.brand = brand();
         yearView = new YearView(this, y, way, System.currentTimeMillis(), CAR_RGB[cc], RED, new YearView.Host() { public void close() { closeYear(); } });
         root.addView(yearView, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -18747,6 +18830,7 @@ public class Main extends Activity {
     }
 
     private void stopTrips() {
+        tripsOn = false;
         recStop();
         h.removeCallbacks(tripTick);
         try { lm.removeUpdates(tripGps); } catch (Throwable ignored) { }
@@ -18784,7 +18868,7 @@ public class Main extends Activity {
     private FlowPanel flow;
 
     private void openFlow() {
-        if (mtc == null || !Mtc.known(mtc.type)) {
+        if (!carUi()) {
             settingsSub = null;
             showSettings(C_VEHICLE);
             toast("Enciende «Datos del carro» en Equipo");
@@ -18796,7 +18880,9 @@ public class Main extends Activity {
         Units.load(prefs);
         flow = new FlowPanel(this, uiS > 0 ? uiS : s, new FlowPanel.Source() {
             public float kmh() { return currentKmh(); }
-            public Mtc.Car car() { return mtc == null ? null : mtc.car; }
+            public Mtc.Car car() { return Main.this.car(); }
+            public boolean hybrid() { return Main.this.hybrid(); }
+            public boolean split() { return Main.this.split(); }
             public int state() { return flowNow.state(); }
             public boolean feels() { return motionHas && motion.ready(); }
             public Trips trips() { return trips; }
@@ -18848,30 +18934,55 @@ public class Main extends Activity {
         toggle(eq, "Datos del carro", "Elige qué datos del carro se ven arriba, junto al Wi-Fi",
             prefs.getBoolean("mtc_data", false), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("mtc_data", i == 1).apply();
-                if (i == 1) startMtc(); else stopMtc();
+                stopMtc(); startMtc();
                 rebuild(); showSettings(settingsCat);
             }});
         if (mtc == null) return;
         if (!Mtc.known(mtc.type)) {
             row(eq, "Lectura actual", "StradaOS todavía no sabe leer esta caja CAN",
                 mtc.type < 0 ? I18n.t("Sin datos") : "CAN " + mtc.type, null);
-            return;
+            if (mtc.type >= 0) toggle(eq, "Probar con esta caja (sin comprobar)", "La lee como la 21, la única conocida. Puede mostrar puertas o datos equivocados: si no coinciden, apágalo", prefs.getBoolean(Mtc.TRY, false), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean(Mtc.TRY, i == 1).apply(); stopMtc(); startMtc(); rebuild(); showSettings(settingsCat);
+            }});
+            if (!mtc.reads) return;
         }
         mtcToggle(eq, "Autonomía", "Lo que calcula el carro con el combustible que queda", "mtc_range", true);
         mtcToggle(eq, "Consumo promedio", "El del viaje A, igual al del tablero", "mtc_avg", true);
         mtcToggle(eq, "Viaje A", "La distancia del viaje A del tablero", "mtc_trip", false);
         mtcToggle(eq, "Climatización", "Si el A/C está encendido y el nivel del ventilador", "mtc_clima", false);
-        toggle(eq, "Todo sobre el mapa", "El mapa llena el inicio; el carro y la música flotan encima, sin cuadros", prefs.getBoolean("home_float", true), new IntCb() { public void on(int i) {
-            prefs.edit().putBoolean("home_float", i == 1).apply(); rebuild(); showSettings(settingsCat);
-        }});
-        if (floatHome) {
-            toggle(eq, "Carro en 3D al abrir una puerta", "Gira hacia el lado de la puerta y la abre", prefs.getBoolean("car_3d", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("car_3d", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
-            segmented(eq, "Color del carro en 3D", "Colores del Accord 2018 a 2022", new String[]{"Gris", "Blanco", "Negro", "Plata", "Rojo", "Azul"}, prefs.getInt("car_color", 0), new IntCb() { public void on(int i) { prefs.edit().putInt("car_color", i).apply(); rebuild(); } });
-        }
         toggle(eq, "Flujo de energía en la tarjeta del vehículo", "El carro en vivo con la velocidad, en vez de la foto. Tócalo para verlo grande", prefs.getBoolean("mtc_card", true), new IntCb() { public void on(int i) {
             prefs.edit().putBoolean("mtc_card", i == 1).apply(); rebuild(); showSettings(settingsCat);
         }});
         mtcToggle(eq, "Resumen al llegar", "Al abrir tu puerta después de manejar: distancia, consumo, tiempo y cuánto anduvo la batería", "mtc_arrival", true);
+        segmented(eq, "¿Alcanza la gasolina?", "Al elegir una ruta avisa si al llegar quedaría menos de esto", new String[]{"No revisar", "20 mi", "30 mi", "50 mi"}, prefs.getInt("fuel_margin", 2), new IntCb() { public void on(int i) { prefs.edit().putInt("fuel_margin", i).apply(); showSettings(settingsCat); }});
+        mtcToggle(eq, "Puerta abierta al andar", "El carro muestra cuál es; pasa a rojo a más de 10 mph", "door_warn", true);
+        if (prefs.getBoolean("door_warn", true)) mtcToggle(eq, "Sonido de puerta abierta", "Un aviso al empezar y repetido si vas rápido", "door_sound", true);
+        mtcToggle(eq, "Aviso al cambiar el clima", "Una animación con la temperatura, el ventilador, el A/C y por dónde sale el aire", "mtc_climapop", true);
+        String now = mtcText(true);
+        toggle(eq, "Grabar un recorrido", "Para ajustar la animación: guarda en Descargas el consumo, la velocidad y los sensores. Nunca el lugar. Se para solo a la hora", rec != null, new IntCb() { public void on(int i) {
+            if (i == 1) { DriveLog d = new DriveLog(); if (d.open(Main.this, SystemClock.elapsedRealtime())) { rec = d; recCan = null; } else toast("No se pudo crear el archivo"); }
+            else recStop();
+            showSettings(settingsCat);
+        }});
+        row(eq, "Señales del carro", "En vivo: luces, reversa, volante, puertas y clima, para comprobar qué significa cada una", null, new Runnable() { public void run() { watchSignals(); } });
+        row(eq, "Lectura actual", "La caja CAN manda los datos cuando cambian: pueden tardar hasta que el carro se mueva",
+            now.length() > 0 ? now : I18n.t("Esperando datos"), new Runnable() { public void run() { showSettings(settingsCat); } });
+    }
+
+    /** Ajustes → Tu vehículo: lo que no depende de la caja CAN. */
+    private void carSettings(LinearLayout eq) {
+        segmented(eq, "Motor del carro", prefs.getBoolean("car_hybrid_seen", false) ? "El escáner OBD dice que es híbrido" : "Auto: híbrido solo si el escáner OBD lo dice; si no, gasolina",
+            new String[]{"Auto", "Híbrido", "Solo gasolina"}, prefs.getInt("car_power", Vehicle.AUTO), new IntCb() { public void on(int i) { prefs.edit().putInt("car_power", i).apply(); showSettings(settingsCat); }});
+        toggle(eq, "Todo sobre el mapa", "El mapa llena el inicio; el carro y la música flotan encima, sin cuadros. En pantallas anchas", prefs.getBoolean("home_float", true), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean("home_float", i == 1).apply(); rebuild(); showSettings(settingsCat);
+        }});
+        if (floatHome) {
+            if (mapped()) toggle(eq, "Carro en 3D al abrir una puerta", "Gira hacia el lado de la puerta y la abre", prefs.getBoolean("car_3d", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("car_3d", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
+            segmented(eq, "Color del carro en 3D", "El del dibujo", new String[]{"Gris", "Blanco", "Negro", "Plata", "Rojo", "Azul"}, prefs.getInt("car_color", 0), new IntCb() { public void on(int i) { prefs.edit().putInt("car_color", i).apply(); rebuild(); } });
+        }
+        row(eq, "Carro en vivo", "Lo que mueve las ruedas, en grande. También con un botón de la barra", null,
+            new Runnable() { public void run() { openFlow(); } });
+        row(eq, "Viajes", "Este recorrido, desde la recarga, viajes A y B, el mes y todo", null, new Runnable() { public void run() { openTrips(); } });
         mtcToggle(eq, "Guardar tus rutas", "Para volver a ver un recorrido desde el resumen o en Viajes. Se quedan en esta pantalla", "trip_routes", true);
         if (prefs.getBoolean("trip_routes", true))
             segmented(eq, "Guardar las rutas por", "Después se borran solas", new String[]{"30 días", "90 días", "1 año"}, prefs.getInt("trip_keep", 1), new IntCb() { public void on(int i) { prefs.edit().putInt("trip_keep", i).apply(); pruneTracks(); showSettings(settingsCat); }});
@@ -18883,29 +18994,10 @@ public class Main extends Activity {
                 toast("Borrado");
             }}).setNegativeButton("Cancelar", null).show();
         }});
-        segmented(eq, "¿Alcanza la gasolina?", "Al elegir una ruta avisa si al llegar quedaría menos de esto", new String[]{"No revisar", "20 mi", "30 mi", "50 mi"}, prefs.getInt("fuel_margin", 2), new IntCb() { public void on(int i) { prefs.edit().putInt("fuel_margin", i).apply(); showSettings(settingsCat); }});
-        mtcToggle(eq, "Puerta abierta al andar", "El carro muestra cuál es; pasa a rojo a más de 10 mph", "door_warn", true);
-        if (prefs.getBoolean("door_warn", true)) mtcToggle(eq, "Sonido de puerta abierta", "Un aviso al empezar y repetido si vas rápido", "door_sound", true);
-        mtcToggle(eq, "Aviso al cambiar el clima", "Una animación con la temperatura, el ventilador, el A/C y por dónde sale el aire", "mtc_climapop", true);
-        if (prefs.getBoolean("mtc_climapop", true))
-            if (Wheel.ALL.length > 1) choice(eq, "Volante", "El que se ve en la animación del clima", Wheel.names(), Wheel.index(prefs.getString("mtc_wheel", "")), new IntCb() { public void on(int i) {
-                prefs.edit().putString("mtc_wheel", Wheel.ALL[i].id).apply(); showSettings(settingsCat);
-            }});
-        row(eq, "Flujo de energía", "Para híbridos: el motor, la batería y las ruedas en vivo. También con un botón de la barra", null,
-            new Runnable() { public void run() { openFlow(); } });
-        row(eq, "Viajes", "Este recorrido, desde la recarga, viajes A y B, el mes y todo", null, new Runnable() { public void run() { openTrips(); } });
-        String now = mtcText(true);
-        row(eq, "Sensor de movimiento", "Hace que el flujo de energía reaccione antes. Aprende solo en un par de minutos andando",
-            I18n.t(!motionHas ? "No tiene" : motion.ready() ? "En uso" : "Aprendiendo") + (motionHas ? " · " + Math.round(motion.fit() * 100) + " % · " + motion.samples() : ""),
-            new Runnable() { public void run() { showSettings(settingsCat); } });
-        toggle(eq, "Grabar un recorrido", "Para ajustar la animación: guarda en Descargas el consumo, la velocidad y los sensores. Nunca el lugar. Se para solo a la hora", rec != null, new IntCb() { public void on(int i) {
-            if (i == 1) { DriveLog d = new DriveLog(); if (d.open(Main.this, SystemClock.elapsedRealtime())) { rec = d; recCan = null; } else toast("No se pudo crear el archivo"); }
-            else recStop();
-            showSettings(settingsCat);
-        }});
-        row(eq, "Señales del carro", "En vivo: luces, reversa, volante, puertas y clima, para comprobar qué significa cada una", null, new Runnable() { public void run() { watchSignals(); } });
-        row(eq, "Lectura actual", "La caja CAN manda los datos cuando cambian: pueden tardar hasta que el carro se mueva",
-            now.length() > 0 ? now : I18n.t("Esperando datos"), new Runnable() { public void run() { showSettings(settingsCat); } });
+        if (split())
+            row(eq, "Sensor de movimiento", "Hace que el flujo de energía reaccione antes. Aprende solo en un par de minutos andando",
+                I18n.t(!motionHas ? "No tiene" : motion.ready() ? "En uso" : "Aprendiendo") + (motionHas ? " · " + Math.round(motion.fit() * 100) + " % · " + motion.samples() : ""),
+                new Runnable() { public void run() { showSettings(settingsCat); } });
     }
 
     private void watchSignals() {
@@ -18934,7 +19026,7 @@ public class Main extends Activity {
     private void addCarData(LinearLayout bar) {
         carDataTv = tv("", 15, TEXT, true);
         carDataTv.setPadding(0, 0, (int) (12 * s), 0);
-        carDataTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (mtc != null) openFlow(); } });
+        carDataTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (mtc != null || anyCar) openFlow(); } });
         bar.addView(carDataTv);
         updateCarData();
     }
@@ -20147,6 +20239,7 @@ public class Main extends Activity {
                 applyThemeNow(); applyAccent(); rebuild(); showSettings(settingsCat);   // «Sistema» pasa a seguir (o no) las luces
             }});
         if (mtcOn()) mtcSettings(eq);
+        if (carUi()) carSettings(section(body, "Tu carro"));
         if (fytOn()) {
             toggle(eq, "Datos del carro", "Elige qué datos del carro se ven arriba, junto al Wi-Fi",
                 prefs.getBoolean("fyt_data", false), new IntCb() { public void on(int i) {
@@ -20250,7 +20343,7 @@ public class Main extends Activity {
     private void catLook(LinearLayout body) {
         LinearLayout c = section(body, "Tema");
         String t = prefs.getString("theme", "dark");
-        final boolean byLights = mtc != null && Mtc.known(mtc.type);
+        final boolean byLights = mapped();
         final String[] themes = byLights ? new String[]{"dark", "light", "auto", "system", "lights"} : new String[]{"dark", "light", "auto", "system"};
         final boolean fy = fytOn();
         segmented(c, "Modo", byLights ? "Luces: oscuro con las luces del carro encendidas, claro con ellas apagadas" : fy ? "Auto: por horario. Sistema: sigue las luces del carro (pantalla FYT)"
@@ -21677,7 +21770,7 @@ public class Main extends Activity {
                     prefs.edit().putBoolean("boot_play", i == 1).apply(); showSettings(settingsCat);
                 }});
         // 2.38 (#80, #48): bienvenida con el logo y saludo por voz; al activarla la voz viene encendida y se muestra una vez
-        final boolean wOn = welcomeWanted(), wCar = SDK >= 21 && Mtc.known(Mtc.canType(this));
+        final boolean wOn = welcomeWanted(), wCar = carHello();
         toggle(hm, "Bienvenida al encender", wCar && prefs.getBoolean("welcome_car", true) ? "Tu carro prende las luces, te saluda y va a su sitio (unos 6 segundos). Tócala para saltarla" : "Una luz pasa detrás del logo y del nombre, todo se ilumina y te saluda (unos 7 segundos). Tócala para saltarla",
             wOn, new IntCb() { public void on(int i) {
                 SharedPreferences.Editor e = prefs.edit().putBoolean("welcome_on", i == 1);
@@ -21998,11 +22091,13 @@ public class Main extends Activity {
     }
 
     /** Con los datos del carro (Microntek) viene encendida, sin voz; en las demás pantallas, solo si se elige. */
-    private boolean welcomeWanted() { return prefs.getBoolean("welcome_on", SDK >= 21 && Mtc.known(Mtc.canType(this))); }
+    private boolean welcomeWanted() { return prefs.getBoolean("welcome_on", carHello()); }
 
     private boolean welcomeVoiceOn() { return prefs.getBoolean("welcome_voice", prefs.contains("welcome_on")); }
 
-    private boolean welcomeCar() { return SDK >= 21 && Mtc.known(Mtc.canType(this)) && prefs.getBoolean("welcome_car", true); }
+    private boolean welcomeCar() { return carHello() && prefs.getBoolean("welcome_car", true); }
+
+    private boolean carHello() { return SDK >= 21 && (anyCar || Mtc.known(Mtc.canType(this))); }
 
     private void homeVisible(boolean yes) {
         int v = yes ? View.VISIBLE : View.INVISIBLE;
@@ -22025,6 +22120,7 @@ public class Main extends Activity {
         }
         final Welcome.Voice say = v;
         final CarWelcome[] w = new CarWelcome[1];
+        CarView.brand = brand();
         w[0] = new CarWelcome(this, g, CAR_RGB[Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)))], v, new CarWelcome.Host() {
             public String facts() {
                 StringBuilder b = new StringBuilder();
@@ -22280,9 +22376,9 @@ public class Main extends Activity {
         logo.setImageBitmap(asset("logo.png"));
         r.addView(logo, 0, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
-        final boolean accord = Updates.accord(this);
-        if (accord) row(c, "Versión no oficial para el Accord Hybrid", "Hecha a partir de StradaOS, sin relación con su autor ni con Honda", null,
-            new Runnable() { public void run() { linkDialog("StradaOS Accord", "Descargas, guía y código de esta versión:", Updates.ACCORD_URL); } });
+        final boolean fork = Updates.fork(this);
+        if (fork) row(c, "Versión no oficial, para cualquier carro", "Hecha a partir de StradaOS, sin relación con su autor ni con ninguna marca de carros", null,
+            new Runnable() { public void run() { linkDialog("StradaOS Car", "Descargas, guía y código de esta versión:", Updates.FORK_URL); } });
         // 2.41: descarga oficial (por la página falsa stradaos.com)
         if (Canal.PLAY) row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde Google Play, GitHub o nuestra página", null,
             new Runnable() { public void run() { linkDialog("Descarga oficial", "Las únicas fuentes oficiales de StradaOS son Google Play, GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página. Esta es StradaOS en Google Play:", Updates.PLAY_URL); } });
@@ -22298,9 +22394,9 @@ public class Main extends Activity {
         if (Canal.PLAY) {   // las actualizaciones las entrega Google Play
             row(u, "Instalado desde Google Play", "Las actualizaciones llegan por esa app", null, null);
             row(u, "Canal de actualizaciones", null, "Google Play", null);
-        } else if (accord) {
-            row(u, "Buscar actualizaciones", Updates.ACCORD_URL.replace("https://", ""), null,
-                new Runnable() { public void run() { linkDialog("Buscar actualizaciones", "Instala la nueva encima de esta: tus datos se quedan.", Updates.ACCORD_URL + "#download"); } });
+        } else if (fork) {
+            row(u, "Buscar actualizaciones", Updates.FORK_URL.replace("https://", ""), null,
+                new Runnable() { public void run() { linkDialog("Buscar actualizaciones", "Instala la nueva encima de esta: tus datos se quedan.", Updates.FORK_URL + "#download"); } });
         } else {
         final boolean fd = Updates.fromFdroid(this);
         if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);
@@ -22331,11 +22427,11 @@ public class Main extends Activity {
         if (!Canal.PLAY) row(k, "Donar", "Si StradaOS revivió tu pantalla, invítame un café", "☕",
             new Runnable() { public void run() { linkDialog("Apoya el proyecto ☕", "StradaOS es gratis. Las donaciones ayudan a mantenerlo y a probarlo en más pantallas.", Updates.donateUrl(Main.this)); } });
         row(k, "Reportar un problema o sugerir algo", "Crea un «issue» en GitHub (adjunta el diagnóstico)", null,
-            new Runnable() { public void run() { linkDialog("Reportar un problema", "Cuenta tu modelo de pantalla y su versión de Android. Puedes adjuntar la carpeta StradaDiag (Sistema → Exportar diagnóstico).", accord ? Updates.ACCORD_URL : Updates.ISSUES_URL); } });
-        final String src = accord ? Updates.ACCORD_URL : Updates.REPO_URL;
+            new Runnable() { public void run() { linkDialog("Reportar un problema", "Cuenta tu modelo de pantalla y su versión de Android. Puedes adjuntar la carpeta StradaDiag (Sistema → Exportar diagnóstico).", fork ? Updates.FORK_URL : Updates.ISSUES_URL); } });
+        final String src = fork ? Updates.FORK_URL : Updates.REPO_URL;
         row(k, "Código fuente", src.replace("https://", ""), null,
             new Runnable() { public void run() { linkDialog("Código fuente", "Licencia GPL-3.0", src); } });
-        if (accord) row(k, "Proyecto original", Updates.REPO_URL.replace("https://", ""), null,
+        if (fork) row(k, "Proyecto original", Updates.REPO_URL.replace("https://", ""), null,
             new Runnable() { public void run() { linkDialog("Proyecto original", "Licencia GPL-3.0", Updates.REPO_URL); } });
 
         LinearLayout l = section(body, "Créditos y licencias");
@@ -22362,7 +22458,7 @@ public class Main extends Activity {
         if (maintAlert()) return;
         long now = System.currentTimeMillis();
         boolean auto = prefs.getBoolean("auto_update", !Updates.fromFdroid(this));
-        if (getPackageName().endsWith(".debug") || Updates.accord(this)) auto = false;   // ni la versión de prueba ni la del Accord ofrecen actualizar a la normal
+        if (getPackageName().endsWith(".debug") || Updates.fork(this)) auto = false;   // ni la versión de prueba ni esta bifurcación ofrecen actualizar a la normal
         if (Canal.PLAY) auto = false;                            // en Play actualiza la tienda
         if (auto && now - prefs.getLong("upd_last", 0) > 20L * 3600 * 1000) { checkUpdates(false); return; }
         // recuadro tipo SimpMusic: tras 5 días de uso y 15 aperturas, y luego cada 45 días si eligió «Más tarde»

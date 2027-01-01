@@ -1,8 +1,8 @@
-# Testing version 13
+# Testing version 14
 
 For a car with Honda data, the only one mapped so far.
 
-25 minutes parked, then a normal drive. Version 13 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
+25 minutes parked, then a normal drive. Version 14 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
 
 > Park outside, never in a closed garage. Car ON, in Park, parking brake set.
 > **Touch the screen only while parked.** On the drive, everything records by itself.
@@ -14,6 +14,8 @@ For a car with Honda data, the only one mapped so far.
   - See: the map fills the screen, car and speed on top.
 - [ ] **Settings, Your vehicle, Head unit: Car data is on.** Open a door to wake it up.
   - See: the car on the home screen stops saying "Waiting for data".
+- [ ] **Answer "Is your car a hybrid?"** It asks once, parked, when GPS says you are still. Or set it in Settings, Your vehicle, Engine type.
+  - See: a hybrid shows the battery inside the car; a gas car does not.
 
 ## 2. Parked: the home screen
 

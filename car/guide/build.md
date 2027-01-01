@@ -26,7 +26,8 @@ The file is `app/build/outputs/apk/car/StradaOS-Car.apk`, unsigned. To sign it, 
 
 A build signed with your key does not install over a downloaded one: Android asks to uninstall that first, which erases its trips.
 
-`assembleDebug` makes the original's test version, with hooks for the tests. It is a separate app too.
+`assembleDebug` makes the original's test version, with hooks for the tests. It is a separate app too. Add `-PcarUi` to test this fork's
+layout with the same hooks: its package is `com.stradaos.launcher.car.debug`.
 
 | | This fork's build | Original's normal build |
 |---|---|---|
@@ -50,6 +51,7 @@ car/tests/run.sh
 | `ExtrasTest` | Door warning, fuel check, usual places, route files, year numbers |
 | `GoogleNavTest` | Reading Google Maps guidance |
 | `TurnTest` | Steering angle |
+| `VehicleTest` | Hybrid or gas, car maker, gas-only view, trips without a CAN box |
 | `AddressTest` | Typed addresses. By hand only: it needs a `.map` file, a latitude, a longitude and searches |
 
 `MtcTest` and the power flow and trip tests need recorded drives, which are private. See below.

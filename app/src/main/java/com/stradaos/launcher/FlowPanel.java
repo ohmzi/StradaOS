@@ -20,6 +20,9 @@ final class FlowPanel extends FrameLayout {
         Mtc.Car car();
         /** Estado de {@link Flow}, que se sigue también con esta pantalla cerrada. */
         int state();
+        /** ¿Es híbrido? y ¿se estima quién mueve las ruedas? (ver {@link Flow#plain}) */
+        boolean hybrid();
+        boolean split();
         /** ¿Se está usando el acelerómetro? (ver {@link Motion}) */
         boolean feels();
         Trips trips();
@@ -95,12 +98,14 @@ final class FlowPanel extends FrameLayout {
         Mtc.Car c = src.car();
         float kmh = src.kmh();
         int s = src.state();
-        view.texts(I18n.t(src.feels() ? "Estimado con el consumo, el GPS y el movimiento" : "Estimado con el consumo y el GPS"), chartLabel);
+        boolean split = src.split();
+        view.hybrid(src.hybrid());
+        view.texts(!split ? "" : I18n.t(src.feels() ? "Estimado con el consumo, el GPS y el movimiento" : "Estimado con el consumo y el GPS"), c != null && c.eco >= 0 || view.charted() ? chartLabel : "");
         if (c == null || c.eco < 0) bar = -1; else bar = bar < 0 ? c.eco : bar + (c.eco - bar) * 0.4f;
         String t = I18n.t(Flow.title(s));
         if (!t.equals(getContentDescription())) setContentDescription(t);
         num(0, Float.isNaN(kmh) ? null : I18n.integer(Math.round(Units.to("km/h", kmh))), Units.unit("km/h"));
-        num(1, c == null || Double.isNaN(c.range) ? null : I18n.integer(Math.round(Units.to("km", (float) c.range))), I18n.t("Autonomía") + " · " + Units.unit("km"));
+        num(1, c == null || Double.isNaN(c.range) ? "" : I18n.integer(Math.round(Units.to("km", (float) c.range))), c == null || Double.isNaN(c.range) ? "" : I18n.t("Autonomía") + " · " + Units.unit("km"));
         Trips tr = src.trips();
         Trips.Sum v = tr == null ? new Trips.Sum() : tr.view(shown, System.currentTimeMillis());
         view.group(I18n.t(Trips.NAMES[shown]), shown, Trips.VIEWS);
@@ -108,7 +113,7 @@ final class FlowPanel extends FrameLayout {
         num(2, d.substring(0, d.lastIndexOf(' ')), Units.unit("km"));
         num(3, a.substring(0, a.lastIndexOf(' ')), Units.unit("L/100 km"));
         src.outside(view);
-        view.set(s, t, I18n.t(Flow.detail(s)), kmh / 1.609344f, bar);
+        view.set(s, t, I18n.t(Flow.detail(s, split)), kmh / 1.609344f, bar);
     }
 
     private void num(int i, String v, String u) { view.number(i, v == null ? "—" : v, u); }

@@ -63,31 +63,32 @@ android {
         // Versión de prueba: se instala junto a la normal (otro paquete y otro nombre). En GitHub Actions se firma
         // con la misma llave que la normal para que cada prueba nueva se instale encima de la anterior.
         debug {
-            applicationIdSuffix '.debug'
+            // con -PcarUi, la de prueba de StradaOS Car: su diseño en cualquier carro, con las órdenes de prueba
+            applicationIdSuffix project.hasProperty('carUi') ? '.car.debug' : '.debug'
             versionNameSuffix '-prueba'
             manifestPlaceholders = [appLabel: play ? 'StradaOS Play Prueba' : 'StradaOS Prueba']
             if (ksPath) signingConfig signingConfigs.release
         }
     }
 
-    // StradaOS Accord: la versión pública de esta bifurcación. Otro paquete, para no chocar con la oficial ni con la de prueba.
+    // StradaOS Car: la versión pública de esta bifurcación. Otro paquete, para no chocar con la oficial ni con la de prueba.
     // Sin las opciones de prueba y con los temas de pago como en la normal. La llave llega por el entorno.
-    def accordKey = System.getenv('ACCORD_KEYSTORE')
-    if (accordKey) signingConfigs {
-        accord {
-            storeFile file(accordKey)
-            storePassword System.getenv('ACCORD_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ACCORD_KEY_ALIAS') ?: 'accord'
-            keyPassword System.getenv('ACCORD_KEYSTORE_PASSWORD')
+    def carKey = System.getenv('CAR_KEYSTORE')
+    if (carKey) signingConfigs {
+        car {
+            storeFile file(carKey)
+            storePassword System.getenv('CAR_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('CAR_KEY_ALIAS') ?: 'accord'
+            keyPassword System.getenv('CAR_KEYSTORE_PASSWORD')
         }
     }
     buildTypes {
-        accord {
+        car {
             initWith release
-            applicationIdSuffix '.accord'
-            versionNameSuffix '-accord.13'
-            manifestPlaceholders = [appLabel: 'StradaOS Accord']
-            signingConfig accordKey ? signingConfigs.accord : null
+            applicationIdSuffix '.car'
+            versionNameSuffix '-car.14'
+            manifestPlaceholders = [appLabel: 'StradaOS Car']
+            signingConfig carKey ? signingConfigs.car : null
         }
     }
 
@@ -120,7 +121,7 @@ android {
 
     applicationVariants.configureEach { variant ->
         variant.outputs.configureEach {
-            outputFileName = variant.buildType.name == 'accord' ? "StradaOS-Accord.apk" : play ? "StradaOS-Play-${variant.versionName}.apk" : "StradaOS-${variant.versionName}.apk"
+            outputFileName = variant.buildType.name == 'car' ? "StradaOS-Car.apk" : play ? "StradaOS-Play-${variant.versionName}.apk" : "StradaOS-${variant.versionName}.apk"
         }
     }
 }
