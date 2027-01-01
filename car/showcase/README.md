@@ -42,7 +42,7 @@ The page opens with one whole drive, from the welcome to the mpg of the trip. A 
 Leave out `controls` to show only the screen. It plays in a loop until somebody touches it, and sets its own height. Without the script, use
 a frame: `<iframe src="https://stradaos.ohmz.cloud/?embed#limit" allow="fullscreen"></iframe>`.
 
-The site writes both snippets for the feature you picked, under **Put it on your page**. Features: `drive` (one whole drive) `power` `limit` `doorwarn` `battery` `doors`
+To show another feature, change its name in either one. Features: `drive` (one whole drive) `power` `limit` `doorwarn` `battery` `doors`
 `lights` `seats` `climate` `search` `smart` `fuel` `arrival` `replay` `trips` `year` `music` `welcome` `yours`.
 
 ## Files
