@@ -43,6 +43,13 @@ public class Updates {
 
     /** Esta versión, no oficial: el diseño nuevo, para cualquier carro. Lo suyo se busca y se reporta aquí, no en el proyecto original. */
     static final String FORK_URL = "https://github.com/ohmzi/StradaOS";
+    static final String FORK_PAGE = FORK_URL + "#download";
+    /** Quién hace esta versión (sale con el número, en Acerca de). El proyecto original tiene su propia línea ahí mismo. */
+    static final String FORK_DEV = "Omar";
+    /** La última firmada y su número, siempre en main (los escribe car/release.sh). */
+    static final String FORK_APK = "https://raw.githubusercontent.com/ohmzi/StradaOS/main/car/download/StradaOS-Car.apk";
+    /** Rama donde se busca el número; solo la cambia la orden de prueba «actualizacion-rama:». El APK, siempre el de main. */
+    static String ref = "main";
     static boolean fork(Context c) { return c.getPackageName().contains(".launcher.car"); }
 
     static final String[] JSON_URLS = {
@@ -119,7 +126,8 @@ public class Updates {
                 StringBuilder rep = new StringBuilder();
                 String[] names = {"GitHub", "GitHub (raw)", "jsDelivr", "jsDelivr (http)"};
                 boolean secureOk = false;
-                for (int i = 0; i <= JSON_URLS.length; i++) {
+                if (fork(ctx)) r = forkLatest(rep);
+                else for (int i = 0; i <= JSON_URLS.length; i++) {
                     boolean plain = i > 0 && JSON_URLS[i - 1].startsWith("http:");
                     // la fuente sin cifrar (para Android 4.x) solo se consulta si ninguna fuente segura respondió
                     if (plain && secureOk) continue;
@@ -139,6 +147,30 @@ public class Updates {
                 l.onResult(compare(r.version, currentVersion(ctx)) > 0 ? r : null, null);
             }
         }).start();
+    }
+
+    /** La última de esta bifurcación. Primero la API, que no guarda copias; el archivo suelto puede tardar unos minutos en cambiar. */
+    private static Release forkLatest(StringBuilder rep) {
+        for (int i = 0; i < 2; i++) try {
+            JSONObject o = new JSONObject(new String(Net.get(i == 0 ? "https://api.github.com/repos/ohmzi/StradaOS/contents/car/download/version.json?ref=" + ref
+                : "https://raw.githubusercontent.com/ohmzi/StradaOS/" + ref + "/car/download/version.json", 10000), "UTF-8"));
+            if (i == 0) o = new JSONObject(new String(android.util.Base64.decode(o.getString("content"), android.util.Base64.DEFAULT), "UTF-8"));
+            Release r = new Release();
+            r.version = forkVersion(o.getString("version"));
+            r.notes = o.optString("notes", "");
+            r.pageUrl = FORK_PAGE;
+            r.apkUrl = FORK_APK;
+            r.source = i == 0 ? "GitHub" : "GitHub (raw)";
+            rep.append(r.source).append(": ").append(r.version).append('\n');
+            return r;
+        } catch (Throwable e) { lastError = "GitHub: " + e; rep.append(i == 0 ? "GitHub: " : "GitHub (raw): ").append(shortErr(e)).append('\n'); }
+        return null;
+    }
+
+    /** «2.61.0-car.21»: la de StradaOS de la que sale y el número propio. Cualquier otra cosa se rechaza. */
+    static String forkVersion(String v) throws Exception {
+        if (!v.matches("\\d{1,4}(\\.\\d{1,4}){1,3}-car\\.\\d{1,5}")) throw new Exception("versión no válida");
+        return v;
     }
 
     private static Release fromApi() throws Exception {
