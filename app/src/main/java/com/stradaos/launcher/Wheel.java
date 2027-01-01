@@ -11,33 +11,29 @@ import android.graphics.Shader;
 /**
  * El volante de la cabina ({@link ClimaView}), que cambia con la marca del carro.
  *
- * <p>Para agregar una marca: una clase como {@link Plain} con su {@link #badge emblema} (y, si su volante es distinto, con
- * sus propios {@link #spokes}, {@link #rim} o {@link #pad}), y ponerla en {@link #ALL}. Sale sola en Ajustes. Medidas: el
+ * <p>Para agregar una marca: una clase como {@link Honda} con su {@link #badge emblema} (y, si su volante es distinto, con
+ * sus propios {@link #spokes}, {@link #rim} o {@link #pad}), y ponerla en {@link #ALL}. Sale sola cuando el carro dice su marca (ver {@link Vehicle#brand}). Medidas: el
  * centro del volante es 0,0, el aro mide 182 × 150 y el emblema cabe en unos 32 × 26.</p>
  */
 abstract class Wheel {
-    /** Lo que se guarda en los ajustes, y lo que se lee. */
-    final String id, name;
+    /** La marca, como la da {@link Vehicle#brand}. */
+    final String id;
 
     final Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), l = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF q = new RectF();
     static final RectF RIM = new RectF(-91, -75, 91, 75);
 
-    Wheel(String id, String name) {
-        this.id = id; this.name = name;
+    Wheel(String id) {
+        this.id = id;
         l.setStyle(Paint.Style.STROKE); l.setStrokeCap(Paint.Cap.ROUND); l.setStrokeJoin(Paint.Join.ROUND);
     }
 
-    static final Wheel[] ALL = {new Plain()};
+    static final Wheel[] ALL = {new Plain(), new Honda()};
 
     static Wheel of(String id) {
         for (Wheel w : ALL) if (w.id.equals(id)) return w;
         return ALL[0];
     }
-
-    static String[] names() { String[] n = new String[ALL.length]; for (int i = 0; i < n.length; i++) n[i] = ALL[i].name; return n; }
-
-    static int index(String id) { Wheel w = of(id); for (int i = 0; i < ALL.length; i++) if (ALL[i] == w) return i; return 0; }
 
     /** El emblema del centro. */
     abstract void badge(Canvas c);
@@ -56,8 +52,33 @@ abstract class Wheel {
     }
 
     private static final class Plain extends Wheel {
-        Plain() { super("plain", "Sin marca"); }
+        Plain() { super(""); }
         void badge(Canvas c) { l.setStrokeWidth(3); l.setColor(0xFF000000); l.setShader(chrome(11)); c.drawCircle(0, 1, 11, l); l.setShader(null); }
+    }
+
+    private static final class Honda extends Wheel {
+        Honda() { super("honda"); }
+        void badge(Canvas c) {
+            // la H: los lados se abren hacia arriba y el travesaño va un poco debajo de la mitad
+            Path h = new Path();
+            h.moveTo(-12.9f, -10.6f); h.lineTo(-7.1f, -10.6f);
+            h.cubicTo(-6.7f, -7.2f, -6.2f, -4.4f, -5.7f, -2.0f); h.lineTo(5.7f, -2.0f);
+            h.cubicTo(6.2f, -4.4f, 6.7f, -7.2f, 7.1f, -10.6f); h.lineTo(12.9f, -10.6f);
+            h.cubicTo(11.9f, -3.6f, 10.6f, 3.6f, 9.3f, 10.6f); h.lineTo(4.1f, 10.6f);
+            h.cubicTo(4.5f, 7.8f, 4.8f, 5.2f, 5.0f, 2.7f); h.lineTo(-5.0f, 2.7f);
+            h.cubicTo(-4.8f, 5.2f, -4.5f, 7.8f, -4.1f, 10.6f); h.lineTo(-9.3f, 10.6f);
+            h.cubicTo(-10.6f, 3.6f, -11.9f, -3.6f, -12.9f, -10.6f); h.close();
+            Path frame = shape(-13.5f, -14.6f, -5, -15.2f, 5, -15.2f, 13.5f, -14.6f, 17, -14.3f, 18.4f, -12.4f, 17.9f, -9, 16.8f, -2.2f, 15.6f, 4.2f, 14.1f, 10.6f,
+                13.3f, 13.8f, 11.6f, 14.9f, 8.6f, 15, 3, 15.3f, -3, 15.3f, -8.6f, 15, -11.6f, 14.9f, -13.3f, 13.8f, -14.1f, 10.6f, -15.6f, 4.2f, -16.8f, -2.2f, -17.9f, -9, -18.4f, -12.4f, -17, -14.3f, -13.5f, -14.6f);
+            c.save();
+            c.translate(0, 2.5f);
+            c.scale(1.22f, 1.22f);
+            f.setColor(0xFF000000); f.setShader(grad(0, -15, 0, 15, 0xFF1B2028, 0xFF2B323D)); c.drawPath(frame, f); f.setShader(null);       // fondo oscuro, para que la H resalte
+            f.setColor(0x99000000); c.save(); c.translate(0, 1.1f); c.drawPath(h, f); c.restore();
+            l.setStrokeWidth(1.9f); l.setColor(0xFF000000); l.setShader(chrome(15)); c.drawPath(frame, l); l.setShader(null);
+            f.setColor(0xFF000000); f.setShader(chrome(11)); c.drawPath(h, f); f.setShader(null);
+            c.restore();
+        }
     }
 
     // ───────────────────────── el volante de base ─────────────────────────

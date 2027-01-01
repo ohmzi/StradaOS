@@ -185,6 +185,13 @@ final class FlowView extends View {
         c.restore();
     }
 
+    /** ¿Ya hay algo de consumo que mostrar en la gráfica? */
+    boolean charted() { for (float e : hEco) if (e > 0) return true; return false; }
+
+    private boolean hybrid;
+    /** ¿Tiene batería y motor eléctrico? Sin ellos: el motor de gasolina, la caja de cambios y las ruedas. */
+    void hybrid(boolean yes) { if (yes != hybrid) { hybrid = yes; if (!yes) { soc = aSoc = -1; aBat = 0; } invalidate(); } }
+
     private float soc = -1, aSoc = -1;
 
     /** Carga real de la batería híbrida, 0 a 100 (escáner OBD); -1 = no se conoce, y entonces no se da a entender ninguna. */
@@ -405,7 +412,7 @@ final class FlowView extends View {
         aEng = to(aEng, eng ? 1 : 0, dt, 110);
         aWheel = to(aWheel, bat || eng ? 1 : 0, dt, 110);
         aBrake = to(aBrake, state == Flow.CHARGING ? 1 : 0, dt, 120);
-        aGear = to(aGear, state == Flow.ENGINE || state == Flow.ENGINE_CHARGE ? 1 : 0, dt, 180);
+        aGear = to(aGear, !hybrid || state == Flow.ENGINE || state == Flow.ENGINE_CHARGE ? 1 : 0, dt, 180);
         glow = to(glow, bat || eng ? 1 : 0.35f, dt, 300);
         aLimit = to(aLimit, limit > 0 ? 1 : 0, dt, 240); aNext = to(aNext, next > 0 && limit > 0 ? 1 : 0, dt, 220); aOver = to(aOver, over && limit > 0 ? 1 : 0, dt, 240); aAlarm = to(aAlarm, alarm == 2 ? 1 : 0, dt, 260);
         aSoc = soc < 0 ? -1 : aSoc < 0 ? soc : to(aSoc, soc, dt, 500);
@@ -704,11 +711,11 @@ final class FlowView extends View {
             tyre(c, 190, d, 0);
         }
         boolean back = state == Flow.CHARGING;
-        stream(c, pBat, cBat, aBat, back || state == Flow.ENGINE_CHARGE, 1);     // con el motor encendido, lo que sobra vuelve a la batería
+        if (hybrid) stream(c, pBat, cBat, aBat, back || state == Flow.ENGINE_CHARGE, 1);     // con el motor encendido, lo que sobra vuelve a la batería
         stream(c, pUp, cWheel, aWheel, back, 2);
         stream(c, pDown, cWheel, aWheel, back, 2);
         stream(c, pEng, AMBER, aEng, false, 3);
-        battery(c);
+        if (hybrid) battery(c);
         engine(c);
         hub(c);
     }
@@ -780,7 +787,7 @@ final class FlowView extends View {
         }
     }
 
-    /** El motor eléctrico; con el motor de gasolina unido a las ruedas aparece un engranaje. */
+    /** El motor eléctrico, o la caja de cambios si no es híbrido; con el motor de gasolina unido a las ruedas aparece un engranaje. */
     private void hub(Canvas c) {
         blob(c, 770, 0, 110, 110, cWheel, 0.70f * aWheel);
         p.setColor(0xFF101319); c.drawCircle(770, 0, 38, p);
@@ -824,7 +831,7 @@ final class FlowView extends View {
         s.setStrokeWidth(1.5f); s.setColor(0x2EFFFFFF); c.drawLine(w - m - 130, 406, w - m, 406, s);
         text(c, val[1], w - m, 468, 54, INK, light, Paint.Align.RIGHT, col);
         text(c, unit[1], w - m, 496, 20, SOFT, regular, Paint.Align.RIGHT, col);
-        chart(c, m, 612, w - 2 * m, 70);
+        if (chartLabel.length() > 0) chart(c, m, 612, w - 2 * m, 70);
         text(c, chartLabel, m, 592, 19, SOFT, regular, Paint.Align.LEFT, w * 0.4f);
         text(c, note, w - m, 592, 19, SOFT, regular, Paint.Align.RIGHT, w * 0.4f);
     }
@@ -844,7 +851,7 @@ final class FlowView extends View {
             text(c, unit[i], x, y + 270, 19, SOFT, regular, Paint.Align.LEFT, w / 3 - m);
         }
         text(c, chartLabel, m, h - 176, 19, SOFT, regular, Paint.Align.LEFT, w - 2 * m);
-        chart(c, m, h - 156, w - 2 * m, 74);
+        if (chartLabel.length() > 0) chart(c, m, h - 156, w - 2 * m, 74);
         text(c, note, m, h - 44, 18, SOFT, regular, Paint.Align.LEFT, w - 2 * m);
     }
 

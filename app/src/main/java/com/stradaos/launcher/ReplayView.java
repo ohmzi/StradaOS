@@ -72,7 +72,7 @@ final class ReplayView extends View {
     private static boolean lost(Track.Points t, int a, int b) { return t.ds[b] - t.ds[a] > 300 && t.km[b] - t.km[a] >= 0.05; }
 
     private static int tint(int s) { return s == Flow.BATTERY ? FlowView.BLUE : s == Flow.HYBRID || s == Flow.ENGINE || s == Flow.ENGINE_CHARGE ? FlowView.AMBER : s == Flow.CHARGING ? FlowView.GREEN : GREY; }
-    private static String name(int s) { return I18n.t(s == Flow.BATTERY ? "Batería" : s == Flow.HYBRID ? "Motor y batería" : s == Flow.ENGINE ? "Motor" : s == Flow.ENGINE_CHARGE ? "El motor mueve y carga" : s == Flow.CHARGING ? "Frenar carga la batería" : s == Flow.UNKNOWN ? "Sin señal GPS" : "Detenido"); }
+    private static String name(int s) { return I18n.t(s == Flow.BATTERY ? "Batería" : s == Flow.HYBRID ? "Motor y batería" : s == Flow.ENGINE ? "Motor" : s == Flow.ENGINE_CHARGE ? "El motor mueve y carga" : s == Flow.CHARGING ? "Frenar carga la batería" : s == Flow.UNKNOWN ? "Sin señal GPS" : s == Flow.COAST ? "Sin acelerar" : s == Flow.MOVING ? "Va andando" : "Detenido"); }
     private static float ramp(float v, float a, float b) { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
     private static double mx(double lo) { return (lo + 180) / 360; }
     private static double my(double la) { double s = Math.sin(Math.toRadians(la)); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
