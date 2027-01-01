@@ -2903,6 +2903,21 @@ Puerta abierta al andar	Door open while driving
 El carro muestra cuál es; pasa a rojo a más de 10 mph	The car shows which one; turns red above 10 mph
 Sonido de puerta abierta	Door open sound
 Un aviso al empezar y repetido si vas rápido	One chime at first, repeated if you go fast
+Sonidos	Sounds
+Puertas, bienvenida, toques, resumen y giros. El aviso de puerta abierta tiene su propio ajuste	Doors, welcome, taps, summary and turns. The door open alert has its own setting
+Apagados	Off
+Suaves	Soft
+Normales	Normal
+Sonido de las puertas	Door sounds
+Al abrir y cerrar cada una, de su lado	When each one opens and closes, from its side
+Sonido de bienvenida	Welcome sound
+Con la animación, al encender el carro	With the animation, when the car starts
+Sonido al tocar	Tap sound
+Un toque suave en vez del clic de Android	A soft tap instead of Android's click
+Sonido del resumen	Summary sound
+Cuando aparece el resumen al llegar	When the trip summary appears
+Sonido de los giros	Turn sound
+Un aviso suave antes de cada giro y otro al girar. También con Google Maps	A soft chime before each turn and another at the turn. With Google Maps too
 Sin señal GPS	No GPS signal
 Versión no oficial, para cualquier carro	Unofficial version, for any car
 Hecha a partir de StradaOS, sin relación con su autor ni con ninguna marca de carros	Made from StradaOS. Not connected with its author or with any car maker

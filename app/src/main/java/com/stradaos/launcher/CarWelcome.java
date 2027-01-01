@@ -29,6 +29,8 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
         void homeCar(float v);
         /** false: el inicio está tapado del todo y no hace falta dibujarlo. */
         void homeDrawn(boolean yes);
+        /** Empieza (k = 0) y cada guiño de las luces (1 y 2), para el sonido. */
+        void wink(int k);
         /** Suena el saludo. */
         void impact();
         void end();
@@ -46,6 +48,7 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
     private float clock = -1;
     private long seen;
     private float hold = HOLD;          // cuándo empieza a irse: espera a la voz
+    private int winks;
     private boolean noCar, impacted, ended, quick;
     private float u = 1;
     /** Solo pruebas: quieta en ese instante (ms). */
@@ -92,6 +95,7 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
         seen = now;
         if (now - made > WALL_MAX && freeze < 0) skip();
         float t = time();
+        if (freeze < 0 && !quick && !noCar && winks < 3 && t >= (winks == 0 ? 0 : winks == 1 ? 250 : 800)) host.wink(winks++);
         if (t >= ON && !impacted) { impacted = true; host.impact(); }
         if (freeze < 0 && !quick && t >= hold && t < HOLD + VOICE_MAX && voice != null && voice.busy()) hold = t + 1;
         host.homeDrawn(quick || t > HOLD - 1000);                    // un poco antes de verse, para que el mapa ya esté

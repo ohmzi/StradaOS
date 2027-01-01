@@ -86,6 +86,9 @@ final class FytSound implements ServiceConnection {
     /** Radio, Bluetooth, DVD, AUX, TV, iPod y las del carro: no pasan por Android. */
     private static boolean analog(int s) { return s == 1 || (s >= 3 && s <= 7) || s == 11 || s == 13; }
 
+    /** ¿Suena ahora la radio, el Bluetooth o el AUX de una FYT? Cualquier sonido nuestro los cortaría. */
+    static boolean analogNow() { return inst != null && analog(source); }
+
     /**
      * Llamar justo ANTES de hacer un sonido de unos ms milisegundos. true = la fuente es de la pantalla y se le va a devolver
      * el sonido al terminar. Con tts, espera también a que la voz acabe. En las demás pantallas devuelve false y no hace nada.

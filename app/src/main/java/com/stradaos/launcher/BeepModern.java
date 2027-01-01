@@ -5,11 +5,19 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.media.SoundPool;
 
 /** 2.49: el pitido como guía de navegación (Android 5+, API 21). Aparte para que Android 4 no cargue estas clases. */
 @TargetApi(21)
 final class BeepModern {
     private BeepModern() { }
+
+    /** Para {@link Sounds}. route: 0 como guía de navegación, 1 como notificación, 2 como los toques de Android. */
+    static SoundPool pool(int voices, int route) {
+        return new SoundPool.Builder().setMaxStreams(voices).setAudioAttributes(new AudioAttributes.Builder()
+            .setUsage(route == 2 ? AudioAttributes.USAGE_ASSISTANCE_SONIFICATION : route == 1 ? AudioAttributes.USAGE_NOTIFICATION : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+    }
 
     static AudioTrack track(int bytes) {
         AudioAttributes aa = new AudioAttributes.Builder()

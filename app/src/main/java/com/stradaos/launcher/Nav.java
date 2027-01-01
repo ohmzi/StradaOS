@@ -2278,13 +2278,13 @@ public class Nav {
             int m = spokenMask[nextStep];
             if (distToStepM <= 45 && (m & 4) == 0) {
                 spokenMask[nextStep] = m | 4;
-                speakStep(c, st, nextStep, false);
+                cueStep(c, r, st, nextStep, null);
             } else if (distToStepM <= 160 && prevDist > 240 && (m & 2) == 0) {
                 spokenMask[nextStep] = m | 2;
-                speakStep(c, st, nextStep, true, mph ? "500 pies" : "150 metros");
+                cueStep(c, r, st, nextStep, mph ? "500 pies" : "150 metros");
             } else if (distToStepM <= 520 && prevDist > 750 && (m & 1) == 0) {
                 spokenMask[nextStep] = m | 1;
-                speakStep(c, st, nextStep, true, mph ? "un cuarto de milla" : "500 metros");
+                cueStep(c, r, st, nextStep, mph ? "un cuarto de milla" : "500 metros");
             }
         }
 
@@ -2514,6 +2514,13 @@ public class Nav {
     }
 
     // ───────────────────────── guía por voz (TTS) con atenuación de música ─────────────────────────
+
+    /** El aviso suave del giro y, detrás, la voz. distWord = null: es aquí. */
+    private static void cueStep(final Context c, final Route r, final Step st, final int idx, final String distWord) {
+        long wait = Sounds.turn(distWord == null);
+        if (wait <= 0) { speakStep(c, st, idx, distWord != null, distWord); return; }
+        UI.postDelayed(new Runnable() { public void run() { if (active == r) speakStep(c, st, idx, distWord != null, distWord); } }, wait);
+    }
 
     private static void speakStep(Context c, Step st, int idx, boolean prefix) {
         speakStep(c, st, idx, prefix, null);

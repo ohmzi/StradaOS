@@ -1,8 +1,8 @@
-# Testing version 14
+# Testing version 15
 
 For a car with Honda data, the only one mapped so far.
 
-25 minutes parked, then a normal drive. Version 14 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
+25 minutes parked, then a normal drive. Version 15 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
 
 > Park outside, never in a closed garage. Car ON, in Park, parking brake set.
 > **Touch the screen only while parked.** On the drive, everything records by itself.
@@ -21,6 +21,9 @@ For a car with Honda data, the only one mapped so far.
 
 - [ ] **Open and close each door and the trunk.**
   - See: the 3D car opens the same one.
+  - Hear: it opens and closes, from its side.
+- [ ] **With the radio on, then with Bluetooth music, tap around the map.**
+  - Hear: soft taps. The music never stops. If it does, turn off Settings, Your vehicle, Tap sound, and write down which source it was.
 - [ ] **Headlights on, then off.**
   - See: dark screen, then light.
 - [ ] **Change the temperature.**
@@ -28,7 +31,7 @@ For a car with Honda data, the only one mapped so far.
 - [ ] **Play a song, then stop it.**
   - See: the player appears, then leaves.
 - [ ] **Tap "Where to?", pick a place, Start, then End.** Try it with Google Maps too.
-  - See: a route and the first turn, then the normal screen.
+  - See: a route and the first turn, then the normal screen. On the drive, hear a soft chime before each turn and two notes at the turn.
 
 ## 3. Parked: CAN Probe
 
