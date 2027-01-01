@@ -4,7 +4,7 @@
 
 <p><b>A new layout for StradaOS that shows what your car is doing, live.</b></p>
 
-<a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/previews/hero.webp" width="100%" alt="The home screen: the welcome, the power flow, a speed limit, an open door, a search, a fuel check and a drive replay"></a>
+<a href="https://stradaos.ohmz.cloud#drive"><img src="/car/showcase/previews/hero.webp" width="100%" alt="One drive on the home screen: the welcome, the door, a destination, climate, driving, a door left open, the trunk, the drive summary and the mpg details"></a>
 
 <a href="https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk"><img src="/car/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
@@ -28,11 +28,119 @@ sedan). In other cars you get the new map layout, your speed and your trips; doo
 - **No account, no ads, no tracking.** Your trips and routes stay on the stereo.
 - **Free and open source.** Made on top of [StradaOS](https://github.com/lordnordic-debug/StradaOS).
 
-## See it move
+## One drive, start to finish
 
-Every picture is the real design, playing. **Try it** opens that feature in the demo, where the screen answers to touch.
+This is how it goes on a normal evening: 32 minutes from work to home. **[Play the whole drive](https://stradaos.ohmz.cloud#drive)** in the demo, or jump to any moment of it. **Try it** opens that one feature, where the screen answers to touch.
 
 <table>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#welcome"><img src="/car/showcase/previews/drive-welcome.webp" width="100%" alt="1. It says hello"></a>
+<h3>1. It says hello</h3>
+<p>Start the car. It lights up, greets you, and settles onto the home screen.</p>
+<a href="https://stradaos.ohmz.cloud#welcome"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 1. It says hello"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/previews/drive-in.webp" width="100%" alt="2. You get in"></a>
+<h3>2. You get in</h3>
+<p>Open your door, and a 3D car turns to that side and opens it too.</p>
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 2. You get in"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#search"><img src="/car/showcase/previews/drive-place.webp" width="100%" alt="3. You pick a place"></a>
+<h3>3. You pick a place</h3>
+<p>Type or say it, and tap Start. It checks that you have enough range. Offline with a downloaded map, or guided by Google Maps.</p>
+<a href="https://stradaos.ohmz.cloud#search"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 3. You pick a place"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#climate"><img src="/car/showcase/previews/drive-climate.webp" width="100%" alt="4. You warm up"></a>
+<h3>4. You warm up</h3>
+<p>Change the temperature, and the dash appears with the air moving.</p>
+<a href="https://stradaos.ohmz.cloud#climate"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 4. You warm up"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#power"><img src="/car/showcase/previews/drive-go.webp" width="100%" alt="5. You drive"></a>
+<h3>5. You drive</h3>
+<p>Next turn, speed limit, music, and what moves the car. This sample is a hybrid: battery, engine or both, as an estimate. A gas car shows its engine only.</p>
+<a href="https://stradaos.ohmz.cloud#power"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 5. You drive"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/previews/drive-stop.webp" width="100%" alt="6. You stop, and somebody gets in"></a>
+<h3>6. You stop, and somebody gets in</h3>
+<p>The speed falls to zero, and the rear door opens on the screen.</p>
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 6. You stop, and somebody gets in"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#doorwarn"><img src="/car/showcase/previews/drive-alert.webp" width="100%" alt="7. You leave with that door open"></a>
+<h3>7. You leave with that door open</h3>
+<p>It tells you which one. Past 10 mph it turns red and chimes. Stop, close it, and it says all closed.</p>
+<a href="https://stradaos.ohmz.cloud#doorwarn"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 7. You leave with that door open"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/previews/drive-trunk.webp" width="100%" alt="8. You are home"></a>
+<h3>8. You are home</h3>
+<p>Park and open the trunk. The car turns around to show it.</p>
+<a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 8. You are home"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#arrival"><img src="/car/showcase/previews/drive-summary.webp" width="100%" alt="9. It sums up the drive"></a>
+<h3>9. It sums up the drive</h3>
+<p>Open your door: distance, mpg, time, and for a hybrid how much ran on battery.</p>
+<a href="https://stradaos.ohmz.cloud#arrival"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 9. It sums up the drive"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#trips"><img src="/car/showcase/previews/drive-mpg.webp" width="100%" alt="10. You look at the mpg"></a>
+<h3>10. You look at the mpg</h3>
+<p>This drive, since refuel, trips A and B, the month, everything. Any past drive can be played back.</p>
+<a href="https://stradaos.ohmz.cloud#trips"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: 10. You look at the mpg"></a>
+</td>
+</tr>
+</table>
+
+Every picture is the real design, playing in the demo. The drive and its numbers are made up, and the whole of it has not been run in a car yet: see [what is tested](#what-is-tested).
+
+<details>
+<summary><b>Twelve more</b>: speed limits, drive replay, fuel check, smart destinations, year in review and others</summary>
+
+<br>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#limit"><img src="/car/showcase/previews/limit.webp" width="100%" alt="It knows the limit"></a>
+<h3>It knows the limit</h3>
+<p>The sign sits beside your speed. Go over it, and both turn red. Works offline in Pennsylvania, New Jersey, New York and Ontario.</p>
+<a href="https://stradaos.ohmz.cloud#limit"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It knows the limit"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#replay"><img src="/car/showcase/previews/replay.webp" width="100%" alt="It plays it back"></a>
+<h3>It plays it back</h3>
+<p>Your route draws itself, colored by what moved the car. Drag the speed line to jump.</p>
+<a href="https://stradaos.ohmz.cloud#replay"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It plays it back"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#fuel"><img src="/car/showcase/previews/fuel.webp" width="100%" alt="Can I make it?"></a>
+<h3>Can I make it?</h3>
+<p>Checks a route against your range, and offers a gas station if it is tight.</p>
+<a href="https://stradaos.ohmz.cloud#fuel"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Can I make it?"></a>
+</td>
+<td width="50%" valign="top">
+<a href="https://stradaos.ohmz.cloud#smart"><img src="/car/showcase/previews/smart.webp" width="100%" alt="Smart destinations"></a>
+<h3>Smart destinations</h3>
+<p>Learns where you go and when. On a weekday morning, Work is already there.</p>
+<a href="https://stradaos.ohmz.cloud#smart"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Smart destinations"></a>
+</td>
+</tr>
 <tr>
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#power"><img src="/car/showcase/previews/power.webp" width="100%" alt="It shows what moves the car"></a>
@@ -45,84 +153,6 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 <h3>It opens when you do</h3>
 <p>Open a door, the trunk or the hood, and a 3D car turns to that side and opens it too.</p>
 <a href="https://stradaos.ohmz.cloud#doors"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It opens when you do"></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#limit"><img src="/car/showcase/previews/limit.webp" width="100%" alt="It knows the limit"></a>
-<h3>It knows the limit</h3>
-<p>The sign sits beside your speed. Go over it, and both turn red. Works offline in Pennsylvania, New Jersey, New York and Ontario.</p>
-<a href="https://stradaos.ohmz.cloud#limit"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It knows the limit"></a>
-</td>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#search"><img src="/car/showcase/previews/search.webp" width="100%" alt="It gets you there"></a>
-<h3>It gets you there</h3>
-<p>Type or say a place, pick a route, follow the turns. Offline with a downloaded map, or guided by Google Maps.</p>
-<a href="https://stradaos.ohmz.cloud#search"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It gets you there"></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#arrival"><img src="/car/showcase/previews/arrival.webp" width="100%" alt="It sums up the drive"></a>
-<h3>It sums up the drive</h3>
-<p>Park and open your door: distance, mpg, time, and how much ran on battery.</p>
-<a href="https://stradaos.ohmz.cloud#arrival"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It sums up the drive"></a>
-</td>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#replay"><img src="/car/showcase/previews/replay.webp" width="100%" alt="It plays it back"></a>
-<h3>It plays it back</h3>
-<p>Your route draws itself, colored by what moved the car. Drag the speed line to jump.</p>
-<a href="https://stradaos.ohmz.cloud#replay"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It plays it back"></a>
-</td>
-</tr>
-</table>
-
-<details>
-<summary><b>Twelve more</b>: welcome, climate, door warning, fuel check, trips, year in review, music and others</summary>
-
-<br>
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#welcome"><img src="/car/showcase/previews/welcome.webp" width="100%" alt="Welcome"></a>
-<h3>Welcome</h3>
-<p>The car lights up, greets you, and settles onto the home screen.</p>
-<a href="https://stradaos.ohmz.cloud#welcome"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Welcome"></a>
-</td>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#climate"><img src="/car/showcase/previews/climate.webp" width="100%" alt="Climate pop-up"></a>
-<h3>Climate pop-up</h3>
-<p>Change the temperature, and the dash appears with the air moving.</p>
-<a href="https://stradaos.ohmz.cloud#climate"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Climate pop-up"></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#doorwarn"><img src="/car/showcase/previews/doorwarn.webp" width="100%" alt="Door warning"></a>
-<h3>Door warning</h3>
-<p>Move with a door open, and it shows which. Past 10 mph it turns red and chimes.</p>
-<a href="https://stradaos.ohmz.cloud#doorwarn"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Door warning"></a>
-</td>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#fuel"><img src="/car/showcase/previews/fuel.webp" width="100%" alt="Can I make it?"></a>
-<h3>Can I make it?</h3>
-<p>Checks a route against your range, and offers a gas station if it is tight.</p>
-<a href="https://stradaos.ohmz.cloud#fuel"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Can I make it?"></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#smart"><img src="/car/showcase/previews/smart.webp" width="100%" alt="Smart destinations"></a>
-<h3>Smart destinations</h3>
-<p>Learns where you go and when. On a weekday morning, Work is already there.</p>
-<a href="https://stradaos.ohmz.cloud#smart"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Smart destinations"></a>
-</td>
-<td width="50%" valign="top">
-<a href="https://stradaos.ohmz.cloud#trips"><img src="/car/showcase/previews/trips.webp" width="100%" alt="Trip computer"></a>
-<h3>Trip computer</h3>
-<p>This drive, since refuel, trips A and B, the month, everything.</p>
-<a href="https://stradaos.ohmz.cloud#trips"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Trip computer"></a>
 </td>
 </tr>
 <tr>

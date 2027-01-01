@@ -3,10 +3,10 @@ let auto=[],feature=null;                           // auto: [when, what] still 
 const stopAuto=()=>{auto=[]};
 const HOME={road:'Turn right onto Mill Road',then:'Then  Harbor Avenue',eta:'8:06 AM',rest:'24 min · 11 mi'};
 function search(q='401 cedar'){N.offer=0;N.panel=0;N.stop=0;N.typed=0;N.want=q;N.find=1;N.foundAt=N.t+1e9}
-function pick(i){N.at=i;const d=PLACES[i][2];if(d>10&&N.miles-d<30&&!N.google){N.find=0;N.panel=1;N.pt=0;N.stop=0;N.sp=0}else N.find=2}
+function pick(i){N.at=i;const d=N.places[i][2];if(d>10&&N.miles-d<30&&!N.google){N.find=0;N.panel=1;N.pt=0;N.stop=0;N.sp=0}else N.find=2}
 function closeSearch(){N.find=0;N.panel=0}
 function guide(info){N.offer=0;N.find=0;N.panel=0;N.info=info;N.turnY=Math.ceil((Y+700)/650)*650;N.guide=1;N.plan=N.google?0:1;if(!ui.st)ui.st=1;N.v=31}
-function startGuide(stop){const p=PLACES[N.panel?1:N.at||0],m=p[3]+(stop?6:0),t=6*60+12+m,h=m>59?`${m/60|0} h ${m%60} min`:`${m} min`;guide({road:'Turn right onto Mill Road',then:stop?`Fuel stop in ${best()} mi`:'Then  Harbor Avenue',eta:`${t/60|0}:${String(t%60).padStart(2,'0')} PM`,rest:`${h} · ${p[2]+(stop?1:0)} mi`})}
+function startGuide(stop){const p=N.places[N.panel?1:N.at||0],m=p[3]+(stop?6:0),t=N.now+m,h=m>59?`${m/60|0} h ${m%60} min`:`${m} min`;guide({road:'Turn right onto Mill Road',then:stop?`Fuel stop in ${best()} mi`:'Then  Harbor Avenue',eta:`${t/60|0}:${String(t%60).padStart(2,'0')} PM`,rest:`${h} · ${p[2]+(stop?1:0)} mi`})}
 function goWork(){guide(HOME)}
 function endGuide(){N.guide=0;N.plan=0}
 function openReplay(){N.sum=0;N.sumAt=0;N.doors=0;N.rq=0;N.rfin=0;N.rplay=true;N.replay=1}
@@ -20,8 +20,28 @@ const seg=(label,opts,get,set)=>({k:'seg',label,opts,get,set}),tog=(label,get,se
 const speed=(max=80)=>slide('Speed',0,max,1,()=>Math.round(N.v??S.mph),v=>{N.v=v;if(v&&!ui.st)ui.st=1;if(!v)ui.st=0},v=>v+' mph');
 const COLORS=[['Gray',[.335,.345,.362]],['White',[.80,.81,.82]],['Black',[.05,.054,.062]],['Silver',[.56,.575,.59]],['Red',[.5,.035,.055]],['Blue',[.055,.13,.30]]];
 const WAITS='Waiting for a recording from the car. The animation is ready; the signal is not found yet.';
+// ---- one whole drive, from getting in to the mpg of the trip: [name, when it starts]. Times in milliseconds
+const ROUTE=MILES.toFixed(1),DRIVE=[['Welcome',0],['Get in',6400],['Destination',11700],['Climate',18500],['Drive',24300],['Stop',37000],['Door opens',41500],['Door alert',44600],['Stop and close',51500],['Drive on',57600],['Trunk',69400],['Drive summary',72900],['Mpg details',82000]];
+// how much of the way is done at each moment; the clock, the range and the time left follow it
+const WAY=[[24400,0],[37000,.52],[41000,.56],[44600,.56],[54500,.62],[57600,.62],[68500,1]];
+function way(t){let i=0;while(i<WAY.length-2&&WAY[i+1][0]<t)i++;const[a,p]=WAY[i],[b,q]=WAY[i+1];return p+(q-p)*cl((t-a)/(b-a),0,1)}
+function along(){const p=way(N.t),m=340+Math.floor(MIN*p+.001),left=Math.max(1,Math.ceil(MIN*(1-p)));N.clock=`${m/60|0}:${String(m%60).padStart(2,'0')} PM`;N.miles=538-MILES*p;if(N.info)N.info.rest=`${left} min · ${(MILES*(1-p)).toFixed(1)} mi`}
+function jump(t){document.getElementById('frame').scrollIntoView({block:'nearest',behavior:'smooth'});open_('drive');while(N.t<t)advance(20);if(window.ready)draw()}
 const F18=[
  ['On the road',[
+  {id:'drive',crop:[0,0,1240],name:'A full drive',text:'Get in, pick a place, warm up, and go. Somebody gets in on the way and leaves a door open. Then home: trunk, drive summary and mpg.',note:'A made-up drive of 32 minutes, shown in a minute and a half. Pick a moment to jump to it.',
+   start(){N.now=340;N.clock='5:40 PM';N.places=[['Home',`Maple Lane  ·  ${ROUTE} mi  ·  Local map`,+ROUTE,MIN],['Homestead Park','Park  ·  6.2 mi  ·  Local map',6.2,15],['Home & Garden Center','Store  ·  3.8 mi  ·  Local map',3.8,10]];N.wel=0},
+   script:[[6500,()=>N.doors=1],[9300,()=>N.doors=0],
+    [11700,()=>{touch(960,43);search('home')}],[14500,()=>{touch(1000,262);pick(0)}],
+    [16700,()=>{touch(990,488);startGuide();Object.assign(N.info,{road:'Turn right onto Maple Lane',then:'Then  Home'});N.turnY=Math.ceil((Y+3300)/650)*650;ui.st=0;N.v=0}],
+    [18500,()=>{touch(88,668);N.clima=1}],[20600,()=>N.warm=1],[23300,()=>N.clima=0],
+    [24400,()=>{ui.st=1;N.v=17;N.limit=35}],[27200,()=>{ui.st=2;N.v=34}],[28200,()=>{N.play=true;N.music=1}],[30800,()=>ui.st=4],[33800,()=>ui.st=1],
+    [37000,()=>{ui.st=5;N.v=0}],[41000,()=>ui.st=0],[41600,()=>N.doors=4],
+    [44600,()=>{ui.st=1;N.v=7}],[47400,()=>N.v=17],[51500,()=>{ui.st=5;N.v=0}],[55100,()=>{ui.st=0}],[55400,()=>{N.doors=0;N.fineAt=N.t}],
+    [57600,()=>{ui.st=2;N.v=35}],[61000,()=>ui.st=1],[64600,()=>{ui.st=5;N.v=0}],[66800,()=>{endGuide();N.limit=0}],[68700,()=>{ui.st=0;N.music=0;N.play=false}],
+    [69400,()=>N.doors=16],[72900,()=>N.doors=17],[73600,()=>{N.sum=1;N.sumAt=N.t}],[82000,()=>{touch(1700,143);N.trips=1}]],
+   step:along,cuts:[[2600,4200],[7600,8800],[13200,14400],[20000,21800],[30000,31400],[42600,43800],[48600,50400],[55600,56600],[70600,71800],[75200,77000],[82600,84000]],still:43400,len:91000,
+   controls:[seg('Moment',DRIVE,()=>DRIVE.findLast(d=>d[1]<=N.t+20)[1],jump)]},
   {id:'power',crop:[0,90,860],name:'Power flow',text:'See what moves the car: battery, engine, or both. Energy runs along the lines, and braking sends it back.',note:'Worked out from the economy gauge, speed and motion. Honda does not share it, so it is an estimate.',
    start(){drive(0)},script:[[500,()=>ui.st=1],[3200,()=>ui.st=2],[6000,()=>ui.st=4],[8800,()=>ui.st=5],[11200,()=>ui.st=1]],still:7600,len:12000,
    controls:[seg('What the car is doing',['Stopped','Battery','Both','Engine','Drives + charges','Braking'].map((n,i)=>[n,i]),()=>ui.st,v=>{ui.st=v;N.v=null})]},
@@ -82,4 +102,4 @@ const F18=[
    controls:[seg('Color',COLORS,()=>N.col,v=>{N.col=v;if(!N.doors)N.doors=1}),tog('App bar',()=>N.barGoal>.5,v=>N.barGoal=v?1:0),tog('Show in 3D',()=>!!N.doors,v=>N.doors=v?1:0)]}]]];
 const ALL=F18.flatMap(g=>g[1]);
 function open_(id,quiet){feature=ALL.find(f=>f.id===id)||ALL[0];N.col=COLORS[0][1];reset();N.was=0;N.so=1;feature.start();auto=quiet?[]:feature.script.slice().sort((a,b)=>a[0]-b[0]).map(x=>x.slice());return feature}
-const advance1=advance;advance=function(dt){advance1(dt);while(auto.length&&N.t>=auto[0][0])auto.shift()[1]();if(N.socTo!=null&&N.soc>=0)N.soc=N.soc+(N.socTo-N.soc)*(1-Math.exp(-dt/1800))};
+const advance1=advance;advance=function(dt){advance1(dt);while(auto.length&&N.t>=auto[0][0])auto.shift()[1]();if(feature.step)feature.step();if(N.socTo!=null&&N.soc>=0)N.soc=N.soc+(N.socTo-N.soc)*(1-Math.exp(-dt/1800))};
