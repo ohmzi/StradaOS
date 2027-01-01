@@ -64,7 +64,7 @@ car/tests/run.sh
 SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/canprobe/build.sh
 ```
 
-It runs the probe's own tests first. The driver assistance part has [its own guide](test-sensing.md).
+It runs the probe's own tests first. The [driver assistance](test-sensing.md) and [hybrid battery](test-battery.md) parts have their own guides.
 
 ## Emulator
 

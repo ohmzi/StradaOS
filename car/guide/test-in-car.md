@@ -52,6 +52,7 @@ For a car with Honda data, the only one mapped so far.
   - See: "FOUND" beside the step.
   - "Nothing changed" is a useful answer too. No need to repeat it.
 - [ ] **Keep the file, whatever it says.** It is in the stereo's Downloads: `canprobe-` and the date. Take the newest.
+- [ ] **Hybrid? Do the [battery test](test-battery.md) too.** About 20 minutes, parked.
 
 > **Hood:** the engine can start by itself. Lift it, close it, and keep hands, hair and sleeves out.
 

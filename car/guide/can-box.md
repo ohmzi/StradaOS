@@ -30,6 +30,8 @@ Microntek / HCT units send the broadcast `com.microntek.VOLUME_CHANGED` with fou
 - Battery: OBD port, standard request `015B` (`A*100/255`), seen in public replies of 2020 Accord Hybrids
   ([OBDb](https://github.com/OBDb/Honda-Accord-Hybrid), CC BY-SA 4.0). Needs a Bluetooth OBD adapter. With it the drawn battery
   fills to the real level; without it no level is shown. Not compared with Honda's gauge yet
+- Battery from the box itself: CAN Probe can [look for it](test-battery.md), against the bars on the dash. Not tried in the car yet.
+  In a 40 minute recording `33` d6-7 went from 3.1 to 13.4 (x0.1), in step with the average mpg and every 10 s like it. Guess: an average, not a battery
 - Car ahead: Honda uses CAN messages `30C` (icon) and `39F` (distance) on F-CAN B. Not known whether the OBD port repeats them.
   To be checked with an adapter in listen-only mode before drawing anything
 
