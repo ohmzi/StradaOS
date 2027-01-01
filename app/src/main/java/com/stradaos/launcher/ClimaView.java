@@ -32,8 +32,8 @@ final class ClimaView extends View {
     /** Cuánto se queda sin cambios (StradaOS Prueba la alarga para las capturas). */
     static long stay = 3500;
     private static final long IN = 320, OUT = 240, PULSE = 420;
-    private static final float W = 1240, H = 430, CX = 620;
-    private static final int COLD = 0xFF2F8FFF, MILD = 0xFFDCE8F8, PEACH = 0xFFFFE3C8, HOT = 0xFFFF8F3F, GREEN = 0xFF35E08F, INK = 0xFFF4F6FA, SOFT = 0xFF8D96A5, OFF = 0xFF525A67;
+    static final float W = 1240, H = 430, CX = 620;
+    static final int COLD = 0xFF2F8FFF, MILD = 0xFFDCE8F8, PEACH = 0xFFFFE3C8, HOT = 0xFFFF8F3F, GREEN = 0xFF35E08F, INK = 0xFFF4F6FA, SOFT = 0xFF8D96A5, OFF = 0xFF525A67;
     private static final int TEMP = 0, FAN = 1, AIR = 2, AC = 3, RECIRC = 4, AUTO = 5;
 
     private final Host host;
@@ -55,7 +55,7 @@ final class ClimaView extends View {
 
     private final Path blade = new Path(), slot = new Path();
     /** Lo ya dibujado, que se guarda entre un aviso y otro. */
-    private static volatile Bitmap back, front, blob;
+    static volatile Bitmap back, front, blob;
     private static volatile Jet[] jets;
     private static float madeFor;
     private static Wheel madeWith;
@@ -115,16 +115,16 @@ final class ClimaView extends View {
     /** 60 °F azul, 72 °F neutro, 84 °F naranja. */
     private static float warm(int v) { return v == Mtc.Car.HI ? 1 : v == Mtc.Car.LO ? -1 : v < 0 ? 0 : Math.max(-1, Math.min(1, (v - 72) / 12f)); }
 
-    private static int mix(int a, int b, float q) {
+    static int mix(int a, int b, float q) {
         return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * q), Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * q),
             Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * q));
     }
-    private static int tint(float w) {          // cerca del centro ya se nota si es frío o calor
+    static int tint(float w) {          // cerca del centro ya se nota si es frío o calor
         float q = (float) Math.pow(Math.min(1, Math.abs(w)), 0.7);
         return w < 0 ? mix(MILD, COLD, q) : mix(mix(MILD, PEACH, Math.min(1, w * 8)), HOT, q);
     }
-    private static int alpha(int c, float a) { return (c & 0x00FFFFFF) | Math.round(Math.max(0, Math.min(1, a)) * 255) << 24; }
-    private static float to(float v, float goal, float dt, float ms) { return v + (goal - v) * (1 - (float) Math.exp(-dt / ms)); }
+    static int alpha(int c, float a) { return (c & 0x00FFFFFF) | Math.round(Math.max(0, Math.min(1, a)) * 255) << 24; }
+    static float to(float v, float goal, float dt, float ms) { return v + (goal - v) * (1 - (float) Math.exp(-dt / ms)); }
     private static float lerp(float a, float b, float q) { return a + (b - a) * q; }
 
     /** 0 → 1 → 0 poco después de cambiar esa parte. */
@@ -134,6 +134,9 @@ final class ClimaView extends View {
     }
 
     // ───────────────────────── la cabina (una sola vez) ─────────────────────────
+
+    /** La cabina para {@link VolumeView}, que la dibuja del tamaño que ya esté hecha. */
+    static synchronized void prepareAny(Context ctx, float u, Wheel wheel) { prepare(ctx, madeFor > 0 ? madeFor : u, wheel); }
 
     /** Deja todo listo en otro hilo. Se puede llamar desde antes, para que el primer aviso salga completo. */
     static synchronized void prepare(Context ctx, final float u, final Wheel wheel) {
@@ -210,7 +213,7 @@ final class ClimaView extends View {
     static Shader grad(float x, float y, float x2, float y2, int... c) { return new LinearGradient(x, y, x2, y2, c, null, Shader.TileMode.CLAMP); }
 
     /** Altura de una línea curva del tablero (más alta en el centro, como se ve desde el asiento). */
-    private static float bow(float x, float end, float middle) { float q = (x - CX) / 400; return middle + (end - middle) * q * q; }
+    static float bow(float x, float end, float middle) { float q = (x - CX) / 400; return middle + (end - middle) * q * q; }
 
     private static Path band(float x0, float x1, float end0, float mid0, float end1, float mid1) {
         Path q = new Path();

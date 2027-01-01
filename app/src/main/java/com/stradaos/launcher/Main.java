@@ -558,6 +558,7 @@ public class Main extends Activity {
         resumed = true;
         front = true;
         Volume.home = volHome;
+        h.removeCallbacks(volReady); h.postDelayed(volReady, 6000);
         if (winHeld) {
             winHeld = false;
             if (winShown && SDK < 29 && SystemClock.elapsedRealtime() - winTouchAt > 1200) { h.removeCallbacks(winClosed); h.postDelayed(winClosed, 900); }
@@ -18324,6 +18325,7 @@ public class Main extends Activity {
 
     private void showClima() {
         if (!resumed || root == null || root.getWidth() == 0 || !prefs.getBoolean("mtc_climapop", true)) return;
+        volHome.hide();
         if (climaPop == null || climaPop.getParent() != root) {
             float k = climaScale();
             climaPop = new ClimaView(this, k, Wheel.of(brand()), new ClimaView.Host() { public void gone() { if (climaPop != null) { root.removeView(climaPop); climaPop = null; } } });
@@ -18334,17 +18336,20 @@ public class Main extends Activity {
 
     // ── El volumen, en vez del aviso de fábrica (ver Volume y VolumeGuard) ──
     private VolumeView volPop;
+    /** La cabina lista antes del primer aviso, pero sin estorbar al arranque. */
+    private final Runnable volReady = new Runnable() { public void run() {
+        if (!resumed || root == null || root.getWidth() == 0 || !Volume.on(Main.this)) return;
+        ClimaView.prepareAny(Main.this, climaScale(), Wheel.of(brand()));
+    }};
     private final Volume.Host volHome = new Volume.Host() {
         public void volume(VolumeLevel l) {
             updateCardsVol();
             if (root == null || root.getWidth() == 0) return;
             if (volPop == null || volPop.getParent() != root) {
-                float k = Math.min(root.getHeight() / 720f, root.getWidth() * 0.9f / VolumeView.W);
-                volPop = new VolumeView(Main.this, k, false, new VolumeView.Host() { public void gone() { hide(); } });
-                int w = VolumeView.widthPx(k), hh = VolumeView.heightPx(k);
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                lp.topMargin = Math.round(hh * 0.06f);
-                root.addView(volPop, lp);
+                float k = climaScale();
+                volPop = new VolumeView(Main.this, k, Wheel.of(brand()), false, new VolumeView.Host() { public void gone() { hide(); } });
+                if (climaPop != null) { root.removeView(climaPop); climaPop = null; }      // van en el mismo sitio: queda lo último que se movió
+                root.addView(volPop, new FrameLayout.LayoutParams(VolumeView.widthPx(k), VolumeView.heightPx(k), Gravity.CENTER));
             }
             volPop.show(l);
         }

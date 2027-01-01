@@ -2943,6 +2943,7 @@ Solo gasolina	Gas only
 Va andando	Driving
 Volumen	Volume
 Silencio	Muted
+Con sonido	Sound on
 ¿Cambiar el aviso de volumen?	Replace the volume popup?
 StradaOS muestra el volumen con su propio diseño, también encima de otras apps, y tapa el de fábrica. Android pide activarlo en Accesibilidad: «Volumen de StradaOS». Solo mira qué ventanas aparecen y las teclas de volumen; no envía nada.	StradaOS shows the volume in its own style, over other apps too, and covers the factory one. Android asks you to turn it on in Accessibility: “StradaOS volume”. It only looks at which windows appear and at the volume keys; it sends nothing.
 Si Android dice «Ajuste restringido»: abre la información de la app, toca los tres puntos, «Permitir ajustes restringidos», y vuelve a intentarlo.	If Android says “Restricted setting”: open the app info, tap the three dots, “Allow restricted settings”, and try again.

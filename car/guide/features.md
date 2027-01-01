@@ -13,7 +13,7 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | 3D car | `CarView`, `assets/car/` | Appears when something opens, turns to that side, goes back when closed |
 | Arrival summary | `Arrival`, `ArrivalView` | Driver door opens, stopped, after 0.5 mi or more. Each drive once |
 | Sounds | `Sounds`, `Cues`, `assets/sound/` | The same ones as the web demo. They lower the music for a moment, as navigation does; taps do not. Settings, Your vehicle, Sounds |
-| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Shows the level in the app's style. [How](#volume) |
+| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Sibling of the climate pop-up: same cabin (`ClimaView`, `Wheel`), with sound in place of air. Blue is quiet, orange is loud, gray is muted. [How](#volume) |
 | Welcome | `CarWelcome` | When the screen wakes after a stop. A touch skips it |
 
 ## Volume
@@ -26,6 +26,7 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 - Covering needs the accessibility service **StradaOS volume** (`VolumeGuard`): only its windows go above a system popup. It reads the size of new
   windows, which app they are from, and the volume keys. Nothing is saved except where the popup was
 - Without the service: on Microntek the factory popup stays as it is, never both. On plain Android the card shows on the home screen only
+- It sits where the climate pop-up does, and moves only as far as needed to cover the factory popup
 - Nothing shows over the reverse camera
 - On Microntek it never changes the volume, it only shows it
 - Nothing on the stereo is modified. Turning the service off brings the factory popup back

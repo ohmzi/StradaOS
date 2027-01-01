@@ -49,6 +49,10 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         if (Build.VERSION.SDK_INT >= 22) { windows = new VolumeWindows(this); Volume.over = this; }
         I18n.init(this, prefs);
         Volume.start(this);
+        if (windows != null) h.postDelayed(new Runnable() { public void run() {       // para que el primer aviso salga completo, sin estorbar al arranque
+            wm.getDefaultDisplay().getRealSize(size);
+            if (Volume.on(VolumeGuard.this)) ClimaView.prepareAny(VolumeGuard.this, unit(), wheel());
+        } }, 6000);
         AccessibilityServiceInfo i = getServiceInfo();
         if (i != null && mtc) {                 // las teclas de esa pantalla no pasan por Android: no hace falta verlas
             i.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
@@ -93,7 +97,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         try {
             if (!Volume.on(this)) { hide(); return; }
             wm.getDefaultDisplay().getRealSize(size);
-            Rect b = windows.find(SystemClock.uptimeMillis(), changedAt, size.x, size.y);
+            Rect b = windows.find(SystemClock.uptimeMillis(), changedAt, size.x, size.y, usual());
             boolean was = under != null;
             if (b != null && SystemClock.uptimeMillis() - changedAt > LONGEST) { windows.giveUp(); prefs.edit().remove(BOX).apply(); b = null; }
             if (b != null && !b.equals(under)) prefs.edit().putString(BOX, size.x + "x" + size.y + ":" + b.flattenToString()).apply();
@@ -105,15 +109,21 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         } catch (Throwable e) { Guard.log("Volumen, aviso de fábrica: " + e); }
     }
 
+    /** Donde salió la última vez en esta pantalla, o null. */
+    private Rect usual() {
+        String k = size.x + "x" + size.y + ":", v = prefs.getString(BOX, "");
+        return v.startsWith(k) ? Rect.unflattenFromString(v.substring(k.length())) : null;
+    }
+
     /** Lo que hay que tapar: lo que se ve ahora o, si aún no salió, donde salió la última vez en esta pantalla. */
     private int[] cover() {
-        Rect b = under;
-        String k = size.x + "x" + size.y + ":", v = prefs.getString(BOX, "");
-        if (b == null && v.startsWith(k)) b = Rect.unflattenFromString(v.substring(k.length()));
+        Rect b = under != null ? under : usual();
         return b == null ? null : new int[]{b.left, b.top, b.right, b.bottom};
     }
 
-    private float unit() { return Math.min(size.y / 720f, size.x * 0.9f / VolumeView.W); }
+    private float unit() { return VolumeView.unit(size.x, size.y); }
+
+    private Wheel wheel() { return Wheel.of(Vehicle.brand(prefs.getString("car_vin_brand", null), mtc ? Mtc.canType(this) : -1)); }
 
     private void open() {
         wm.getDefaultDisplay().getRealSize(size);
@@ -127,11 +137,14 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         lp.setTitle("StradaOS volume");
         place();
-        final VolumeView v = new VolumeView(this, unit(), over, new VolumeView.Host() { public void gone() { hide(); } });
+        final VolumeView v = new VolumeView(this, unit(), wheel(), over, new VolumeView.Host() { public void gone() { hide(); } });
         wm.addView(v, lp);
         view = v;
+        corners();
         if (under != null) v.hold(true);
     }
+
+    private void corners() { view.round(VolumeBox.round(new int[]{lp.x, lp.y, lp.x + lp.width, lp.y + lp.height}, cover(), 40 * unit())); }
 
     private boolean place() {
         int[] b = VolumeBox.place(size.x, size.y, VolumeView.widthPx(unit()), VolumeView.heightPx(unit()), cover());
@@ -143,7 +156,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
     private void move() {
         boolean n = place();
         if ((lp.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0) { lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; n = true; }
-        if (n) wm.updateViewLayout(view, lp);
+        if (n) { wm.updateViewLayout(view, lp); corners(); }
     }
 
     @Override public void hide() {
