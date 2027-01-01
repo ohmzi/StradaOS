@@ -3,4 +3,6 @@
     <string name="acc_desc">Membolehkan StradaOS memaparkan kulit album dan trek Android Auto dengan membaca notifikasi Open Headunit. Ia tidak membaca apa-apa lagi. Jika anda menghidupkan «Kembali ke StradaOS apabila menekan Utama», ia juga melihat aplikasi yang dibuka, hanya untuk kembali ke StradaOS apabila menu kilang muncul. Ia tidak menyimpan atau menghantar apa-apa.</string>
     <string name="acc_label">Kulit album Android Auto</string>
     <string name="obd_label">Kenderaan</string>
+    <string name="vol_label">Kelantangan StradaOS</string>
+    <string name="vol_desc">Memaparkan kelantangan dalam gaya StradaOS, juga di atas aplikasi lain, dan menutup paparan kilang. Ia hanya melihat tetingkap yang muncul dan kekunci kelantangan. Ia tidak membaca kandungan atau menghantar apa-apa. Ia hanya mengingati tempat paparan kilang muncul.</string>
 </resources>

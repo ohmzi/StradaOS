@@ -7,11 +7,11 @@ cd "$(dirname "$0")"; S=../../app/src/main/java/com/stradaos/launcher; O=$(mktem
 src() { for f in "$@"; do echo "$S/$f.java"; done; }
 mkdir "$O/a" "$O/b"
 # Guard.java stands in for the app's crash log; MtcTest only lends its helpers (it needs a recorded drive to run)
-javac -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$O/a" Guard.java MtcTest.java {Arrival,Clima,Turn,Extras,Vehicle,Cues}Test.java \
-  $(src Arrival Trips Flow Motion Turn Mtc DoorWarn FuelPlan Habits Track LimitPack YearStats Vehicle Meter Cues)
+javac -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$O/a" Guard.java MtcTest.java {Arrival,Clima,Turn,Extras,Vehicle,Cues,Volume}Test.java \
+  $(src Arrival Trips Flow Motion Turn Mtc DoorWarn FuelPlan Habits Track LimitPack YearStats Vehicle Meter Cues VolumeBox VolumeLevel)
 echo 'package com.stradaos.launcher; class Nav { static class Place { String name; double lat, lon; } static class Step { int type, mod; String road; double lat, lon, meters; } }' > "$O/Nav.java"
 javac -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$O/b" "$O/Nav.java" GoogleNavTest.java $(src GoogleNav)
-for t in Arrival Clima Turn Extras Vehicle Cues; do echo "== $t"; java -cp "$O/a:$ANDROID_JAR" "com.stradaos.launcher.${t}Test"; done
+for t in Arrival Clima Turn Extras Vehicle Cues Volume; do echo "== $t"; java -cp "$O/a:$ANDROID_JAR" "com.stradaos.launcher.${t}Test"; done
 echo "== GoogleNav"; java -cp "$O/b:$ANDROID_JAR" com.stradaos.launcher.GoogleNavTest
 [ -n "$V" ] || { echo "All OK. Recorded drives: skipped, STRADAOS_PRIVATE is not set"; exit 0; }
 mkdir "$O/c"; D=$V/drives; one=$D/drive-1-broadcasts.txt; two=$D/drive-2-raw-with-dash-taps.txt

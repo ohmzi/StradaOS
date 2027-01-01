@@ -152,6 +152,7 @@ public class App extends Application {
         if (r == null) rows.put(key, r = new Frames.Row(key));
         guide.frame(key, b);
         if (watch != null && recording) watch.frame(key, b, android.os.SystemClock.elapsedRealtime());
+        if (battOn) { byBars.frame(key, b); fresh.frame(key, b, android.os.SystemClock.elapsedRealtime()); }
         if (r.add(b, System.currentTimeMillis())) log(key.replace(' ', '_') + " " + Frames.hex(b));
     }
 
@@ -243,7 +244,7 @@ public class App extends Application {
 
     /** Between the two tests; each keeps its place. Not in the middle of a drive. */
     void sensing(boolean on) {
-        if (on == sensing || recording) return;
+        if (on == sensing || recording || battOn) return;
         if (phase >= 0) go(step);
         int s = step; step = other_; other_ = s;
         sensing = on; steps = on ? sense : body;
@@ -254,12 +255,16 @@ public class App extends Application {
 
     /** One tap while parked. From here on it needs nobody. */
     void startDrive() {
-        if (recording || moving() || !linked()) return;
+        if (recording || battOn || moving() || !linked()) return;
         sensing(true); if (phase >= 0) go(step); step = steps.size();       // the drive has its own screen, after the steps
-        watch = new Sensing.Watch(); driveUri = null; driveAt = android.os.SystemClock.elapsedRealtime(); stillAt = 0; rolled = false;
+        watch = new Sensing.Watch(); battFile = false; driveUri = null; driveAt = android.os.SystemClock.elapsedRealtime(); stillAt = 0; rolled = false;
         driveName = "canprobe-sensing-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
         recording = true;
         log("SENSING ===== drive starts =====");
+        keep();
+    }
+
+    private void keep() {
         Intent i = new Intent(this, Keep.class);
         try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); } catch (Throwable e) { log("no notification: " + e); }
         worker.postDelayed(autosave, 120000);
@@ -280,10 +285,55 @@ public class App extends Application {
         log("MARK ===== " + Sensing.MARKS[m] + (on ? " ON" : " OFF") + " =====");
     }
 
+    // ── Hybrid battery ──
+    volatile boolean battOn;           // recording for the battery check; never together with a Honda Sensing drive
+    private volatile boolean battFile; // whose file the drive's file is
+    volatile Battery.Watch byBars = new Battery.Watch();
+    private volatile Sensing.Watch fresh = new Sensing.Watch();      // only for what the box never sent before
+    volatile String news = "";
+    volatile String found = "";        // worked out on the worker, now and then
+
+    /** Bars counted on the dash, while parked. */
+    void bars(final int n) {
+        if (!battOn || moving()) return;
+        worker.post(new Runnable() { public void run() {
+            log("MARK ===== battery bars on the dash: " + n + " =====");
+            byBars.level(n);
+            weigh();
+        }});
+    }
+
+    private void weigh() { found = byBars.verdict(); news = fresh.news(); }
+
+    private final Runnable weighing = new Runnable() { public void run() { if (!battOn) return; weigh(); worker.postDelayed(this, 15000); } };
+
+    /** One tap while parked. From here on it needs nobody. */
+    void startBattery() {
+        if (recording || battOn || moving() || !linked()) return;
+        if (phase >= 0) go(step);
+        byBars = new Battery.Watch(); fresh = new Sensing.Watch(); found = news = "";
+        battFile = true; driveUri = null; driveAt = android.os.SystemClock.elapsedRealtime(); stillAt = 0; rolled = false;
+        driveName = "canprobe-battery-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+        // what the box said before: some messages only come when they change
+        synchronized (this) { battOn = true; for (Frames.Row r : rows.values()) if (r.key.startsWith("RAW ")) { byBars.frame(r.key, r.last); fresh.frame(r.key, r.last, driveAt); } }
+        log("BATTERY ===== recording starts =====");
+        keep();
+        worker.postDelayed(autosave, 120000); worker.postDelayed(weighing, 15000);
+    }
+
+    void stopBattery() {
+        if (!battOn) return;
+        battOn = false;
+        worker.removeCallbacks(autosave); worker.removeCallbacks(weighing);
+        log("BATTERY ===== recording ends =====");
+        worker.post(new Runnable() { public void run() { weigh(); saveDrive(); } });
+        stopService(new Intent(this, Keep.class));
+    }
+
     /** Every two minutes, and 20 s after stopping: turning the car off loses nothing that matters. Gives up after 3 hours. */
     private final Runnable autosave = new Runnable() { public void run() {
-        if (!recording) return;
-        if (android.os.SystemClock.elapsedRealtime() - driveAt > 3 * 3600000L) { ui.post(new Runnable() { public void run() { stopDrive(); } }); return; }
+        if (!recording && !battOn) return;
+        if (android.os.SystemClock.elapsedRealtime() - driveAt > 3 * 3600000L) { ui.post(new Runnable() { public void run() { stopDrive(); stopBattery(); } }); return; }
         saveDrive();
         worker.postDelayed(this, 120000);
     }};
@@ -291,7 +341,7 @@ public class App extends Application {
     /** With each GPS speed. A step that was going stops if the car moves: those are for parked. */
     private void moved() {
         if (sensing && phase >= 0 && kmh >= 5) ui.post(new Runnable() { public void run() { if (phase >= 0) go(step); } });
-        if (!recording) return;
+        if (!recording && !battOn) return;
         long now = android.os.SystemClock.elapsedRealtime();
         if (kmh >= 5) { rolled = true; stillAt = 0; }
         else if (stillAt == 0) stillAt = now;
@@ -300,9 +350,14 @@ public class App extends Application {
 
     /** Always the same file in Downloads, written again each time. On the worker thread. */
     private void saveDrive() {
-        String news = watch.news(), links = watch.links(android.os.SystemClock.elapsedRealtime());
-        log("SENSING new | " + (news.length() == 0 ? "nothing" : news.replace("\n", " ; ")));
-        log("SENSING marks | " + (links.length() == 0 ? "nothing" : links.replace("\n", " ; ")));
+        if (battFile) {
+            log("BATTERY new | " + fresh.news().replace("\n", " ; "));
+            log("BATTERY bars | " + byBars.count() + " marks | " + byBars.verdict().replace("\n", " ; "));
+        } else {
+            String news = watch.news(), links = watch.links(android.os.SystemClock.elapsedRealtime());
+            log("SENSING new | " + (news.length() == 0 ? "nothing" : news.replace("\n", " ; ")));
+            log("SENSING marks | " + (links.length() == 0 ? "nothing" : links.replace("\n", " ; ")));
+        }
         try {
             java.io.OutputStream o;
             if (Build.VERSION.SDK_INT >= 29) {

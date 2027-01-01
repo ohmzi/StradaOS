@@ -3,4 +3,6 @@
     <string name="acc_desc">Ermöglicht StradaOS, Albumcover und Titel von Android Auto anzuzeigen, indem es die Benachrichtigung von Open Headunit liest. Sonst liest es nichts. Wenn du «Bei Home zu StradaOS zurück» einschaltest, sieht es auch, welche App sich öffnet, nur um zu StradaOS zurückzukehren, wenn das Werksmenü erscheint. Es speichert und sendet nichts.</string>
     <string name="acc_label">Android-Auto-Albumcover</string>
     <string name="obd_label">Fahrzeug</string>
+    <string name="vol_label">StradaOS-Lautstärke</string>
+    <string name="vol_desc">Zeigt die Lautstärke im Stil von StradaOS, auch über anderen Apps, und verdeckt die Anzeige ab Werk. Es sieht nur, welche Fenster erscheinen, und die Lautstärketasten. Es liest keine Inhalte und sendet nichts. Es merkt sich nur, wo die Anzeige ab Werk erscheint.</string>
 </resources>

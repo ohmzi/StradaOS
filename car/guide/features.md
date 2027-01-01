@@ -13,7 +13,22 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | 3D car | `CarView`, `assets/car/` | Appears when something opens, turns to that side, goes back when closed |
 | Arrival summary | `Arrival`, `ArrivalView` | Driver door opens, stopped, after 0.5 mi or more. Each drive once |
 | Sounds | `Sounds`, `Cues`, `assets/sound/` | The same ones as the web demo. They lower the music for a moment, as navigation does; taps do not. Settings, Your vehicle, Sounds |
+| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Shows the level in the app's style. [How](#volume) |
 | Welcome | `CarWelcome` | When the screen wakes after a stop. A touch skips it |
+
+## Volume
+
+| Stereo | What draws the factory popup | What StradaOS does |
+|---|---|---|
+| Microntek / HCT (Dasaita, Xtrons...) | The maker's own system service. The knob does not go through Android. It has no switch to turn the popup off | Listens to `com.microntek.VOLUME_CHANGED` and covers the popup whole with its own card. The first time it learns where the popup is, so it may be seen for a moment |
+| Plain Android volume keys | Android | Handles the keys itself, so Android's popup never appears. In a call the keys stay with Android |
+
+- Covering needs the accessibility service **StradaOS volume** (`VolumeGuard`): only its windows go above a system popup. It reads the size of new
+  windows, which app they are from, and the volume keys. Nothing is saved except where the popup was
+- Without the service: on Microntek the factory popup stays as it is, never both. On plain Android the card shows on the home screen only
+- Nothing shows over the reverse camera
+- On Microntek it never changes the volume, it only shows it
+- Nothing on the stereo is modified. Turning the service off brings the factory popup back
 
 ## Navigation
 

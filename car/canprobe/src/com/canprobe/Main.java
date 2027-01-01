@@ -27,9 +27,13 @@ public class Main extends Activity {
     private TextView head, body, big, small, list;
     private Button startB;
     private android.widget.ProgressBar bar2;
-    private View live, guided;
+    private View live, guided, batt;
+    private TextView bSmall, bBig, bSay, bList, bMoving;
+    private LinearLayout bRow, bBars;
+    private Button bStart, bCount;
+    private int bars = 5;
     private LinearLayout row, hold, marks;
-    private Button other;
+    private Button other, hybrid;
     private final Button[] markB = new Button[Sensing.MARKS.length];
     private long openAt;               // the passenger's buttons, open since; 0 is locked
     private final Runnable tick = new Runnable() { public void run() { draw(); h.postDelayed(this, 300); } };
@@ -65,7 +69,8 @@ public class Main extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         button(bar, "Guided test", new Runnable() { public void run() { show(true); } });
         live = root;
-        both.addView(root); both.addView(guided = guide());
+        both.addView(root); both.addView(guided = guide()); both.addView(batt = battery());
+        batt.setVisibility(View.GONE);
         setContentView(both);
         show(true);
         extras(getIntent());
@@ -83,10 +88,71 @@ public class Main extends Activity {
         if (i != null && i.hasExtra("start")) app.start();
         if (i != null && i.hasExtra("sensing")) app.sensing(i.getBooleanExtra("sensing", true));
         if (i != null && i.hasExtra("drive")) { if (i.getBooleanExtra("drive", true)) app.startDrive(); else app.stopDrive(); }
+        if (i != null && i.hasExtra("battery")) { show(2); if (i.getBooleanExtra("battery", true)) app.startBattery(); else app.stopBattery(); }
+        if (i != null && i.hasExtra("bars")) app.bars(i.getIntExtra("bars", 0));
         if (a != null) for (String s : a.split(",")) app.listen(s);
     }
 
-    private void show(boolean g) { guided.setVisibility(g ? View.VISIBLE : View.GONE); live.setVisibility(g ? View.GONE : View.VISIBLE); }
+    private void show(boolean g) { show(g ? 1 : 0); }
+
+    /** 0 live view, 1 guided tests, 2 hybrid battery. */
+    private void show(int n) {
+        live.setVisibility(n == 0 ? View.VISIBLE : View.GONE); guided.setVisibility(n == 1 ? View.VISIBLE : View.GONE); batt.setVisibility(n == 2 ? View.VISIBLE : View.GONE);
+    }
+
+    /** The hybrid battery: the search for its level in the box's messages. */
+    private View battery() {
+        LinearLayout r = new LinearLayout(this);
+        r.setBackgroundColor(0xFF0B0D12);
+        r.setFitsSystemWindows(true);
+        int p = (int) (18 * getResources().getDisplayMetrics().density);
+        r.setPadding(p, p, p, p);
+        LinearLayout a = new LinearLayout(this);
+        a.setOrientation(LinearLayout.VERTICAL);
+        bSmall = text(18); bSmall.setTextColor(0xFFB4BDCB); a.addView(bSmall);
+        bBig = text(60); a.addView(bBig);
+        bSay = text(20); bSay.setTextColor(0xFFB4BDCB);
+        ScrollView say = new ScrollView(this); say.addView(bSay);
+        a.addView(say, new LinearLayout.LayoutParams(-1, 0, 1));
+        bMoving = text(26); bMoving.setTextColor(ORANGE); bMoving.setText("The car is moving: nothing to touch"); a.addView(bMoving);
+        bBars = new LinearLayout(this);
+        big(bBars, "\u2212", 1, 0xFF333A46, new Runnable() { public void run() { bars = Math.max(0, bars - 1); } });
+        bCount = big(bBars, "", 3, 0xFF1F5FA8, new Runnable() { public void run() { app.bars(bars); Toast.makeText(Main.this, "Marked " + bars, Toast.LENGTH_SHORT).show(); } });
+        big(bBars, "+", 1, 0xFF333A46, new Runnable() { public void run() { bars = Math.min(20, bars + 1); } });
+        a.addView(bBars);
+        bRow = new LinearLayout(this);
+        bStart = big(bRow, "", 2, 0xFF2E7D32, new Runnable() { public void run() { if (app.battOn) app.stopBattery(); else app.startBattery(); } });
+        big(bRow, "Back", 1, 0xFF333A46, new Runnable() { public void run() { show(1); } });
+        a.addView(bRow);
+        r.addView(a, new LinearLayout.LayoutParams(0, -1, 1.7f));
+        bList = text(15);
+        ScrollView sv = new ScrollView(this); sv.setPadding(p, 0, 0, 0); sv.addView(bList);
+        r.addView(sv, new LinearLayout.LayoutParams(0, -1, 1));
+        return r;
+    }
+
+    private void drawBattery() {
+        boolean raw = app.linked(), moving = app.moving(), on = app.battOn;
+        double g = app.byBars.guess();
+        bSmall.setText("HYBRID BATTERY. NOT TESTED IN THE CAR YET.\nCAN box: " + (raw ? "connected, " + app.total + " messages" : app.raw == null ? "-" : app.raw.state) + (on ? "\nRecording by itself, " + (android.os.SystemClock.elapsedRealtime() - app.driveAt) / 60000 + " min, marks: " + app.byBars.count() : ""));
+        boolean has = !Double.isNaN(g);
+        bBig.setText(has ? "GUESS: " + Math.max(0, Math.round(g)) + " bars" : on ? "Searching" : "Battery level"); bBig.setTextColor(has ? GREEN : Color.WHITE);
+        bSay.setText(on ? "Stay parked, A/C on.\n1. Open each of the stereo's own car pages for 30 seconds, then come back\n2. When the battery bars on the dash change, set the number and tap it. 8 marks or more, going up and down"
+            : (app.saved.startsWith("canprobe-battery") ? "Saved in Downloads: " + app.saved + "\n" : app.saved.startsWith("NOT SAVED") ? app.saved + "\n" : "")
+                + "Looks for the hybrid battery level in what the CAN box sends. Park outdoors, car ON (READY), then tap START.");
+        bMoving.setVisibility(moving ? View.VISIBLE : View.GONE);
+        bRow.setVisibility(moving ? View.GONE : View.VISIBLE);
+        bBars.setVisibility(on && !moving ? View.VISIBLE : View.GONE);
+        bCount.setText("Dash shows " + bars + (bars == 1 ? " bar" : " bars") + ": mark it");
+        bStart.setText(on ? "Stop and save" : "START"); bStart.setVisibility(on || !app.recording && raw ? View.VISIBLE : View.INVISIBLE);
+        ((android.graphics.drawable.GradientDrawable) bStart.getBackground()).setColor(on ? 0xFF9C2B1B : 0xFF2E7D32);
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        add(b, "Does the CAN box send the level?\n\n", Color.WHITE);
+        String s = app.found, n = app.news;
+        add(b, (s.length() > 0 ? s : on ? "Waiting for marks" : "Not in the messages recorded so far.") + "\n\n", s.contains("GUESS") ? GREEN : GREY);
+        if (on || n.length() > 0) { add(b, "New from the box\n\n", Color.WHITE); add(b, n.length() > 0 ? n : "Nothing new so far", n.length() > 0 ? GREEN : GREY); }
+        bList.setText(b);
+    }
 
     /** One instruction at a time, readable from the driver's seat. */
     private View guide() {
@@ -131,6 +197,9 @@ public class Main extends Activity {
         LinearLayout top = new LinearLayout(this);
         other = big(top, "", 1, 0xFF333A46, new Runnable() { public void run() { app.sensing(!app.sensing); } });
         side.addView(top);
+        LinearLayout second = new LinearLayout(this);
+        hybrid = big(second, "Hybrid battery (not tested yet)", 1, 0xFF333A46, new Runnable() { public void run() { show(2); } });
+        side.addView(second);
         list = text(15);
         ScrollView sv = new ScrollView(this);
         sv.setPadding(0, p, 0, 0);
@@ -146,7 +215,7 @@ public class Main extends Activity {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
         float d = getResources().getDisplayMetrics().density;
         g.setColor(color); g.setCornerRadius(16 * d); b.setBackground(g);
-        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); drawGuide(); } });
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); draw(); } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) (72 * d), w);
         lp.setMargins((int) (4 * d), (int) (10 * d), (int) (4 * d), 0);
         l.addView(b, lp);
@@ -163,6 +232,7 @@ public class Main extends Activity {
         hold.setVisibility(rec && openAt == 0 ? View.VISIBLE : View.GONE);
         marks.setVisibility(rec && openAt > 0 ? View.VISIBLE : View.GONE);
         other.setVisibility(rec ? View.INVISIBLE : View.VISIBLE);
+        hybrid.setVisibility(rec ? View.INVISIBLE : View.VISIBLE);
         other.setText(app.sensing ? "Back to the body test" : "Honda Sensing (not tested yet)");
         startB.setText(app.sensing && k >= n ? "START THE DRIVE" : "START");
         if (app.sensing && k >= n) { drawDrive(link, raw, rec); return; }
@@ -255,6 +325,7 @@ public class Main extends Activity {
     }
 
     private void draw() {
+        if (batt.getVisibility() == View.VISIBLE) { drawBattery(); return; }
         if (guided.getVisibility() == View.VISIBLE) { drawGuide(); return; }
         SpannableStringBuilder b = new SpannableStringBuilder();
         synchronized (app) {

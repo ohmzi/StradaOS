@@ -3,4 +3,6 @@
     <string name="acc_desc">Open Headunitの通知を読み取り、Android Autoのアルバムアートと曲名をStradaOSに表示できるようにします。それ以外は読み取りません。「ホームでStradaOSに戻る」をオンにすると、純正メニューが表示されたときにStradaOSへ戻るため、どのアプリが開いたかも確認します。保存も送信も行いません。</string>
     <string name="acc_label">Android Autoのアルバムアート</string>
     <string name="obd_label">車両</string>
+    <string name="vol_label">StradaOSの音量</string>
+    <string name="vol_desc">音量をStradaOSのデザインで、ほかのアプリの上にも表示し、純正の表示を隠します。表示されたウィンドウの種類と音量キーだけを確認します。内容は読み取らず、送信もしません。純正の表示が出る位置だけを記憶します。</string>
 </resources>

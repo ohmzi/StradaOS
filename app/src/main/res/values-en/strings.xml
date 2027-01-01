@@ -3,4 +3,6 @@
     <string name="acc_desc">Lets StradaOS show the Android Auto album art and track by reading the Open Headunit notification. It reads nothing else. If you turn on «Return to StradaOS on Home», it also sees which app opens, only to return to StradaOS when the factory menu appears. It saves and sends nothing.</string>
     <string name="acc_label">Android Auto album art</string>
     <string name="obd_label">Vehicle</string>
+    <string name="vol_label">StradaOS volume</string>
+    <string name="vol_desc">Shows the volume in the StradaOS style, over other apps too, and covers the factory popup. It only looks at which windows appear and at the volume keys. It does not read what is in them and sends nothing. It only remembers where the factory popup appears.</string>
 </resources>

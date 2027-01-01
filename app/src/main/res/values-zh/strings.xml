@@ -3,4 +3,6 @@
     <string name="acc_desc">允许 StradaOS 通过读取 Open Headunit 的通知来显示 Android Auto 的专辑封面和曲目，不会读取其他内容。 如果开启「按主页键返回 StradaOS」，它还会查看打开了哪个应用，仅用于在出现原厂菜单时返回 StradaOS。不会保存或发送任何内容。</string>
     <string name="acc_label">Android Auto 专辑封面</string>
     <string name="obd_label">车辆</string>
+    <string name="vol_label">StradaOS 音量</string>
+    <string name="vol_desc">以 StradaOS 风格显示音量，也可显示在其他应用之上，并遮住原厂音量提示。仅查看出现了哪些窗口以及音量键，不读取窗口内容，也不发送任何信息，只记住原厂提示出现的位置。</string>
 </resources>

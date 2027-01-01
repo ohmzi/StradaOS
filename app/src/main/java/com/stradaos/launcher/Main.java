@@ -213,6 +213,7 @@ public class Main extends Activity {
         // esta bifurcación: si la pantalla trae una caja CAN que se sabe leer, sus datos vienen encendidos. Solo la primera vez
         if (Updates.fork(this) && !prefs.contains("hw") && !prefs.contains("mtc_data") && Mtc.known(Mtc.canType(this)) && Mtc.detect(this))
             prefs.edit().putString("hw", "mtc").putBoolean("mtc_data", true).apply();
+        Volume.start(this);
         Sounds.car = anyCar;
         Sounds.load(this);
         I18n.init(this, prefs);
@@ -556,6 +557,7 @@ public class Main extends Activity {
         trialPollNow();   // 2.51: volvió del navegador o del celular con la prueba pedida
         resumed = true;
         front = true;
+        Volume.home = volHome;
         if (winHeld) {
             winHeld = false;
             if (winShown && SDK < 29 && SystemClock.elapsedRealtime() - winTouchAt > 1200) { h.removeCallbacks(winClosed); h.postDelayed(winClosed, 900); }
@@ -771,6 +773,7 @@ public class Main extends Activity {
     }
 
     private void pauseAll() {
+        if (Volume.home == volHome) { volHome.hide(); Volume.home = null; }
         resumed = false;
         front = false;
         if (videoCard != null) videoCard.onPause();
@@ -1023,6 +1026,7 @@ public class Main extends Activity {
                 else if ("flujo".equals(v)) openFlow();
                 else if ("viajes".equals(v)) openTrips();
                 else if ("clima-fijo".equals(v)) ClimaView.stay = 120000;
+                else if ("volumen-fijo".equals(v)) VolumeView.stay = 120000;
                 else if ("suena".equals(v) || "pausa".equals(v)) { playingState = "suena".equals(v); posBaseAt = SystemClock.elapsedRealtime(); renderTrack(); }
                 else if (v.startsWith("direccional:") && mtc != null) { mtc.car.turn = Integer.parseInt(v.substring(12)); if (cardFlow != null) outside(cardFlow); }
                 else if (v.startsWith("ver-ruta")) { Trips.Drive d = trips.last(); if (v.length() > 9) for (Trips.Drive x : trips.drives) if (x.id == Long.parseLong(v.substring(9))) d = x; if (d != null) openReplay(d); }
@@ -7002,6 +7006,7 @@ public class Main extends Activity {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             int was = am.getStreamVolume(AudioManager.STREAM_MUSIC);
             am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+            Volume.read();      // esta tarjeta ya lo muestra: que no salga el aviso
             volLast = (dir > 0 ? "+ " : "− ") + was + " → " + am.getStreamVolume(AudioManager.STREAM_MUSIC);
         } catch (Throwable e) { volLast = String.valueOf(e); }
         updateCardsVol();
@@ -17800,6 +17805,7 @@ public class Main extends Activity {
             mtc = new Mtc(this, new Mtc.Listener() { public void onCarData() {
                 updateCarData();
                 updateFloatTemps();
+                if (mtc != null && mtc.car.reverse != Volume.reverse) { Volume.reverse = mtc.car.reverse; if (Volume.reverse) Volume.gone(); }
                 if (mtc != null && mtc.car.lights != lightsWas) {       // claro u oscuro según las luces, sin parpadear con un destello
                     lightsWas = mtc.car.lights;
                     if (themeUses("lights")) { h.removeCallbacks(themeRecheck); h.postDelayed(themeRecheck, 1200); }
@@ -17817,6 +17823,7 @@ public class Main extends Activity {
         climaPop = null;
         if (mtc != null) mtc.stop();
         mtc = null;
+        Volume.reverse = false;
         updateCarData();
     }
 
@@ -18325,6 +18332,68 @@ public class Main extends Activity {
         climaPop.show(mtc.car);
     }
 
+    // ── El volumen, en vez del aviso de fábrica (ver Volume y VolumeGuard) ──
+    private VolumeView volPop;
+    private final Volume.Host volHome = new Volume.Host() {
+        public void volume(VolumeLevel l) {
+            updateCardsVol();
+            if (root == null || root.getWidth() == 0) return;
+            if (volPop == null || volPop.getParent() != root) {
+                float k = Math.min(root.getHeight() / 720f, root.getWidth() * 0.9f / VolumeView.W);
+                volPop = new VolumeView(Main.this, k, false, new VolumeView.Host() { public void gone() { hide(); } });
+                int w = VolumeView.widthPx(k), hh = VolumeView.heightPx(k);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                lp.topMargin = Math.round(hh * 0.06f);
+                root.addView(volPop, lp);
+            }
+            volPop.show(l);
+        }
+        public void hide() {
+            if (volPop != null && volPop.getParent() != null) ((ViewGroup) volPop.getParent()).removeView(volPop);
+            volPop = null;
+        }
+    };
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return anyCar && !VolumeGuard.running() && Volume.key(this, e, true) || super.dispatchKeyEvent(e);
+    }
+
+    /** En Microntek / HCT el aviso de fábrica solo se puede tapar desde Accesibilidad: se ofrece una vez, parado, como askPower. */
+    private void offerVolume(float kmh) {
+        if (volAsk != null) { if (kmh >= 5) { volAsk.dismiss(); volAsk = null; } return; }
+        if (!anyCar || SDK < 22 || powerAsk != null || !(kmh < 1) || !Mtc.detect(this) || VolumeGuard.running() || !Volume.on(this) || prefs.getBoolean("vol_asked", false)) return;
+        if (!resumed || !hasWindowFocus() || !prefs.getBoolean("setup_done", false) || welcome != null || settingsView != null || arrivalView != null || navSearch != null || flow != null || tripsView != null || Nav.active != null) return;
+        prefs.edit().putBoolean("vol_asked", true).apply();
+        volumeAccess();
+    }
+
+    private android.app.AlertDialog volAsk;
+
+    private void volumeAccess() {
+        volAsk = new TB(this, dlg()).setTitle("¿Cambiar el aviso de volumen?")
+            .setMessage(I18n.t("StradaOS muestra el volumen con su propio diseño, también encima de otras apps, y tapa el de fábrica. Android pide activarlo en Accesibilidad: «Volumen de StradaOS». Solo mira qué ventanas aparecen y las teclas de volumen; no envía nada.")
+                + (SDK >= 33 ? "\n\n" + I18n.t("Si Android dice «Ajuste restringido»: abre la información de la app, toca los tres puntos, «Permitir ajustes restringidos», y vuelve a intentarlo.") : ""))
+            .setPositiveButton("Abrir Accesibilidad", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); toast("Activa «Volumen de StradaOS»"); }
+                catch (Throwable e) { toast("No se pudo abrir Accesibilidad"); }
+            } })
+            .setNegativeButton("Ahora no", null).show();
+        volAsk.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface d) { volAsk = null; } });
+    }
+
+    private void volumeSettings(LinearLayout eq) {
+        final boolean on = Volume.on(this), over = VolumeGuard.running();
+        toggle(eq, "Volumen de StradaOS", "Al mover el volumen sale el de StradaOS en vez del de fábrica", on, new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean(Volume.PREF, i == 1).apply(); if (i == 0) Volume.gone(); showSettings(settingsCat);
+        }});
+        if (!on || SDK < 22) return;
+        row(eq, "Volumen encima de todo", Mtc.detect(this) ? "Esta pantalla dibuja su propio aviso: sin esto sigue saliendo el de fábrica" : "También con otra app abierta. Sin esto, solo en el inicio",
+            over ? "Activado" : "Falta activar la accesibilidad", new Runnable() { public void run() { volumeAccess(); } });
+        if (!over && SDK >= 33) row(eq, "Información de la app", "Por si Android dice «Ajuste restringido»: tres puntos, «Permitir ajustes restringidos»", null, new Runnable() { public void run() {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Throwable e) { toast("No se pudo abrir"); }
+        } });
+    }
+
     private float climaScale() { return Math.min(uiS > 0 ? uiS : s, Math.min(root.getWidth() * 0.94f / 1240f, root.getHeight() * 0.80f / 430f)); }
 
     /** El flujo de energía en la tarjeta del vehículo, en vez de la foto. */
@@ -18470,7 +18539,7 @@ public class Main extends Activity {
                 if (rec.over(real)) recStop();
             }
             if (++tripN % 3 != 0) return;       // lo demás, unas 3 veces por segundo
-            if (tripN % 30 == 0) { learnCar(kmh); askPower(kmh); }
+            if (tripN % 30 == 0) { learnCar(kmh); askPower(kmh); offerVolume(kmh); }
             // sin una hora confiable (la pantalla recién encendida, antes del GPS o de internet) no se abren recorridos
             if (wall < 1735689600000L) return;
             trips.tick(SystemClock.uptimeMillis(), wall, kmh, Flow.forTrips(st, split), !mapped || c.frames > 0 && !Double.isNaN(c.trip), c.trip, c.avg, c.range);
@@ -19004,6 +19073,7 @@ public class Main extends Activity {
             if (mapped()) toggle(eq, "Carro en 3D al abrir una puerta", "Gira hacia el lado de la puerta y la abre", prefs.getBoolean("car_3d", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("car_3d", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
             segmented(eq, "Color del carro en 3D", "El del dibujo", new String[]{"Gris", "Blanco", "Negro", "Plata", "Rojo", "Azul"}, prefs.getInt("car_color", 0), new IntCb() { public void on(int i) { prefs.edit().putInt("car_color", i).apply(); rebuild(); } });
         }
+        volumeSettings(eq);
         segmented(eq, "Sonidos", "Puertas, bienvenida, toques, resumen y giros. El aviso de puerta abierta tiene su propio ajuste", new String[]{"Apagados", "Suaves", "Normales"}, Sounds.volume(), new IntCb() { public void on(int i) {
             prefs.edit().putInt("snd", i).apply(); if (i > 0) Sounds.play("closed"); showSettings(settingsCat);
         }});

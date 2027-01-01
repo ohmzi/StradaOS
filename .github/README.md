@@ -10,7 +10,7 @@
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
-<a href="#download"><img src="https://img.shields.io/badge/version-15-FE3211?labelColor=16181d" alt="Version 15"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-16-FE3211?labelColor=16181d" alt="Version 16"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/car_data-Honda_so_far-FE3211?labelColor=16181d" alt="Car data: Honda so far"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
@@ -206,9 +206,9 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | File | What it is |
 |---|---|
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
-| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
+| [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [looks for the hybrid battery level](/car/guide/test-battery.md). Version 3.2 |
 
-Version 15: new sounds for doors, welcome, taps, trip summary and turns. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
+Version 16: its own volume display, and new sounds for doors, welcome, taps, trip summary and turns. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
 ### Will it work in my car?
 
@@ -230,7 +230,7 @@ Other cars and stereos have not been tried. What you see depends on what the car
 
 ### Add your car
 
-1. Parked, install **CanProbe.apk** and follow its steps: doors, lights, signals, seats. It only listens.
+1. Parked, install **CanProbe.apk** and follow its steps: doors, lights, signals, seats. It only listens to the CAN box.
 2. It saves a text file in Downloads, with the box's messages, the stereo's model and the GPS speed, never the place. Read it before you share it.
 3. Compare it with [the messages known so far](/car/guide/can-box.md), and propose the new ones in a [pull request](https://github.com/ohmzi/StradaOS/pulls).
 
@@ -244,6 +244,7 @@ Do this parked.
 4. Open a car door. The car on the screen should wake up. If it does not, look in **Settings, Your vehicle, Head unit**: the brand should be Microntek, and **Car data** on.
 5. In **Settings, Map & weather**, download the map of each state you drive in.
 6. For Google Maps turns and song names on the home screen, allow **Notification access**.
+7. For the StradaOS volume over every app, and over the stereo's own popup, turn on **StradaOS volume** in Android's Accessibility settings. StradaOS asks once. Turn it off there and the factory popup is back.
 
 It installs beside the official StradaOS and does not replace it. To go back, choose your old home app in Android's settings, then uninstall.
 
@@ -278,6 +279,7 @@ This is a young project. Honest status:
 | The new home screen, 3D car, navigation, speed limits, warnings, replay, year in review | In a simulator with recorded drives. **Not in the car yet** |
 | Any-car layout, gas-only view, hybrid question, Honda emblem | In an emulator and in code tests. **Not in any car yet** |
 | Sounds | In an emulator with a made-up drive. **Not in any car yet**, so nobody has heard them through car speakers |
+| Volume display | In an emulator, over a stand-in for the stereo's popup. **Not in any car yet** |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
 | Turn signals, heated seats | Drawn only. Their messages have not been found yet |
 | Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |

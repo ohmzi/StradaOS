@@ -6,7 +6,7 @@ V="${STRADAOS_PRIVATE:+$(realpath "$STRADAOS_PRIVATE")}"
 cd "$(dirname "$0")"; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 K=${V:-..}/signing/canprobe-debug.keystore; R=(); [ -z "$V" ] || R=("$V/drives/drive-2-raw-with-dash-taps.txt" "$V/drives/parked-raw.txt")
 mkdir -p $O/t $O/c
-javac -nowarn -d $O/t src/com/canprobe/{Frames,Guide,Sensing}.java test/{Frames,Guide,Sensing}Test.java; java -cp $O/t com.canprobe.FramesTest; java -cp $O/t com.canprobe.GuideTest; java -cp $O/t com.canprobe.SensingTest ${R[@]+"${R[@]}"}
+javac -nowarn -d $O/t src/com/canprobe/{Frames,Guide,Sensing,Battery}.java test/{Frames,Guide,Sensing,Battery}Test.java; java -cp $O/t com.canprobe.FramesTest; java -cp $O/t com.canprobe.GuideTest; java -cp $O/t com.canprobe.SensingTest ${R[@]+"${R[@]}"}; java -cp $O/t com.canprobe.BatteryTest ${R[@]+"${R[@]}"}
 javac -nowarn -source 8 -target 8 -bootclasspath "$SDK_JAR" -d $O/c src/com/canprobe/*.java
 "$SDK_BT/d8" --min-api 21 --lib "$SDK_JAR" --output $O $(find $O/c -name '*.class')
 "$SDK_BT/aapt2" link -o $O/u.apk --manifest AndroidManifest.xml -I "$SDK_JAR"
