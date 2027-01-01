@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><title></title><body style="margin:0;background:#15171c;overflow:hidden"><canvas id=c style="position:absolute;left:0;top:0"></canvas><script src=stage.js></script><script>
+const Q = new URLSearchParams(location.search), c = document.getElementById('c'); c.width = +(Q.get('w') || 1920); c.height = +(Q.get('h') || 720);
+stage(c, {scene: SCENES[Q.get('scene') || 'lot'], car: {base: Q.get('base') || '/app/', dir: Q.get('scene') === 'desert' ? 'suv/' : ''}, mark: Q.get('mark') || ''}).then(d => { window.draw = d; d(+(Q.get('t') || 0)); document.title = 'ok' }, e => { console.log(e.message); document.title = 'bad' });
+</script>
