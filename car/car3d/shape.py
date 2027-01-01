@@ -2,6 +2,7 @@
 x = forward, y = left, z = up, metres, ground at 0. Run: python shape.py <output folder>"""
 import sys, numpy as np
 from kit import *
+import kit; kit.K = 16
 OUT = sys.argv[1]
 WF, WR, WZ, WRAD = 1.45, -1.38, 0.335, 0.335
 
@@ -67,7 +68,7 @@ sub('rear', lambda c: (c[:,0] < -.1) & (c[:,0] > -1.4) & (c[:,1] > .5) & (c[:,2]
 sub('hood', lambda c: (c[:,0] > .9) & (c[:,2] > .74))
 sub('trunk', lambda c: (c[:,0] < -1.7) & (c[:,2] > .59) & (c[:,1] < .8))
 w_ = wheel(.36, lambda t: (.36*(1-t)**3 + .105 + .150*t, .0150 + .006*(1-t)**2 + .0135*t**1.4))      # five pairs of blades that widen towards the rim, like the hybrid's 17 inch wheel
-q_ = np.hypot(w_[0][:, 0], w_[0][:, 2]); w_[0][:, [0, 2]] *= (np.interp(q_, [0, .238, .36], [0, .231, WRAD]) / np.maximum(q_, 1e-6))[:, None]; add('wheel', *w_)      # 17 inch rim, 225/50 tyre
+q_ = np.hypot(w_[0][:, 0], w_[0][:, 2]); w_[0][:, [0, 2]] *= (np.interp(q_, [0, .238, .36], [0, .231, WRAD]) / np.maximum(q_, 1e-6))[:, None]; w_ = join([w_] + [part(.050*np.cos(a), .088, .050*np.sin(a), .0075, .014, .0075, .6, 2.4, 5) for a in np.arange(5)*2*np.pi/5 + .3]); add('wheel', *w_)      # 17 inch rim, 225/50 tyre
 add('mirror', *moved(mirrors(), size=(1, 1, 1.30), about=(.6, .9, .985)))
 seats = []
 for sg in (1, -1):
@@ -77,7 +78,7 @@ add('seats', *join(seats))
 add('cabin', *join([blob(.74, 0, .82, .20, .60, .13, 3.2, 12), blob(-.1, 0, .30, .95, .62, .05, 3.2, 10), blob(.30, 0, .52, .55, .11, .14, 3.2, 10)]))
 b_ = np.array([[[x, y, .006] for y in np.linspace(0, .95, 4)] for x in np.linspace(-1.7, 2.5, 6)]); add('beam', *grid_mesh(b_, np.zeros(b_.shape[:2])))       # light on the road
 h_ = np.array([[[0, y, z] for z in (-1., 1.)] for y in (-1., 1.)]); add('halo', *grid_mesh(h_, np.zeros((2, 2))))
-wl = [blob(1.0, 0, .50, .06, .80, .35, 3.2, 10), blob(1.45, 0, .45, .50, .60, .33, 3.2, 12), blob(-1.36, 0, .45, .43, .60, .28, 3.2, 12)]
+wl = [blob(1.0, 0, .50, .05, .85, .35, 9, 10), blob(1.45, 0, .45, .50, .60, .33, 3.2, 12), blob(-1.36, 0, .45, .43, .60, .28, 3.2, 12)]
 for v_, f_ in wl: v_[:, 6] = .5                                      # black behind the wheels
 add('wells', *join(wl))
 # under the hood and in the trunk. sec picks the material: .5 black, .6 metal, .7 orange, .75 red, .8 plastic, .85 carpet, .9 blue, .95 yellow, 1 lamp
@@ -99,12 +100,6 @@ ring = lathe([(.0+.018*np.cos(t), .175+.018*np.sin(t)) for t in np.linspace(0, 2
 rot = np.array([[0,1,0],[1,0,0],[0,0,1.]]); rv[:,:3] = rv[:,:3] @ rot.T; rv[:,3:6] = rv[:,3:6] @ rot.T
 rv, rf = tilt((rv, rf), np.zeros(3), .42); rv[:,:3] += [.44, .38, .86]; add('steer', rv, rf)
 M.save(OUT)
-# halos: x, y, z, where it looks (x, y), size, strength, and 0 head lamp, 1 tail lamp, 2 indicator. Lids: x, z and degrees. length: nose to tail, as the flat car is drawn
-fit(OUT, dict(WHEEL_F='vec2(1.45, 0.335)', WHEEL_R='vec2(-1.38, 0.335)', ARCH='vec2(0.371, 0.75)', LAYERS='1', SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec2(400.0, 600.0)', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
-        MIRROR='vec2(0.0)', HOOD_Q='vec2((vP.x - 1.68) / 0.46, ay / 0.56)', TRUNK_Q='vec2((vP.x + 2.15) / 0.30, ay / 0.50)', TRUNK_LAMP='vec3(-2.05, 0.50, 0.80)',
-        TAIL_TURN='(vP.x < -2.0 && ay > 0.40 && ay < 0.82 && vP.z > 0.80 && vP.z < 0.915)'),
-    length=4.88, wheels=[[WF, .778, WZ], [WR, .783, WZ]], front=[.93, .90, .6], rear=[-.25, .90, .6], hood=[1.12, .99, -49], trunk=[-1.93, 1.10, 66],
-    halos=[[2.22, .74, .66, 1, .35, .50, .42, 0], [-2.36, .70, .86, -1, .4, .42, .55, 1], [2.02, .86, .75, .8, .7, .42, .95, 2], [-2.40, .60, .86, -1, .25, .46, .95, 2], [.66, 1.08, .99, .5, 1, .24, .7, 2]])
 
 # ── what is drawn on it ──
 T = Sheet(solid); SD, TP, F_, B_ = T.SD, T.TP, T.front, T.rear; glass, black, lamp, chrome, open1, open2 = T.glass, T.black, T.lamp, T.chrome, T.open1, T.open2
@@ -132,45 +127,27 @@ sr = spl([(-.06,0),(-.06,.34),(-.075,.405),(-.13,.425),(-.50,.425),(-.555,.405),
 hd = [(1.13,-.05)] + spl([(1.13,0),(1.118,.40),(1.085,.62),(1.02,.715),(1.12,.742),(1.45,.738),(1.80,.715),(2.03,.665),(2.16,.55),(2.235,.36),(2.268,.18),(2.275,0)], n=12) + [(2.275,-.05)]; open1.poly(TP(hd)); black.line(TP(hd), 3.4)
 tk = spl([(-2.03,0),(-2.01,.30),(-1.955,.50),(-1.945,.61),(-2.03,.655),(-2.16,.668),(-2.34,.664),(-2.52,.655)], n=12); open2.poly(TP(tk + [(-2.6,.655),(-2.6,0)])); black.line(TP(tk), 3.4)
 # front
+black.line(TP(spl([(.26,.580),(-.3,.562),(-1.00,.534)])), 2.4, 170)                                     # roof seam
+for x in np.arange(-1.84, -1.16, .052): chrome.line(TP([(x+.03,0), (x,.47)]), 1.2, 34)                    # heating wires in the rear window
+lamp.line(TP([(-1.925,0),(-1.925,.095)]), 5, 190)                                                       # high brake lamp
 # front: a black grille, narrower at the foot, under a deep bright wing that runs on as the brow of both lamps
 black.poly(rnd(F_([(0,.705),(.455,.705),(.500,.600),(.470,.560),(.350,.335),(.310,.300),(0,.290)]), [1,4,14,14,18,16,1]))
-wing = F_([(0,.752),(.22,.749),(.40,.739),(.478,.730),(.470,.700),(.425,.672),(.22,.655),(0,.652)]); chrome.poly(wing, 120); black.poly(wing, 60); chrome.line(F_([(0,.750),(.22,.747),(.40,.737),(.478,.729)]), 9)
-for z, c_, w_, v in ((.600,.545,.475,120), (.530,.480,.430,70), (.458,.420,.385,70), (.392,.364,.350,70)): chrome.line(smooth(F_([(0,c_),(w_*.62,c_+.006),(w_,z)])), 7, v)
+wing = smooth(F_([(0,.752),(.22,.749),(.40,.739),(.478,.730)])) + smooth(F_([(.478,.730),(.468,.698),(.420,.673)]))[1:] + smooth(F_([(.420,.673),(.22,.656),(0,.652)]))[1:]; chrome.poly(wing, 120); black.poly(wing, 60); chrome.line(F_([(0,.750),(.22,.747),(.40,.737),(.478,.729)]), 9)
+for z, c_, w_, v in ((.600,.545,.475,120), (.530,.480,.430,70), (.458,.420,.385,70), (.392,.364,.350,70)): chrome.line(smooth(F_([(0,c_),((w_-.03)*.62,c_+.006),(w_-.03,z-.004)])), 5, v); chrome.line(smooth(F_([(0,c_-.010),((w_-.035)*.62,c_-.005),(w_-.04,z-.014)])), 5, v//3)
 black.poly(F_([(0,.232),(.30,.232),(.55,.226),(.70,.218),(.80,.205),('x',2.08,.19),('x',1.98,.17),(.70,.12),(0,.12)]))
 a0, a1 = F_([(.478,.70)])[0][0], F_([('x',1.80,.782)])[0][0]; edge = lambda g: [(a0 + (a1-a0)*t, 1700 - 600*g(t)) for t in np.linspace(0, 1, 50)]
 lo_, hi_ = edge(lambda t: .598 + .062*t + .124*t**5), edge(lambda t: .728 + .060*t**.9); lo_ = [(a - 24*(1-i/49)**5, b) for i, (a, b) in enumerate(lo_)]
-def along(P, u):                                                     # point at u (0 inner end, 1 tip) of a smooth edge
-    q = np.array(P); d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); d /= d[-1]; return np.array([np.interp(u, d, q[:, 0]), np.interp(u, d, q[:, 1])])
-lens = lambda u, v: tuple(along(lo_, u)*(1-v) + along(hi_, u)*v)
-path = lambda pts, n=16: [lens(a0+(b0-a0)*t, a1+(b1-a1)*t) for (a0, a1), (b0, b1) in zip(pts, pts[1:]) for t in np.linspace(0, 1, n)]
-black.poly(lo_ + hi_[::-1]); black.line(lo_, 5)
-chrome.line([(a, b-5) for a, b in hi_], 6.5)                                # brow
-lamp.line(path([(.060,.19),(.45,.165),(.800,.20),(.838,.34),(.880,.74)]), 9.5)           # daytime light: along the foot and up at the outer end
-for k in range(5):                                                   # upright LED cells, each a little smaller, and a bigger one at the grille
-    u0, u1 = .255 + k*.108, .255 + k*.108 + .084; lamp.poly(path([(u0,.42),(u1,.42),(u1+.018,.82),(u0+.018,.82),(u0,.42)], 6), 105); lamp.line(path([(u1,.44),(u1+.018,.80)], 6), 5, 235)
-lamp.poly(path([(.085,.42),(.215,.40),(.225,.80),(.125,.84),(.085,.42)], 6), 90); lamp.line(path([(.105,.46),(.205,.44)], 6), 5, 235)
-amb = path([(.895,.42),(.945,.52),(.975,.84),(.925,.84),(.895,.42)], 6); lamp.poly(amb, 190); chrome.d.polygon([(a*chrome.k, b*chrome.k) for a, b in amb], fill=255)
+chrome.line([(a, b-6) for a, b in hi_], 6.5)                             # brow. The lamp itself is worked out in car.frag, from the lines at the end of this file
 black.poly(rnd(F_([(.488,.372),(.590,.460),(.800,.472),(.882,.440),(.888,.356),(.815,.316),(.545,.312)]), [10,16,16,14,14,12,14]))
 chrome.line(smooth(F_([(.600,.428),(.72,.432),(.850,.420)])), 5); lamp.line(smooth(F_([(.655,.385),(.74,.389),(.825,.389)])), 11, 200)      # fog lamp under a bright bar
 lip = smooth(F_([(.884,.372),(.880,.320),(.800,.283),(.650,.262),(.480,.244),(.380,.236)]))                 # the lip turns in below it
 for k in range(len(lip)-1): black.line(lip[k:k+2], 7.5 - 5*k/len(lip))
-# rear: one wrapped lamp cut by the lid, an upper and a lower arm with body colour between them. lamp 110 red glass, 255 light bar; open1 (free here): brake row
+# rear. The lamps are worked out in car.frag too
 black.line(B_([(0,.925),(.385,.925)]), 2.2, 130)
-A_ = T.RR                                                            # here by angle round the corner: .33 inner ends, .60 the cut, .89 the tip on the flank
-arm = smooth(A_([(.330,.924),(.44,.939),(.56,.953),(.70,.968),(.80,.980),(.885,.978)])) + smooth(A_([(.885,.978),(.848,.915),(.795,.858),(.730,.812),(.650,.775),(.580,.752)]))[1:] + A_([(.495,.734),(.338,.706),(.326,.750),(.485,.793),(.500,.824),(.400,.828)])
-lamp.poly(arm, 110)
-slot = rnd(A_([(.372,.893),(.500,.902),(.610,.905),(.640,.872),(.622,.822),(.515,.824),(.413,.836)]), [4,2,16,16,14,2,4]); lamp.d.polygon([(a*lamp.k, b*lamp.k) for a, b in slot], fill=0); black.poly(slot, 120); chrome.poly(slot, 120)
-for a in np.linspace(.40, .61, 15): black.line(A_([(a,.842),(a-.006,.892)]), 1.3, 190)
-bar = lambda P, w, v=255, l=lamp: l.line(smooth(A_(P)), w, v)
-c_bar = [(.362,.908),(.50,.918),(.615,.921),(.668,.903),(.684,.866),(.666,.824),(.615,.797),(.51,.778),(.345,.729)]
-bar(c_bar, 10); bar([(.60,.948),(.70,.953),(.768,.941),(.786,.905),(.752,.856),(.690,.814),(.610,.779)], 5)
-for a in np.arange(.365, .63, .017): open1.dot(A_([(a, .9225 + .018*(a-.365)/.265)])[0], 3.2)
-bar(c_bar, 9, 200, open1)
-black.line(arm + arm[:1], 2.4)
-gate = smooth(B_([(0,.612),(.34,.613),(.430,.630),(.510,.682),(.570,.735),(.625,.840),(.662,.953),(.668,1.0)])); black.line(gate, 3.4); lamp.line(gate, 2.6, 30); open2.poly([(1034,900), (gate[-1][0], 900)] + gate[::-1])
+gate = smooth(B_([(0,.612),(.34,.613),(.430,.630),(.510,.682),(.570,.735),(.625,.840),(.662,.953),(.668,1.0)])); black.line(gate, 3.4); open2.poly([(1034,900), (gate[-1][0], 900)] + gate[::-1])
 tag = rnd(B_([(0,.785),(.165,.785),(.165,.672),(0,.672)]), [1,8,8,1]); black.poly(tag, 200)
 black.line(smooth(B_([('x',-2.10,.855),('x',-2.02,.760),('x',-1.95,.672),('x',-1.90,.657),('x',-1.85,.655)])), 2.4)      # wing to bumper
-ref = smooth(B_([(.535,.556),(.70,.552),(.80,.546),('x',-2.16,.536)])) + smooth(B_([('x',-2.16,.518),(.80,.526),(.70,.532),(.575,.537)])); lamp.poly(ref, 110); black.line(ref + ref[:1], 1.6)      # reflector, and a bright line from it to the wheel
+ref = smooth(B_([(.535,.556),(.70,.552),(.80,.546),('x',-2.16,.536)])) + smooth(B_([('x',-2.16,.518),(.80,.526),(.70,.532),(.575,.537)])); lamp.poly(ref, 235); black.line(ref + ref[:1], 1.6)      # reflector, and a bright line from it to the wheel
 chrome.line(smooth(B_([('x',-2.16,.527),('x',-2.00,.512),('x',-1.84,.495)])), 7); black.line(smooth(B_([('x',-2.16,.516),('x',-2.00,.501),('x',-1.84,.484)])), 2.4)
 for a, z in ((.235,.470), (.650,.462)):                              # parking sensors
     p = B_([(a,z)])[0]; black.d.ellipse([(p[0]-7)*black.k, (p[1]-7)*black.k, (p[0]+7)*black.k, (p[1]+7)*black.k], outline=150, width=int(1.6*black.k))
@@ -179,3 +156,33 @@ black.poly(B_([(.52,.300),(.66,.322),(.76,.312),(.822,.280),(.80,.255),(.66,.262
 black.poly(B_([(0,.262),(.50,.262),(.66,.258),(.80,.250),('x',-2.10,.235),('x',-2.05,.12),(0,.12)]))
 T.emblem(F_, .688, .108); T.emblem(B_, .898, .092)
 T.save(OUT)
+
+# ── the lamps, as lines for car.frag: by angle round the corner and height. The angle counts as 1.15 m, about its length there ──
+LONG = 1.15
+v2 = lambda p: f'vec2({p[0]*LONG:.4f},{p[1]:.4f})'
+def closed(P): return ' '.join(f'pe(p,{v2(a)},{v2(b)},d,s);' for a, b in zip(P, list(P[1:]) + [P[0]]))
+def stroke(P):                                                       # distance to a line through points
+    t = [f'sg(p,{v2(a)},{v2(b)})' for a, b in zip(P, P[1:])]
+    while len(t) > 1: t = [f'min({t[i]},{t[i+1]})' if i+1 < len(t) else t[i] for i in range(0, len(t), 2)]
+    return t[0]
+box = lambda P: (lambda a, z: f'(a > {min(a)*LONG-.01:.3f} && a < {max(a)*LONG+.01:.3f} && z > {min(z)-.01:.3f} && z < {max(z)+.01:.3f} ? 1.0 : 0.0)')(*zip(*P))
+tail = spl([(.330,.924),(.44,.938),(.56,.952),(.70,.967),(.80,.979),(.880,.980)], n=2) + spl([(.890,.970),(.852,.908),(.795,.852),(.725,.808),(.650,.776),(.580,.754)], n=3)[:-1] + [(.580,.754),(.495,.735),(.342,.706),(.328,.748),(.400,.768),(.500,.794),(.512,.818),(.395,.826)]
+window = [(.408,.838),(.376,.886),(.50,.897),(.600,.903)] + spl([(.672,.903),(.690,.884),(.680,.850),(.648,.822)], n=3) + [(.590,.820),(.500,.832)]      # silver ribs, for the indicator and reverse
+guide = spl([(.655,.926),(.712,.910),(.735,.874),(.716,.828),(.655,.789),(.52,.765),(.356,.728)], n=3)
+outer = spl([(.735,.951),(.770,.944),(.798,.926),(.806,.892),(.776,.852),(.730,.820)], n=3)
+t_ = np.linspace(0, 1, 13); ha0, ha1 = F_([(.478,.70)])[0][0], F_([('x',1.80,.782)])[0][0]; ha = lambda t: (ha0 + (ha1-ha0)*t - 10)/700
+low, high = (lambda t: .598 + .062*t + .124*t**5), (lambda t: .728 + .060*t)
+head = [(ha(t) - (24/700)*(1-t)**5, low(t) + .003) for t in t_] + [(ha(t), high(t) - .007) for t in t_[::-2]]
+foot = lambda u, v: (ha(u), low(u)*(1-v) + high(u)*v)
+day = [foot(-.01, .15), foot(.15, .14), foot(.30, .135), foot(.45, .135), foot(.60, .14), foot(.72, .155), foot(.785, .20), foot(.820, .32), foot(.845, .52), foot(.872, .80)]
+U = f'((a)/{LONG} - {ha(0):.4f})/{ha(1)-ha(0):.4f}'
+lamps = {'TAIL_BOX(a,z)': box(tail), 'TAIL_EDGE(p,d,s)': closed(tail), 'TAIL_WINDOW(p,d,s)': closed(window), 'TAIL_GUIDE(p)': stroke(guide), 'TAIL_OUTER(p)': stroke(outer),
+    'TAIL_ROW(p)': stroke([(.366,.911),(.45,.920),(.560,.930),(.655,.931)]), 'TAIL_CUT(p)': stroke([(.572,.735),(.590,.79),(.610,.85),(.628,.91),(.640,.98)]),
+    'TAIL_SIDE(p)': f'(p.x - {.617*LONG:.4f} - (p.y - .87)*0.37)', 'HEAD_BOX(a,z)': box(head), 'HEAD_EDGE(p,d,s)': closed(head), 'HEAD_GUIDE(p)': stroke(day), 'HEAD_LONG': f'{(ha(1)-ha(0))*LONG:.4f}', 'HEAD_U(a)': f'({U})',
+    'HEAD_LOW(a)': f'(0.598 + 0.062*{U} + 0.124*pow(max(0.0, {U}), 5.0))', 'HEAD_HIGH(a)': f'(0.728 + 0.060*{U})'}
+# halos: x, y, z, where it looks (x, y), size, strength, and 0 head lamp, 1 tail lamp, 2 indicator. Lids: x, z and degrees. length: nose to tail, as the flat car is drawn
+fit(OUT, dict(WHEEL_F='vec2(1.45, 0.335)', WHEEL_R='vec2(-1.38, 0.335)', ARCH='vec2(0.371, 0.75)', LAYERS='1', **lamps, SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec2(400.0, 600.0)', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
+        MIRROR='vec2(0.0)', HOOD_Q='vec2((vP.x - 1.68) / 0.46, ay / 0.56)', TRUNK_Q='vec2((vP.x + 2.15) / 0.30, ay / 0.50)', TRUNK_LAMP='vec3(-2.05, 0.50, 0.80)',
+        TAIL_TURN='false', REFLECT='0.0'),
+    length=4.88, wheels=[[WF, .778, WZ], [WR, .783, WZ]], front=[.93, .90, .6], rear=[-.25, .90, .6], hood=[1.12, .99, -49], trunk=[-1.93, 1.10, 66],
+    halos=[[2.22, .74, .66, 1, .35, .46, .26, 0], [-2.36, .70, .86, -1, .4, .36, .20, 1], [2.02, .86, .75, .8, .7, .34, .36, 2], [-2.40, .60, .86, -1, .25, .36, .50, 2], [.66, 1.08, .99, .5, 1, .24, .7, 2]])

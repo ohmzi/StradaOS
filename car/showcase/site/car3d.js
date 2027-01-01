@@ -10,10 +10,10 @@ const M = {
   about(p,r){return M.mul(M.tr(...p),M.mul(r,M.tr(-p[0],-p[1],-p[2])))}
 };
 async function car(canvas, base) {
-  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true});
+  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true}); const fine = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n' : '';
   const [vs, fs, bin, a, b] = [CAR.vert, CAR.frag, Uint8Array.from(atob(CAR.mesh), c => c.charCodeAt(0)).buffer, await img('data:image/png;base64,'+CAR.paint), await img('data:image/png;base64,'+CAR.trim)];
   function img(u){return new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u})}
-  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
+  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fine+fs]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
   ['aPos','aSec','aNor'].forEach((n,i)=>gl.bindAttribLocation(pr,i,n)); gl.linkProgram(pr); gl.useProgram(pr);
   const dv = new DataView(bin), np = dv.getUint32(0,true), nv = dv.getUint32(4,true), ni = dv.getUint32(8,true), P = {}; let o = 12;
   for (let i=0;i<np;i++,o+=16) { let n=''; for (let k=0;k<8;k++) { const c=dv.getUint8(o+k); if(c) n+=String.fromCharCode(c); } P[n]=[dv.getUint32(o+8,true), dv.getUint32(o+12,true)]; }

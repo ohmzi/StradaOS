@@ -227,7 +227,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
                 if (a == null || !a.id.equals(folder + mark)) {
                     a = new Art(); a.id = folder + mark;
                     a.mesh = read(folder + "car.bin"); a.vert = new String(read("car.vert"), "UTF-8"); a.fit = new Fit(new String(read(folder + "fit.json"), "UTF-8"));
-                    a.frag = new String(read("car.frag"), "UTF-8").replaceFirst("\n", "\n" + java.util.regex.Matcher.quoteReplacement(a.fit.shader));      // después de «precision»
+                    a.frag = "#extension GL_OES_standard_derivatives : enable\n" + new String(read("car.frag"), "UTF-8").replaceFirst("\n", "\n" + java.util.regex.Matcher.quoteReplacement(a.fit.shader));      // después de «precision»
                     for (int i = 0; i < 2; i++) {
                         BitmapFactory.Options o = new BitmapFactory.Options();
                         o.inPreferredConfig = Bitmap.Config.RGB_565; o.inScaled = false; o.inDither = false;

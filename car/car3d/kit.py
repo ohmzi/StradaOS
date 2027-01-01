@@ -145,7 +145,7 @@ def moved(m, at=(0, 0, 0), size=(1, 1, 1), about=(0, 0, 0)):           # the sam
     v, f = m; v = v.copy(); v[:, :3] = (v[:, :3] - about)*size + about + at; v[:, 3:6] /= size; v[:, 3:6] /= np.maximum(1e-9, np.linalg.norm(v[:, 3:6], axis=1, keepdims=True)); return v, f
 
 # ── the drawing sheet, 2048 x 2048: side (x,z) 0-640, top (x,|y|) 640-1070, front (angle,z) and rear below ──
-K = 4; W = 2048
+K = 4; W = 2048                                                     # K: how fine it is drawn before it is made smaller. 16: thin lines come out even
 class Lay:
     def __init__(s): s.i = Image.new('L', (W*K//2, W*K//2), 0); s.d = ImageDraw.Draw(s.i); s.k = K/2
     def poly(s, pts, v=255): s.d.polygon([(a*s.k, b*s.k) for a, b in pts], fill=v)

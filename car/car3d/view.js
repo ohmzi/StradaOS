@@ -8,10 +8,10 @@ const M = {
   about(p,r){return M.mul(M.tr(...p),M.mul(r,M.tr(-p[0],-p[1],-p[2])))}
 };
 async function car(canvas, base, dir = OUTDIR) {
-  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true});
+  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:true, antialias:true, preserveDrawingBuffer:true}); const fine = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n' : '';
   const [vs, fs, bin, a, b, fit] = await Promise.all([fetch(base+'car.vert').then(r=>r.text()), fetch(base+'car.frag').then(r=>r.text()), fetch(base+dir+'car.bin').then(r=>r.arrayBuffer()), img(base+dir+'paint.png'), img(base+dir+'trim.png'), fetch(base+dir+'fit.json').then(r=>r.json())]);
   function img(u){return new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=u})}
-  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs.replace('\n','\n'+fit.shader)]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
+  const pr = gl.createProgram(); for (const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fine+fs.replace('\n','\n'+fit.shader)]]) { const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(pr,h); }
   ['aPos','aSec','aNor'].forEach((n,i)=>gl.bindAttribLocation(pr,i,n)); gl.linkProgram(pr); gl.useProgram(pr);
   const dv = new DataView(bin), np = dv.getUint32(0,true), nv = dv.getUint32(4,true), ni = dv.getUint32(8,true), P = {}; let o = 12;
   for (let i=0;i<np;i++,o+=16) { let n=''; for (let k=0;k<8;k++) { const c=dv.getUint8(o+k); if(c) n+=String.fromCharCode(c); } P[n]=[dv.getUint32(o+8,true), dv.getUint32(o+12,true)]; }
@@ -25,7 +25,7 @@ async function car(canvas, base, dir = OUTDIR) {
   gl.uniform1i(u.uPaint,0); gl.uniform1i(u.uTrim,1); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   return function draw(p) {
     const W=canvas.width,H=canvas.height; gl.viewport(0,0,W,H); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const cp=Math.cos(p.pitch), sp=Math.sin(p.pitch), cy=Math.cos(p.yaw), sy=Math.sin(p.yaw), D=p.dist||13, t=[p.tx||0,0,p.tz==null?.62:p.tz];
+    const cp=Math.cos(p.pitch), sp=Math.sin(p.pitch), cy=Math.cos(p.yaw), sy=Math.sin(p.yaw), D=p.dist||13, t=[p.tx||0,p.ty||0,p.tz==null?.62:p.tz];
     const f=[cp*cy,cp*sy,sp], r=[-sy,cy,0], up=[-sp*cy,-sp*sy,cp], eye=[t[0]+f[0]*D,t[1]+f[1]*D,t[2]+f[2]*D], k=p.zoom||4.6, n=D-4, q=D+4, dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
     const view=new Float32Array([r[0],up[0],f[0],0,r[1],up[1],f[1],0,r[2],up[2],f[2],0,-dot(r,eye),-dot(up,eye),-dot(f,eye),1]);
     const proj=new Float32Array([k*H/W,0,0,0,0,k,0,0,0,0,-(q+n)/(q-n),-1,0,0,-2*q*n/(q-n),0]);
