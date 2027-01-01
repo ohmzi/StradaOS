@@ -12,6 +12,13 @@ javac -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$O/a" Guard.java MtcTest.ja
 echo 'package com.stradaos.launcher; class Nav { static class Place { String name; double lat, lon; } static class Step { int type, mod; String road; double lat, lon, meters; } }' > "$O/Nav.java"
 javac -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$O/b" "$O/Nav.java" GoogleNavTest.java $(src GoogleNav)
 for t in Arrival Clima Turn Extras Vehicle Cues Volume; do echo "== $t"; java -cp "$O/a:$ANDROID_JAR" "com.stradaos.launcher.${t}Test"; done
+mkdir "$O/d"; javac -nowarn -encoding UTF-8 -cp "$O/a:$ANDROID_JAR" -d "$O/d" UpdatesTest.java $(src Updates Net I18n)
+V3=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' ../download/version.json)
+echo "== Updates"; java -cp "$O/d:$O/a:$ANDROID_JAR" com.stradaos.launcher.UpdatesTest "$V3"
+# the number the app compares with must be the one of the APK next to it
+if AAPT=$(ls "$(dirname "$ANDROID_JAR")"/../../build-tools/*/aapt 2>/dev/null | tail -1) && [ -n "$AAPT" ]; then
+  "$AAPT" dump badging ../download/StradaOS-Car.apk | grep -q "versionName='$V3'" || { echo "car/download/version.json says $V3 and the APK does not: run car/release.sh"; exit 1; }
+fi
 echo "== GoogleNav"; java -cp "$O/b:$ANDROID_JAR" com.stradaos.launcher.GoogleNavTest
 [ -n "$V" ] || { echo "All OK. Recorded drives: skipped, STRADAOS_PRIVATE is not set"; exit 0; }
 mkdir "$O/c"; D=$V/drives; one=$D/drive-1-broadcasts.txt; two=$D/drive-2-raw-with-dash-taps.txt

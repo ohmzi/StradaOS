@@ -41,10 +41,14 @@ import android.widget.TextView;
 class Dlg extends AlertDialog {
     private final TB p;
     private float S = 1f;
+    /** La versión para cualquier carro: todo más grande, y las listas en botones altos de dos columnas. */
+    private final boolean big;
+    private int width;
 
     Dlg(TB p) {
         super(p.ctx, p.theme);
         this.p = p;
+        big = Updates.fork(p.ctx);
         setCancelable(p.cancelable);
         if (p.cancelable) setCanceledOnTouchOutside(true);
         if (p.onCancel != null) setOnCancelListener(p.onCancel);
@@ -62,7 +66,8 @@ class Dlg extends AlertDialog {
         int sw = dm.widthPixels, sh = dm.heightPixels;
         S = sw >= sh ? Math.min(sw / 1024f, sh / 600f) : Math.min(sw / 600f, sh / 1024f);
         if (S <= 0) S = 1f;
-        int width = (int) Math.min(sw * 0.94f, (p.wide ? 640 : 540) * S);
+        boolean grid = big && p.items != null;
+        width = (int) Math.min(sw * 0.94f, (grid ? 1030 : big ? p.wide ? 860 : 740 : p.wide ? 640 : 540) * S);
         setContentView(card((int) (sh * 0.9f)), new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
         w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
@@ -168,7 +173,7 @@ class Dlg extends AlertDialog {
         boolean hasButtons = p.posT != null || p.negT != null || p.neuT != null;
         boolean hasList = p.items != null || p.adapter != null;
         boolean custom = !hasTitle && p.customTitle != null;
-        card.setPadding(0, px(hasTitle ? 22 : custom ? 0 : 14), 0, px(hasButtons ? 16 : 14));
+        card.setPadding(0, px(hasTitle ? 22 : custom ? 0 : 14), 0, px(hasButtons ? big ? 20 : 16 : big && p.items != null ? 24 : 14));
 
         if (custom) {
             // encabezado propio (desde 2.26 se perdía: TB no lo guardaba y el menú salía sin el kilometraje)
@@ -177,8 +182,9 @@ class Dlg extends AlertDialog {
             card.addView(ct);
         }
 
-        if (hasTitle) {
-            TextView t = text(title, 21, Main.TEXT, true);
+        if (hasTitle && big && p.items != null) card.addView(head(title, !hasButtons && p.cancelable));
+        else if (hasTitle) {
+            TextView t = text(title, big ? 27 : 21, Main.TEXT, true);
             t.setGravity(Gravity.CENTER_HORIZONTAL);
             t.setMaxLines(3);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -200,7 +206,7 @@ class Dlg extends AlertDialog {
                 : p.t(p.message);
         if (msg != null && msg.length() > 0) {
             boolean brief = !p.diag && msg.length() <= 160 && msg.toString().indexOf('\n') < 0;
-            TextView m = text(msg, p.diag ? 14.5f : 16, p.diag ? Main.TEXT : Main.SOFT, false);
+            TextView m = text(msg, p.diag ? big ? 17 : 14.5f : big ? 19.5f : 16, p.diag ? Main.TEXT : Main.SOFT, false);
             m.setLineSpacing(0, 1.22f);
             m.setGravity(brief ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
             m.setPadding(px(28), px(4), px(28), px(hasList || p.view != null ? 8 : 12));
@@ -212,7 +218,11 @@ class Dlg extends AlertDialog {
             } else card.addView(m);
         }
 
-        if (hasList) {
+        if (hasList && big && p.adapter == null) {
+            View g = keys();
+            card.addView(g);
+            card.flex = g;
+        } else if (hasList) {
             ListView lv = list();
             card.addView(lv);
             card.flex = lv;
@@ -306,17 +316,84 @@ class Dlg extends AlertDialog {
         return lv;
     }
 
+    /** Título a la izquierda y «Cerrar» a la derecha: una lista sin botones abajo no necesita bajar la mano para salir. */
+    private View head(CharSequence title, boolean close) {
+        LinearLayout r = new LinearLayout(getContext());
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(px(27), 0, px(27), px(18));
+        TextView t = text(title, 27, Main.TEXT, true);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (close) {
+            TextView b = Big.key(getContext(), I18n.t("Cerrar"), 20 * S * Main.FONT, S, Big.key(), Main.TEXT);
+            b.setPadding(px(32), 0, px(32), 0);
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { cancel(); } });
+            r.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(Big.KEY)));
+        }
+        return r;
+    }
+
+    /** Las opciones como botones altos, en dos columnas si hay ancho; la elegida, con el acento y a la vista. */
+    private View keys() {
+        final Context c = getContext();
+        int cols = width / S >= 760 ? 2 : 1, n = p.items.length;
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(27), px(2), px(27), px(4));
+        LinearLayout row = null;
+        final View[] chosen = new View[1];
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            if (i % cols == 0) {
+                row = new LinearLayout(c);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) lp.topMargin = px(11);
+                box.addView(row, lp);
+            }
+            boolean sel = p.single && i == p.checked;
+            Big.Key k = Big.key(c, p.t(p.items[i]), 20 * S * Main.FONT, S, sel ? Big.fill() : Main.BTN, sel ? Big.onFill() : Main.TEXT);
+            k.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+            k.setPadding(px(25), px(10), px(20), px(10));
+            k.setMinimumHeight(px(76));
+            k.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (p.itemsL != null) p.itemsL.onClick(Dlg.this, idx);
+                if (!p.single) dismiss();   // ver list()
+            } });
+            if (sel) chosen[0] = row;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            if (i % cols > 0) lp.leftMargin = px(11);
+            row.addView(k, lp);
+        }
+        if (row != null) for (int i = n; i % cols != 0; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            lp.leftMargin = px(11);
+            row.addView(new View(c), lp);
+        }
+        ScrollView sv = new ScrollView(c) {
+            private boolean done;
+            @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
+                super.onLayout(ch, l, t, r, b);
+                if (!done) { done = true; if (chosen[0] != null) scrollTo(0, Math.max(0, chosen[0].getTop() - (b - t - chosen[0].getHeight()) / 2)); }
+            }
+        };
+        sv.setVerticalFadingEdgeEnabled(true);
+        sv.setFadingEdgeLength(px(26));
+        sv.addView(box);
+        return sv;
+    }
+
     private View buttons(Context c) {
         CharSequence[] txt = {p.t(p.neuT), p.t(p.negT), p.t(p.posT)};
         final DialogInterface.OnClickListener[] ls = {p.neuL, p.negL, p.posL};
         final int[] which = {DialogInterface.BUTTON_NEUTRAL, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE};
         int n = 0;
         float longest = 0;
-        TextView probe = text("", 16, Color.WHITE, true);
+        float ts = big ? 20 : 16;
+        int bh = px(big ? Big.KEY : 50);
+        TextView probe = text("", ts, Color.WHITE, true);
         for (CharSequence t : txt) if (t != null) { n++; longest = Math.max(longest, probe.getPaint().measureText(t.toString())); }
-        DisplayMetrics dm = c.getResources().getDisplayMetrics();
-        float cardW = Math.min(dm.widthPixels * 0.94f, (p.wide ? 640 : 540) * S);
-        float slot = (cardW - px(18) * 2 - px(10) * (n - 1)) / n;
+        float slot = (width - px(18) * 2 - px(10) * (n - 1)) / n;
         boolean stack = n > 1 && longest + px(28) > slot;   // textos largos: un botón debajo del otro
         LinearLayout bar = new LinearLayout(c);
         bar.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
@@ -326,19 +403,19 @@ class Dlg extends AlertDialog {
             final int i = stack ? 2 - k : k;   // apilados: el principal arriba
             if (txt[i] == null) continue;
             boolean main = i == 2;
-            TextView b = text(txt[i], 16, main ? Color.WHITE : Main.TEXT, true);
+            TextView b = text(txt[i], ts, main ? big ? Big.onFill() : Color.WHITE : Main.TEXT, true);
             b.setGravity(Gravity.CENTER);
             b.setSingleLine(true);
             b.setEllipsize(TextUtils.TruncateAt.END);
-            b.setBackground(button(main ? Main.RED : Main.BTN, 25));
+            b.setBackground(button(main ? big ? Big.fill() : Main.RED : Main.BTN, big ? 21 : 25));
             b.setPadding(px(12), 0, px(12), 0);
             b.setClickable(true);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 if (ls[i] != null) ls[i].onClick(Dlg.this, which[i]);
                 dismiss();
             }});
-            LinearLayout.LayoutParams lp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(50))
-                    : new LinearLayout.LayoutParams(0, px(50), 1);
+            LinearLayout.LayoutParams lp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, bh)
+                    : new LinearLayout.LayoutParams(0, bh, 1);
             if (added > 0) { if (stack) lp.topMargin = px(10); else lp.leftMargin = px(10); }
             bar.addView(b, lp);
             added++;

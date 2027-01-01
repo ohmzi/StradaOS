@@ -31,7 +31,9 @@ final class Sounds {
         {"door_open", 0.55f}, {"door_close", 0.55f}, {"trunk_open", 0.45f}, {"trunk_close", 0.55f},
         {"unlock", 0.40f}, {"welcome", 0.50f}, {"summary", 0.45f}, {"closed", 0.50f},
         {"door_warn", 0.70f}, {"door_alarm", 0.85f}, {"turn_ahead", 0.45f}, {"turn_now", 0.55f}};
-    /** Lo que dura el más largo, con su espera: después se devuelve el audio. */
+    /** Los de la llegada del carro: unos 10 segundos cada uno. Se cargan cuando van a hacer falta y se sueltan después (car/arrive/sound.py). */
+    private static final Object[][] SCENES = {{"arrive_lot", 0.60f}, {"arrive_desert", 0.60f}};
+    /** Lo que dura el más largo de los otros, con su espera: después se devuelve el audio. */
     private static final long LONGEST = 2100;
 
     /** ¿Es el diseño del carro? En la versión original no suena nada de esto. Lo fija Main. */
@@ -62,7 +64,7 @@ final class Sounds {
     /** 0 apagados, 1 suaves, 2 normales. */
     static int volume() { return app == null ? 0 : prefs().getInt("snd", 2); }
 
-    /** key: snd_doors, snd_welcome, snd_tap, snd_summary o snd_turn. */
+    /** key: snd_doors, snd_welcome, snd_arrive, snd_tap, snd_summary o snd_turn. */
     static boolean on(String key) { return car && volume() > 0 && prefs().getBoolean(key, true); }
 
     /** Deja los sonidos cargados. Se puede llamar otra vez: solo hace algo si cambió por dónde suenan los pitidos. */
@@ -136,6 +138,49 @@ final class Sounds {
             /** El aviso de puerta abierta suena siempre: si su archivo no se pudo, el pitido. */
             private void lost() { if (alert) Beep.play(app, name.equals("door_alarm") ? Beep.TWO : Beep.UP, 260); }
         }, Math.max(openAt, SystemClock.uptimeMillis()));
+    }
+
+    // ── La llegada del carro ──
+    private static int sceneVoice;
+
+    /** Carga uno de los largos, y suelta el otro. */
+    static void prepare(Context c, String name) {
+        load(c);
+        if (cues == null) return;
+        for (Object[] x : SCENES) {
+            Integer id = ids.get(x[0]);
+            if (!x[0].equals(name)) { if (id != null) { ids.remove(x[0]); ready.remove(id); cues.unload(id); } }
+            else if (id == null) try { level.put(name, (Float) x[1]); ids.put(name, file(cues, name)); } catch (Throwable e) { Guard.log("Sonidos: " + e); }
+        }
+    }
+    static boolean prepared(String name) { Integer id = ids.get(name); return id != null && ready.contains(id); }
+
+    /** Suena uno de los largos, ya cargado. Devuelve cuándo empieza a oírse (uptimeMillis): la imagen va a la par. */
+    static long scene(final String name, long ms) {
+        long now = SystemClock.uptimeMillis();
+        final Integer id = ids.get(name);
+        if (id == null || !ready.contains(id)) return now;
+        try { if (am.getMode() != AudioManager.MODE_NORMAL) return now; } catch (Throwable ignored) { }
+        open(ms);
+        final float v = level.get(name) * (volume() == 1 ? 0.5f : 1);
+        long at = Math.max(openAt, now);
+        UI.postAtTime(new Runnable() { public void run() {
+            sceneVoice = cues.play(id, v, v, 1, 0, 1);
+            android.util.Log.i("StradaSound", name + (sceneVoice == 0 ? " no sonó" : ""));
+        }}, SCENES, at);
+        return at;
+    }
+
+    /** La saltaron: se apaga en un momento y devuelve el audio. */
+    static void hush() {
+        UI.removeCallbacksAndMessages(SCENES);
+        final int voice = sceneVoice; final SoundPool pool = cues; final float v = volume() == 1 ? 0.3f : 0.6f;
+        sceneVoice = 0;
+        if (voice != 0) for (int i = 1; i <= 8; i++) { final int k = i; UI.postDelayed(new Runnable() { public void run() {
+            try { if (k < 8) pool.setVolume(voice, v * (8 - k) / 8, v * (8 - k) / 8); else pool.stop(voice); } catch (Throwable ignored) { }
+        }}, 35 * i); }
+        long end = SystemClock.uptimeMillis() + 400;
+        if (until > end) { until = end; UI.removeCallbacks(DONE); UI.postAtTime(DONE, until); }
     }
 
     /** Las puertas que cambiaron, cada una de su lado. */

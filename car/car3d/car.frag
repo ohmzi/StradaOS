@@ -11,11 +11,26 @@ uniform sampler2D uRelief; uniform highp mat4 uModel; varying float vO;         
 uniform vec3 uEye, uCol, uGlow; uniform vec4 uDoors; uniform vec3 uLids; uniform float uKind, uPart, uLight, uBrake, uNight, uAlpha, uFlip, uDim, uSweep; uniform vec2 uTurn;
 // uKind: 0 skin, 1 moving panel, 2 inside of a panel, 3 wheel, 4 cabin, 5 mirror, 6 shadow
 vec4 pick(vec2 a, vec2 b, vec2 c, vec2 d, vec4 k, sampler2D t) { vec2 s = 1.0 / vec2(2048.0, 1740.0); return texture2D(t, a*s)*k.x + texture2D(t, b*s)*k.y + texture2D(t, c*s)*k.z + texture2D(t, d*s)*k.w; }
+#ifdef WORLD
+// Only for the arrival (car/arrive): the car stands in a place, not in the studio. uWorld: 1 in the place, 0 back in the studio. uRoom: what is round it
+uniform float uWorld; uniform mat4 uToWorld; uniform sampler2D uRoom; uniform vec3 uAmb, uKey, uKeyCol, uFloor;
+vec3 place(vec3 r) { vec3 w = mat3(uToWorld[0].xyz, uToWorld[1].xyz, uToWorld[2].xyz) * r; vec2 q = w.xy / (1.0 + abs(w.z)) * 0.5; vec3 t = texture2D(uRoom, vec2(0.5 + q.x, 0.5 - q.y)).rgb; t = t * t * 2.2; return w.z > 0.0 ? t : mix(t * 0.5, uFloor, smoothstep(0.0, -0.25, w.z)); }
+vec3 worldly(vec3 N) { return uAmb * (0.72 + 0.55 * N.z) + uKeyCol * max(0.0, dot(N, uKey)); }
+#define LIT wl *
+#else
+#define LIT
+#endif
 vec3 sky(vec3 r) {                                                            // a dark studio: floor, bright horizon, long soft boxes
+#ifdef WORLD
+  if (uWorld > 0.999) return place(r);
+#endif
   float h = r.z + 0.05 * r.x; vec3 c = mix(vec3(0.020,0.022,0.027), vec3(0.10,0.11,0.125), smoothstep(-0.9, -0.05, h));
   c = mix(c, vec3(0.78,0.83,0.90), smoothstep(-0.03, 0.05, h)); c = mix(c, vec3(0.30,0.34,0.40), smoothstep(0.05, 0.42, h));
   float box = smoothstep(0.50, 0.56, h) * smoothstep(0.90, 0.82, h) * smoothstep(0.75, 0.60, abs(r.y + 0.10)); c += vec3(1.05,1.08,1.12) * box;
   c += vec3(0.35) * smoothstep(0.93, 1.0, h);
+#ifdef WORLD
+  if (uWorld > 0.001) return mix(c * mix(1.0, 0.80, uNight), place(r), uWorld);
+#endif
   return c * mix(1.0, 0.80, uNight);
 }
 // the welcome: in the dark only a passing light draws the edges. uDim 1 = everything lit, uSweep = where that light is (x)
@@ -96,28 +111,42 @@ vec3 tailLamp(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
 
 vec3 headLamp(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
   float d = 9.0, s = 1.0; HEAD_EDGE(p, d, s); d = s * sqrt(d); float in_ = cov(d, px); if (in_ < 0.004) return c;
-  vec3 T, B; across(N, 1.0, T, B); vec2 v = sink(N, V, T, B), m = p - 0.010 * v, h = p - 0.020 * v; float f = pow(1.0 - max(0.0, dot(N, V)), 4.0);
-  float lo = HEAD_LOW(h.x), hi = HEAD_HIGH(h.x), y = (h.y - lo) / (hi - lo), x = HEAD_U(h.x);
-  // a silver bowl, darker at the back, never black
-  vec3 o = vec3(0.115,0.122,0.135) * (0.70 + 0.75 * smoothstep(0.15, 0.95, y)) + 0.16 * sky(reflect(-V, normalize(N + B * (0.9 - 1.5 * y))));
-  // a row of cut crystal: leaning cells that melt into each other, with a clear bright edge between two
-  float bow = 2.0 * y - 1.0, u = (x - 0.060 - 0.035 * y + 0.016 * bow * bow) / 0.128, n = floor(u), q = fract(u), first = step(u, 1.0);
-  float body = smoothstep(0.23, 0.30, y) * smoothstep(0.90, 0.83, y) * smoothstep(0.0, 0.08, u) * smoothstep(6.0, 5.92, u);
-  float soft = 0.04 + px / 0.022; vec2 k = vec2(q * 2.0 - 1.0, (y - 0.565) / 0.305); vec3 g = cut(k, N, V, T, B, 0.55, soft), g2 = cut(k.yx * vec2(1.0, -1.0) + 0.35 * k, N, V, T, B, 0.95, soft);
-  float core = exp(-dot(k * vec2(1.0, 0.85), k * vec2(1.0, 0.85)) * 2.2), wall = exp(-min(q, 1.0 - q) * 0.128 * HEAD_LONG / 0.0042), facet = exp(-abs(abs(k.x) - abs(k.y)) * 9.0);
-  vec3 ice = vec3(0.155,0.170,0.190) + 0.44 * g + 0.20 * g2 + vec3(0.13,0.145,0.16) * facet + vec3(0.30,0.33,0.37) * wall;
-  ice *= 0.86 + 0.22 * y; ice *= mix(uDim, 1.0, uLight);
-  ice = mix(ice, ice * 0.95 + vec3(0.17,0.18,0.20) + vec3(0.40,0.40,0.385) * core + 0.16 * wall, uLight);      // lit from inside: the cuts still show
-  o *= mix(uDim, 1.0, uLight); o += vec3(0.30,0.32,0.35) * uLight * smoothstep(0.0, 0.5, y) * 0.8; o = mix(o, ice, body);
-  // amber at the outer corner
-  float am = smoothstep(0.868, 0.880, x - 0.05 * y) * cov(d + 0.010, 0.004), ar = abs(fract(h.y / 0.011) - 0.5) * 2.0; ar = mix(0.5, ar, clamp(0.011 / px * 0.35 - 0.3, 0.0, 1.0));
-  o = mix(o, mix(vec3(0.62,0.25,0.035) * (0.70 + 0.45 * ar) * uDim, vec3(1.50,0.70,0.10) * (0.85 + 0.25 * ar), turn), am);
-  // daytime light: a frosted tube along the foot that turns up before the amber
-  float tube = HEAD_GUIDE(m), tl = line(tube, 0.0072, px), tt = sqrt(max(0.0, 1.0 - pow(min(1.0, tube / 0.0072), 2.0)));
-  o += vec3(0.45,0.47,0.50) * uLight * exp(-max(0.0, tube - 0.007) / 0.012) * 0.6;
-  o = mix(o, mix((vec3(0.46,0.48,0.52) * (0.62 + 0.45 * tt) + 0.10 * sky(reflect(-V, N))) * uDim, vec3(1.35,1.36,1.38), uLight), tl);
-  o = mix(o, vec3(0.030,0.032,0.036), 0.85 * line(abs(d), 0.0030, px));                // a slim dark seal round it
-  o += sky(reflect(-V, N)) * (0.045 + 0.45 * f) * uDim;
+  vec3 T, B; across(N, 1.0, T, B); vec2 v = sink(N, V, T, B), m = p - 0.008 * v, h = p - 0.017 * v; vec3 R = reflect(-V, N); float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), on = uLight, off = mix(uDim, 1.0, on);
+  float lip = HEAD_LIP(p.x), under = HEAD_UNDER(p.x), tip = smoothstep(1.060, 1.110, p.x + 0.5 * (p.y - 0.74));
+  // a smoked box behind clear glass: dark, but never a flat black
+  float ft = HEAD_FOOT(h.x), hd = HEAD_TOP(h.x), y = (h.y - ft) / (hd - ft);
+  vec3 o = (vec3(0.040,0.043,0.050) + 0.075 * sky(reflect(-V, normalize(N + 0.5 * B)))) * (0.75 + 0.5 * smoothstep(0.9, 1.5, y)) * off;
+  // the crystal: eight curved blades of clear glass, one behind the other. u counts them from the outside, each ends in a bright rim at its foot
+  float e = clamp(1.0 - y, 0.0, 1.0), sweep = 0.022 * e * e + 0.030 * (1.0 - sqrt(max(0.0, 1.0 - pow(e, 4.0) * 0.97))), u = (1.026 - h.x - sweep) / 0.0503, n = floor(u), q = fract(u), fine = px / 0.0503, scoop = y - 0.20 * (1.0 - q) * (1.0 - q);
+  float row = smoothstep(-0.02 - 1.5 * px / 0.048, 0.02, scoop) * smoothstep(1.10, 0.96, y) * smoothstep(-0.95, -0.80, u) * smoothstep(8.05, 7.95, u);
+  vec3 T2 = normalize(T * (1.0 - 1.6 * q) + 0.35 * B), g1 = sky(reflect(-V, normalize(N + 0.75 * T2))), g2 = sky(reflect(-V, normalize(N + B * (0.9 - 1.5 * y) - 0.4 * T)));
+  float ridge = exp(-(1.0 - q) * 0.0503 / (0.0016 + 0.5 * px)), back = exp(-q * 0.0503 / (0.0010 + 0.5 * px)), thread = mix(0.4, pow(0.5 + 0.5 * cos((1.0 - q) * 34.0), 3.0), clamp(0.016 / fine - 0.3, 0.0, 1.0)) * smoothstep(0.42, 0.62, q);
+  float rim = exp(-abs(scoop - 0.045) * (hd - ft) / (0.0020 + 0.5 * px)), deep = smoothstep(0.02, 0.75, q);
+  vec3 ice = mix(vec3(0.050,0.055,0.064), vec3(0.185,0.198,0.220), deep) + 0.40 * g1 * deep * (0.45 + 0.55 * y) + 0.16 * g2 + vec3(0.20,0.215,0.235) * thread * (0.35 + 0.65 * y) + vec3(0.50,0.53,0.56) * ridge * (0.45 + 0.55 * e) + vec3(0.10) * back + vec3(0.70,0.72,0.74) * rim;
+  ice *= off; float glow = exp(-pow((q - 0.58) / 0.30, 2.0)) * smoothstep(-0.1, 0.55, y) * smoothstep(1.25, 0.70, y);
+  ice += on * (vec3(0.16,0.17,0.19) + vec3(0.62,0.63,0.62) * glow + vec3(0.30,0.32,0.34) * (ridge + rim));
+  o += vec3(0.11,0.12,0.135) * on * smoothstep(0.55, 0.0, abs(y - 0.5) - 0.35);
+  o = mix(o, ice, row);
+  // the inner end: fins that lie across, an upright bar between them
+  vec2 k = vec2((h.x - 0.571) / 0.052, (h.y - 0.6495 - 0.12 * (h.x - 0.571)) / 0.029); float fin = abs(fract(h.y / 0.0094 - 0.12 * k.x) - 0.5) * 2.0; fin = mix(0.45, smoothstep(0.55, 0.95, fin), clamp(0.0094 / px * 0.35 - 0.3, 0.0, 1.0));
+  float comb = smoothstep(1.02, 0.80, max(abs(k.x), abs(k.y) * (1.0 + 1.1 * max(0.0, -k.x - 0.2)))) * (1.0 - row) * smoothstep(1.1, -0.2, abs(k.x));
+  o = mix(o, ((vec3(0.10,0.108,0.12) + vec3(0.34,0.36,0.385) * fin + 0.16 * g2) + vec3(0.40,0.42,0.45) * line(abs(h.x - 0.589 - 0.10 * (h.y - 0.65)), 0.0028, px)) * off + on * vec3(0.20,0.21,0.23) * (0.5 + fin), comb * 0.9);
+  // the clear corner: pale glass, the side marker in it
+  vec3 pale = (vec3(0.13,0.138,0.15) + 0.34 * sky(reflect(-V, normalize(N + 0.35 * B)))) * uDim; float corner = smoothstep(1.085, 1.105, p.x + 0.35 * (p.y - 0.72)); o = mix(o, pale, corner * 0.9);
+  float w = 9.0, t = 1.0; HEAD_AMBER(m, w, t); w = t * sqrt(w); float flute = abs(fract((m.x + 0.5 * m.y) / 0.0105) - 0.5) * 2.0; flute = mix(0.5, flute, clamp(0.0105 / px * 0.35 - 0.3, 0.0, 1.0));
+  o = mix(o, mix((vec3(0.66,0.23,0.030) * (0.70 + 0.50 * flute) + 0.06 * sky(R)) * uDim + vec3(0.20,0.07,0.01) * on, vec3(1.50,0.68,0.09) * (0.85 + 0.25 * flute), turn), cov(w, px)); o = mix(o, vec3(0.75,0.77,0.80) * off, line(abs(w - 0.0016), 0.0016, px) * smoothstep(0.700, 0.735, m.y) * 0.8);
+  // daytime light: two slanted bars of fine threads at the outside that run on as a tube along the foot
+  float bar = HEAD_BAR(m), tube = HEAD_TUBE(m), bl = line(bar, 0.0108, px) * cov(0.669 - m.y, 0.003) * smoothstep(0.752, 0.738, m.y), tl = line(tube, 0.0060, px), tt = sqrt(max(0.0, 1.0 - pow(min(1.0, tube / 0.0060), 2.0)));
+  float comb2 = mix(0.5, abs(fract((m.x - 0.72 * m.y) / 0.0050) - 0.5) * 2.0, clamp(0.0050 / px * 0.35 - 0.3, 0.0, 1.0));
+  o += vec3(0.42,0.44,0.47) * on * (exp(-max(0.0, min(tube, bar) - 0.006) / 0.010)) * 0.55;
+  o = mix(o, mix((vec3(0.34,0.355,0.385) * (0.60 + 0.50 * tt) + 0.14 * sky(R)) * uDim, vec3(1.35,1.36,1.38), on), tl);
+  o = mix(o, mix((vec3(0.44,0.46,0.49) + vec3(0.24,0.25,0.26) * comb2 + 0.20 * g2) * uDim, vec3(1.36,1.37,1.39) - 0.14 * comb2, on), bl);
+  // the brow over it: a bright chrome strip, its darker underside, and a shadow below
+  vec3 hi = (vec3(0.50,0.515,0.53) + 0.62 * sky(reflect(-V, normalize(N + 0.55 * B)))) * uDim, dusk = (vec3(0.085,0.088,0.092) + 0.34 * sky(reflect(-V, normalize(N - 0.35 * B)))) * uDim;
+  o *= 1.0 - 0.55 * smoothstep(0.016, 0.0, under - p.y) * (1.0 - tip);
+  o = mix(o, dusk, cov(under - p.y, px) * smoothstep(1.030, 0.960, p.x)); o = mix(o, hi, cov(lip - p.y, px) * (1.0 - cov(1.128 - p.x, px))); o = mix(o, vec3(0.05), line(abs(p.y - lip), 0.0010, px) * (1.0 - tip) * 0.6);
+  o = mix(o, vec3(0.026,0.028,0.032), 0.90 * line(abs(d), 0.0026, px));                // a slim dark seal round it
+  o += sky(R) * (0.030 + 0.42 * f) * uDim;                                              // smooth glass over all of it
   return mix(c, o, in_);
 }
 #endif
@@ -194,6 +223,9 @@ void main() {
   vec3 lampAt = vec3(0.0); float lampPx = 0.004, ay = abs(vP.y), plastic = 0.0; vec4 paint = vec4(0.0), trim = vec4(0.0); float top = 0.0; vec3 relief = vec3(0.5, 0.5, 1.0), flat_ = N;
   if (uKind < 2.5) {
     top = step(0.70, vS);
+#ifdef LAYERS
+    { float a = atan(ay, max(0.05, vP.x-1.3)) * 1.15; if (vP.x > 1.72 && a < 1.25) top = step(BROW_Z(a) + 0.0035, vP.z); }      // a clean edge where the drawing from above meets the one from the front
+#endif
 #ifdef SUV
     float over = clamp((vS - 0.70) / max(0.00001, footprint(vec2(vS, 0.0))) + 0.5, 0.0, 1.0);      // a clean edge where the drawing from above meets the one from the front
 #endif
@@ -229,6 +261,9 @@ void main() {
   }
   vec3 R = reflect(-V, N); float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), up = N.z * 0.5 + 0.5;
   vec3 L = normalize(vec3(0.35, 0.25, 0.9)); float dif = max(0.0, dot(N, L)); vec3 c; float al = 1.0;
+#ifdef WORLD
+  vec3 wl = mix(vec3(1.0), worldly(N), uWorld);                                 // the light of the place
+#endif
   if (uKind < 0.5 && back) c = vec3(0.012,0.013,0.016);
   else if (uKind > 1.5 && uKind < 2.5) { c = mix(vec3(0.10,0.11,0.13), vec3(0.19,0.20,0.23), up); if (paint.r > 0.5) c = vec3(0.10,0.12,0.15);
     if (uPart > 4.5) {                                                           // under the hood lid and the trunk lid: pressed ribs
@@ -269,7 +304,13 @@ void main() {
     float face = max(0.0, dot(N, V)), flop = pow(face, 2.2);                     // metallic: bright where it faces you, deep at the edges
     float fl = fract(sin(dot(floor(vP * 260.0), vec3(12.99, 78.23, 37.72))) * 43758.55);
     vec3 pearl = mix(uCol * vec3(0.86,0.90,1.02), uCol, flop) * (0.30 + 0.62 * flop) + uCol * (0.34 * dif + 0.26 * up * up);
+#ifdef WORLD
+    pearl *= wl;
+#endif
     c = (pearl + uCol * 0.10 * (fl - 0.5) * flop) * ao + sky(R) * (0.17 + 0.70 * f) * mix(0.5, 1.0, ao);
+#ifdef WORLD
+    c += uWorld * (0.17 * sky(R) * mix(0.5, 1.0, ao) - 0.08 * uCol * (fl - 0.5) * flop * ao);      // outdoors: more mirror, finer flakes
+#endif
     vec3 room = sky(R);                                                          // what the surface mirrors
 #ifdef SUV
     float hole = uKind < 1.5 ? mix(0.30, 1.0, smoothstep(0.15, 0.95, vO)) * relief.b : 1.0;       // less light in the hollows
@@ -279,7 +320,7 @@ void main() {
       vec3 g = mix(vec3(0.020,0.024,0.031), vec3(0.060,0.070,0.085), smoothstep(GLASS.x, GLASS.y, vP.z)) + room * (0.13 + 0.70 * f); c = mix(c, g, paint.r);
       c = mix(c, vec3(0.022,0.025,0.030) + room * 0.05, paint.g * (1.0 - paint.r * 0.6));
 #ifdef SUV
-      vec3 satin = vec3(0.088,0.093,0.102) * (0.55 + 0.75 * up + 0.35 * dif) + room * (0.085 + 0.30 * f) + vec3(0.10,0.11,0.12) * pow(1.0 - face, 3.0); c = mix(c, satin, paint.g * plastic); c *= mix(1.0, hole, max(paint.g, paint.r));
+      vec3 satin = LIT vec3(0.088,0.093,0.102) * (0.55 + 0.75 * up + 0.35 * dif) + room * (0.085 + 0.30 * f) + vec3(0.10,0.11,0.12) * pow(1.0 - face, 3.0); c = mix(c, satin, paint.g * plastic); c *= mix(1.0, hole, max(paint.g, paint.r));
       if (top > 0.5 && vP.z > 1.45) c = mix(c, mix(vec3(0.045,0.068,0.092), vec3(0.16,0.21,0.26), smoothstep(-0.45, 0.25, vP.x + 0.55 + 0.35 * ay)) + room * (0.10 + 0.6 * f), paint.r * step(vP.x, 0.08));       // the glass of the sunroof
 #endif
       c = mix(c, vec3(0.30,0.31,0.33) + room * 0.75, trim.r);
@@ -308,6 +349,9 @@ void main() {
     }
   }
   c = pow(max(c, 0.0), vec3(0.92));
+#ifdef WORLD
+  if (uKind > 1.5 && uKind < 4.5) c *= mix(vec3(1.0), wl, 0.85);
+#endif
   if (uKind > 3.5 && uKind < 4.5) c *= uDim; else if (uKind > 1.5) c = stage(c, N, V);       // the inside stays dark
   gl_FragColor = vec4(c, 1.0) * al * uAlpha;
 }

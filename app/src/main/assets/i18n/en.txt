@@ -2958,3 +2958,31 @@ Por si Android dice «Ajuste restringido»: tres puntos, «Permitir ajustes rest
 Forma del carro	Car shape
 El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida	The car drawn on the home screen, when a door opens and in the welcome
 Sedán	Sedan
+Con el carro parado	With the car parked
+Temas	Themes
+Carro	Car
+Menos	Less
+Letra	Text
+Reproductor y Bluetooth	Player and Bluetooth
+Tarjetas y barra de arriba	Cards and top bar
+{} botones	{} buttons
+Temas gratis y premium	Free and premium themes
+Aceite, filtros y más	Oil, filters and more
+Toca el cambio de aceite	Oil change due
+Aceite en {}	Oil in {}
+Idioma, copia y encendido	Language, backup, startup
+Nombre y foto	Name and photo
+Velocidad y unidades	Speed and units
+Estilo del mapa	Map style
+Ver los temas en	Show the themes in
+Llegada del carro	Car arrival
+Al cambiar de carro, entra manejando y se estaciona en el inicio. Tócala para saltarla	After you change the car, it drives in and parks on the home screen. Tap to skip it
+Ver la llegada	Play the arrival
+Se abre el inicio y entra tu carro	Opens the home screen and your car drives in
+Sonido de la llegada	Arrival sound
+Con la animación, al cambiar de carro	With the animation, when you change the car
+Reproductor	Player
+Desarrollador: {}	Developer: {}
+Compara la tuya con la última de GitHub	Compares yours with the latest on GitHub
+Buscar ahora	Check now
+Sonido de llegada de la SUV	SUV arrival sound

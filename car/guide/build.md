@@ -33,7 +33,7 @@ layout with the same hooks: its package is `com.stradaos.launcher.car.debug`.
 |---|---|---|
 | Package | `com.stradaos.launcher.car` | `com.stradaos.launcher` |
 | Car data | On by itself with CAN type 21 | Off until you turn it on |
-| Updates | Links to this fork's main page | Looks at the original's Releases |
+| Updates | Compares with `car/download/version.json` on this fork's `main` | Looks at the original's Releases |
 | Paid themes | Locked, same as the original | Locked |
 
 ## Tests
@@ -80,6 +80,8 @@ SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/replay-app/build.sh
 adb shell am start -n com.stradaos.launcher.debug/com.stradaos.launcher.Main --es prueba llegada-demo
 ```
 
+`entrada` plays the arrival of the chosen car, and `entrada:3000` holds it still at 3 seconds.
+
 ## What stays private
 
 The maintainer keeps a private repo with the signing keys and the recorded drives. Nothing above needs it. With it beside this one:
@@ -100,7 +102,8 @@ K=$(realpath $STRADAOS_PRIVATE)/signing
 CAR_KEYSTORE=$K/accord-release.keystore CAR_KEYSTORE_PASSWORD=$(cat $K/accord-release.password) ./gradlew assembleCar
 ```
 
-Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `sha256sum *.apk > SHA256SUMS.txt`.
+Then `ANDROID_HOME=<sdk> car/release.sh`: it copies the APK to `car/download/` and writes `SHA256SUMS.txt` and `version.json` there. Commit them
+together: **Check for updates** in the app reads `version.json`, and `car/tests/run.sh` fails when it does not match the APK.
 
 ## Other tools
 
@@ -111,7 +114,12 @@ Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `s
   - `relief.png` is only in the SUV: small depth that the mesh is too coarse for, such as gaps, grille cells and glass edges. Red and green are the slope, blue is how dark it is in there
   - The lamps of both cars are worked out in `car.frag`, from outlines in `fit.json`
   - `BADGE=<script>` draws a maker's emblem from a script kept out of this repo. Rename the result to `paint-<name>.png` and `trim-<name>.png`
+  - After a change in a car, `node car/car3d/portraits.js` (Playwright) makes the pictures in Settings again: `app/src/main/assets/car/pics/`
   - To look at one: serve the folder and open a page that loads `view.js`, with `?car=<folder>/`
+- `car/arrive/`: makes the two scenes in which the chosen car drives in (numpy, scipy, Pillow). `build.sh` writes everything into the app
+  - `lot.py` and `desert.py` are the places, `lot_track.py` and `desert_track.py` the driving, `sound.py` the sound. The SUV's is built on free recordings in `sounds/` ([credits](../arrive/sounds/CREDITS.md)) by `real.py`; the rest is code. Made again, it comes out the same but for small random details. The track holds 60 moments a second of the car, the wheels, the camera, the dust and the fade
+  - The drawing is `assets/arrive/gl/`, plus the car's own `car.frag` with `WORLD` defined. The app (`CarStage`) and the browser (`stage.js`) use the same files. A change to the car reaches the scenes by itself
+  - To look without a device: `node shot.js lot 960 360 out.jpg 3 1 3 5` for pictures, `video.js` for a film
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
 - `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up
 - `car/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser
