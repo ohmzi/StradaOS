@@ -47,6 +47,33 @@ def skin(solid, D, X, Y, Z, soft, top, calm=0):
     t = half[tri]; c = np.cross(t[:,1,:3]-t[:,0,:3], t[:,2,:3]-t[:,0,:3]); bad = (c * t[:,:,3:6].sum(1)).sum(1) < 0; tri = tri.copy(); tri[bad] = tri[bad][:, ::-1]
     ok = np.linalg.norm(c, axis=1) > 1e-9; tri = tri[ok]
     return half, tri
+def steps(*runs):                                                    # grid lines that stand closer where more happens: (from, to, spacing), ..., the spacing changes little by little
+    x = runs[0][0]; end = runs[-1][1]; at = np.array([(a+b)/2 for a, b, _ in runs]); d = np.array([c for *_, c in runs]); out = [x]
+    knots = np.concatenate([[a + min(.05, (b-a)*.3), b - min(.05, (b-a)*.3)] for a, b, _ in runs]); gap = np.repeat(d, 2)
+    while x < end: x += np.interp(x, knots, gap); out.append(x)
+    return np.array(out)
+def skin_fine(solid, X, Y, Z, soft, top, press=.064, calm=1.8):
+    """Like skin(), on grid lines that do not stand evenly (see steps): small creases get small triangles, a door gets large ones.
+    press: how widely soft() presses out dents, in metres. calm: how far, in cells, the directions are evened out so that
+    reflections run smooth; across an edge they are left alone."""
+    ax = [np.asarray(a, float) for a in (X, Y, Z)]; n = [np.arange(len(a)) for a in ax]; gap = [np.gradient(a) for a in ax]
+    vol = solid(*[g.ravel() for g in np.meshgrid(*ax, indexing='ij')])[0].reshape([len(a) for a in ax]); s = soft(*np.meshgrid(*ax, indexing='ij'))
+    smoothed = gaussian_filter(vol, [press/np.median(g) for g in gap], mode='mirror'); fine = gaussian_filter(vol, .6, mode='mirror'); vol = fine*(1-s) + smoothed*s; CO = spline_filter(vol, 3, mode='mirror')
+    F3 = lambda Q: map_coordinates(CO, [np.interp(Q[:, i], ax[i], n[i]) for i in range(3)], order=3, mode='mirror', prefilter=False)
+    def slope(Q, k=.6):                                                  # measured over about one cell, whatever its size there
+        o = []
+        for i in range(3): e = np.interp(Q[:, i], ax[i], gap[i])*k; d = np.zeros_like(Q); d[:, i] = e; o.append((F3(Q + d) - F3(Q - d)) / (2*e))
+        return np.stack(o, 1)
+    P, tri, _, _ = marching_cubes(vol, 0); P = np.stack([np.interp(P[:, i], n[i], ax[i]) for i in range(3)], 1)
+    for _ in range(4):
+        g = slope(P); edge = P[:, 1] < 1e-6; P = P - g * np.clip(F3(P)[:, None] / np.maximum((g*g).sum(1, keepdims=True), .1), -.006, .006); P[edge, 1] = 0
+    N = slope(P); N[P[:, 1] < 1e-6, 1] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True); _, rw, cl = solid(*P.T)
+    if calm:
+        CO = spline_filter(gaussian_filter(vol, calm, mode='mirror'), 3, mode='mirror'); n = slope(P, .9); n[P[:, 1] < 1e-6, 1] = 0; n /= np.linalg.norm(n, axis=1, keepdims=True)      # slope() reads CO
+        w = .85*ramp((N*n).sum(1), .78, .95)[:, None]; N = N*(1-w) + n*w; N /= np.linalg.norm(N, axis=1, keepdims=True)
+    half = np.concatenate([P, N, (.4 + .6*top(P, N, rw, cl))[:, None]], 1).astype('f4')
+    t = half[tri]; c = np.cross(t[:,1,:3]-t[:,0,:3], t[:,2,:3]-t[:,0,:3]); bad = (c * t[:,:,3:6].sum(1)).sum(1) < 0; tri = tri.copy(); tri[bad] = tri[bad][:, ::-1]
+    return half, tri[np.linalg.norm(c, axis=1) > 1e-9]
 def grid_mesh(P, sec, flip=False):
     du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1); n = np.cross(du, dv)
     n /= np.maximum(1e-9, np.linalg.norm(n, axis=2, keepdims=True))

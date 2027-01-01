@@ -46,29 +46,50 @@ void across(vec3 N, float way, out vec3 T, out vec3 B) { B = normalize(vec3(0.0,
 vec2 sink(vec3 N, vec3 V, vec3 T, vec3 B) { return clamp(vec2(dot(V, T), dot(V, B)) / max(0.40, dot(V, N)), -1.2, 1.2); }     // where a thing below the glass appears
 
 vec3 tailLamp(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
-  float d = 9.0, s = 1.0; TAIL_EDGE(p, d, s); d = s * sqrt(d); float in_ = cov(d, px); if (in_ < 0.004) return c;
-  vec3 T, B; across(N, -1.0, T, B); vec2 v = sink(N, V, T, B), m = p - 0.010 * v, h = p - 0.018 * v; float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), tail = uLight * 0.85, on = max(tail, uBrake);
-  // the clear window: silver ribs behind it
-  float w = 9.0, t = 1.0; TAIL_WINDOW(p, w, t); w = t * sqrt(w);
-  float rib = abs(fract(h.x / 0.0125) - 0.5) * 2.0; rib = mix(0.5, rib, clamp(0.0125 / px * 0.35 - 0.3, 0.0, 1.0));
-  vec3 clear = (vec3(0.20,0.205,0.215) + 0.30 * sky(normalize(reflect(-V, normalize(N + T * (rib - 0.5) * 1.2 + B * 0.25))))) * (0.55 + 0.60 * rib); clear *= 0.72 + 0.28 * smoothstep(0.0, 0.016, -w);
-  float wing = smoothstep(-0.004, 0.004, TAIL_SIDE(p)); turn *= mix(0.35, 1.0, wing);
-  clear = mix(clear * mix(uDim, 1.0, turn), vec3(1.45,0.66,0.08) * (0.62 + 0.50 * rib), turn) + vec3(0.16,0.008,0.012) * on * smoothstep(0.030, 0.0, -w);
-  // red glass: a body with depth, the light guide that wraps the window, a finer one outside it, and the brake row
-  float g1 = TAIL_GUIDE(m), g2 = TAIL_OUTER(m), edge = -d;
-  vec3 red = vec3(0.300,0.012,0.020) * (0.62 + 0.55 * smoothstep(0.0, 0.030, edge)) + vec3(0.10,0.004,0.006) * (sky(reflect(-V, normalize(N + B * 0.5))));
-  float cell = abs(fract(m.x / 0.0190) - 0.5) * 2.0, row = TAIL_ROW(m), lit = 0.0; cell = mix(0.4, cell, clamp(0.019 / px * 0.35 - 0.3, 0.0, 1.0));
-  float ro = cov(row - 0.0062, px); red = mix(red, vec3(0.44,0.024,0.032) * (0.70 + 0.55 * smoothstep(0.95, 0.30, cell)), ro);
-  float t1 = sqrt(max(0.0, 1.0 - pow(min(1.0, g1 / 0.0092), 2.0))), t2 = sqrt(max(0.0, 1.0 - pow(min(1.0, g2 / 0.0036), 2.0)));       // round tubes: bright along the middle
-  float l1 = line(g1, 0.0092, px), l2 = line(g2, 0.0036, px);
-  red = mix(red, vec3(0.20,0.006,0.012), 0.55 * line(g1, 0.0125, px)); red = mix(red, vec3(0.50,0.030,0.040) * (0.55 + 0.60 * t1), l1); red = mix(red, vec3(0.46,0.026,0.036), 0.75 * l2);
-  red *= mix(uDim, 1.0, on);
-  red += vec3(0.30,0.006,0.012) * on * (0.35 + exp(-max(0.0, g1 - 0.009) / 0.014));
-  red = mix(red, vec3(1.16,0.13,0.11) + vec3(0.14,0.16,0.13) * t1 * t1 * (0.6 + uBrake), l1 * min(1.0, on * 1.15)); red = mix(red, vec3(0.95,0.075,0.080), 0.80 * l2 * on);
-  red = mix(red, vec3(1.25,0.22,0.17) * (0.75 + 0.45 * smoothstep(0.9, 0.2, cell)), ro * uBrake);
-  vec3 o = mix(red, clear, cov(w, px)); o *= 1.0 - 0.60 * line(abs(w), 0.0016, px);
-  o = mix(o, vec3(0.010,0.004,0.006), 0.90 * line(TAIL_CUT(p), 0.0032, px)); o *= 1.0 - 0.70 * line(abs(d), 0.0024, px);
-  o += sky(reflect(-V, N)) * (0.035 + 0.42 * f) * mix(uDim, 1.0, 0.0);                  // the smooth glass over all of it
+  float d = 9.0, s = 1.0; TAIL_EDGE(p, d, s); d = s * sqrt(d); float in_ = cov(d, px), on = max(uLight * 0.85, uBrake), spill = clamp(1.0 - d / 0.055, 0.0, 1.0);
+  c += vec3(0.52,0.012,0.016) * on * spill * spill * spill; if (in_ < 0.004) return c;                  // lit, it reddens the paint round it
+  vec3 T, B; across(N, -1.0, T, B); vec2 v = sink(N, V, T, B), m = p - 0.007 * v, h = p - 0.020 * v; vec3 R = reflect(-V, N); float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), off = mix(uDim, 1.0, on);
+  float side = TAIL_SIDE(p), wing = step(0.0, side), seam = TAIL_SEAM(p), brow = TAIL_BROW(p.x), ed = -d;
+  // the deep red chamber at the outside, a fine line in it; the lower arm on the lid is brighter
+  vec3 o = mix(mix(vec3(0.34,0.018,0.026), vec3(0.50,0.028,0.036), smoothstep(0.742, 0.760, p.y)), mix(vec3(0.15,0.007,0.014), vec3(0.42,0.026,0.034), smoothstep(0.785, 0.885, m.y)), wing) * off;
+  // the ribbon: a wide band of red light that bends round the window and runs along the foot. u: 0 its outer edge, 1 its inner
+  float a = 9.0, b = 9.0, e = 9.0, q = 1.0; TAIL_RIBBON(m, a, b, e, q); a = sqrt(a); b = sqrt(b); e = sqrt(e); float u = a / (a + b), wide = a + b, rib = cov(q * min(min(a, b), e), px) * wing;
+  o += vec3(0.30,0.006,0.010) * on * exp(-a / 0.022) * wing;
+  float thin = line(TAIL_THIN(m), 0.0021, px) * wing; o = mix(o, mix(vec3(0.56,0.042,0.048) * off, vec3(1.02,0.085,0.080), on), thin * 0.85);
+  float tone = u < 0.5 ? mix(0.74, 1.04, smoothstep(0.0, 0.40, u)) : mix(0.60, 1.02, smoothstep(0.50, 0.84, u)), lips = max(line(abs(u - 0.5) * wide, 0.0011, px), max(line(a, 0.0019, px), line(b, 0.0024, px)));
+  float hot = exp(-pow((u - 0.25) / 0.13, 2.0)) + exp(-pow((u - 0.77) / 0.13, 2.0));
+  o = mix(o, mix(vec3(0.70,0.046,0.054) * tone * off + vec3(0.17,0.035,0.035) * lips * off, vec3(1.00,0.070,0.064) * (0.80 + 0.20 * tone) + vec3(0.26,0.25,0.20) * hot * (0.70 + 0.60 * uBrake), on), rib);
+  float arm = TAIL_ARM(m), al = line(arm, 0.0068, px) * (1.0 - wing), hook = line(TAIL_HOOK(m), 0.0036, px) * (1.0 - wing), at = sqrt(max(0.0, 1.0 - pow(min(1.0, arm / 0.0068), 2.0)));
+  o += vec3(0.30,0.006,0.010) * on * exp(-arm / 0.014) * (1.0 - wing);
+  o = mix(o, mix(vec3(0.74,0.060,0.062) * (0.72 + 0.34 * at) * off, vec3(1.02,0.085,0.076) + vec3(0.26,0.26,0.21) * at * (0.70 + 0.60 * uBrake), on), max(al, hook));
+  // the brake row along the top: a cup for each lamp, a bright line under them
+  float n = fract(m.x / 0.0335) - 0.5, far = clamp(0.0335 / px * 0.20 - 0.4, 0.0, 1.0), y = (m.y - 0.8955) / max(0.004, TAIL_BROW(m.x) - 0.8955), row = cov(0.8955 - p.y, px) * cov(p.x - 0.853, px);
+  float cup = mix(0.95, 0.84 + 0.24 * smoothstep(0.0, 0.6, y) - 0.20 * exp(-pow((n + 0.12) / 0.13, 2.0)) * smoothstep(0.80, 0.15, y) + 0.16 * exp(-pow((n - 0.16) / 0.12, 2.0)) * smoothstep(1.0, 0.2, y), far), led = mix(0.55, exp(-n * n / 0.030) * exp(-pow((y - 0.45) / 0.40, 2.0)), far);
+  o = mix(o, vec3(0.66,0.040,0.048) * cup * off + vec3(0.14,0.004,0.006) * on + uBrake * (vec3(0.42,0.040,0.034) + vec3(0.50,0.24,0.18) * led), row);
+  o = mix(o, mix(vec3(0.84,0.085,0.085) * off, vec3(1.05,0.10,0.09), on), line(abs(m.y - 0.8925), 0.0020, px) * cov(p.x - 0.853, px) * 0.85);
+  // over the brow: smoked glass, then the slanted facet that catches the sky
+  vec3 tilt = sky(reflect(-V, normalize(N + 0.42 * B))); float lum = dot(tilt, vec3(0.33));
+  o = mix(o, mix(vec3(0.120,0.014,0.020) + 0.07 * tilt, vec3(0.66,0.050,0.060) * (0.74 + 0.36 * lum) + 0.06 * tilt, smoothstep(0.790, 0.885, p.x)) * off + vec3(0.16,0.004,0.006) * on, cov(brow - p.y, px));
+  o *= 1.0 - 0.30 * line(abs(p.y - brow), 0.0013, px);
+  // the clear windows: reverse lamp on the lid, indicator on the wing, each in a silver frame
+  float w1 = 9.0, t1 = 1.0, w2 = 9.0, t2 = 1.0; TAIL_LID(p, w1, t1); TAIL_WING(p, w2, t2); float w = wing > 0.5 ? t2 * sqrt(w2) : t1 * sqrt(w1), near = TAIL_SIDE(h); turn *= mix(0.10, 1.0, wing);
+  float ry = mix(0.5, abs(fract(h.y / 0.0078) - 0.5) * 2.0, clamp(0.0078 / px * 0.30 - 0.3, 0.0, 1.0)), rx = abs(fract(h.x / 0.0190 + 0.15 * ry) - 0.5) * 2.0;      // flutes across, broken up by soft uprights
+  vec3 room = sky(normalize(reflect(-V, normalize(N + B * (0.22 + 0.45 * (ry - 0.5)))))), clear;
+  if (wing > 0.5) {
+    float box = smoothstep(0.046, 0.040, near + 0.0016 * ry), bulb = length((h - vec2(0.7060, 0.860)) * vec2(1.0, 0.80));
+    clear = mix((vec3(0.36,0.37,0.38) + 0.40 * room) * (0.66 + 0.34 * ry) * (0.90 + 0.14 * rx), vec3(0.090,0.082,0.084) * (0.85 + 0.35 * ry) + 0.07 * room, box);
+    clear = mix(clear, vec3(0.62,0.28,0.09) * (0.70 + 0.35 * ry), 0.75 * smoothstep(0.018, 0.006, bulb));
+  } else {
+    float prism = smoothstep(0.010, 0.016, -near) * smoothstep(0.080, 0.074, -near), bar = abs(fract(near / 0.0210) - 0.5) * 2.0, deep = smoothstep(0.074, 0.110, -near) * smoothstep(0.235, 0.190, -near);
+    clear = mix((vec3(0.20,0.205,0.21) + 0.30 * room) * (0.70 + 0.30 * ry) * (1.0 - 0.45 * deep), vec3(0.34,0.35,0.36) * (0.45 + 0.85 * smoothstep(0.15, 0.75, bar)) + 0.36 * room, prism);
+  }
+  clear *= mix(uDim, 1.0, turn) * (0.70 + 0.30 * smoothstep(0.0, 0.010, -w)); clear = mix(clear, vec3(1.42,0.64,0.08) * (0.74 + 0.36 * ry), turn) + vec3(0.20,0.008,0.010) * on * smoothstep(0.022, 0.0, -w);
+  clear = mix(clear, (vec3(0.42,0.43,0.45) + 0.45 * sky(reflect(-V, normalize(N + 0.8 * B)))) * uDim, 0.85 * line(abs(w + 0.0034), 0.0017, px));
+  o = mix(o, clear, cov(w, px)); o *= 1.0 - 0.65 * line(abs(w), 0.0013, px);
+  // the gap between lid and wing: two black lips, and the dark between them
+  o *= 1.0 - 0.45 * smoothstep(0.024, 0.009, seam); o = mix(o, vec3(0.016,0.014,0.016) + 0.05 * sky(R) * uDim, line(seam, 0.0090, px)); o *= 1.0 - 0.85 * line(seam, 0.0021, px);
+  o *= 1.0 - 0.80 * smoothstep(0.0062, 0.0015, ed);                                                    // dark where the glass meets the body
+  o += sky(R) * (0.030 + 0.40 * f) * uDim * (1.0 - 0.6 * on);                                          // smooth glass over all of it
   return mix(c, o, in_);
 }
 
@@ -187,6 +208,9 @@ void main() {
       if (top > 0.5 && vP.z > 1.45) c = mix(c, mix(vec3(0.045,0.068,0.092), vec3(0.16,0.21,0.26), smoothstep(-0.45, 0.25, vP.x + 0.35 * ay)) + sky(R) * (0.10 + 0.6 * f), paint.r * step(vP.x, 0.2));       // the glass of the sunroof
 #endif
       c = mix(c, vec3(0.30,0.31,0.33) + sky(R) * 0.75, trim.r);
+#ifdef PLATE
+      if (vP.x < SPLIT.z) c = mix(c, vec3(0.47,0.48,0.50) * (0.62 + 0.38 * dif + 0.25 * up) + 0.08 * sky(R), cov(max(ay - PLATE.x, abs(vP.z - PLATE.y) - PLATE.z), lampPx));      // number plate: matt, no text
+#endif
       c = stage(c, N, V);
       if (vP.x > 0.0) c = mix(c, mix(mix(vec3(0.46,0.49,0.54) * uDim, vec3(1.30), uLight), mix(vec3(0.50,0.22,0.04) * uDim, vec3(1.35,0.62,0.08), vP.y > 0.0 ? uTurn.x : uTurn.y), trim.r), paint.b); else c = mix(c, mix(vec3(0.42,0.035,0.045) * uDim, vec3(1.0,0.10,0.12), max(uLight * 0.75, uBrake) * REFLECT), paint.b);
 #ifdef LAYERS
