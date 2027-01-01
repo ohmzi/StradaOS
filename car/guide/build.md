@@ -80,6 +80,8 @@ SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/replay-app/build.sh
 adb shell am start -n com.stradaos.launcher.debug/com.stradaos.launcher.Main --es prueba llegada-demo
 ```
 
+`entrada` plays the arrival of the chosen car, and `entrada:3000` holds it still at 3 seconds.
+
 ## What stays private
 
 The maintainer keeps a private repo with the signing keys and the recorded drives. Nothing above needs it. With it beside this one:
@@ -112,6 +114,10 @@ Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `s
   - The lamps of both cars are worked out in `car.frag`, from outlines in `fit.json`
   - `BADGE=<script>` draws a maker's emblem from a script kept out of this repo. Rename the result to `paint-<name>.png` and `trim-<name>.png`
   - To look at one: serve the folder and open a page that loads `view.js`, with `?car=<folder>/`
+- `car/arrive/`: makes the two scenes in which the chosen car drives in (numpy, scipy, Pillow). `build.sh` writes everything into the app
+  - `lot.py` and `desert.py` are the places, `lot_track.py` and `desert_track.py` the driving, `sound.py` the sound, all from code. The track holds 60 moments a second of the car, the wheels, the camera, the dust and the fade
+  - The drawing is `assets/arrive/gl/`, plus the car's own `car.frag` with `WORLD` defined. The app (`CarStage`) and the browser (`stage.js`) use the same files. A change to the car reaches the scenes by itself
+  - To look without a device: `node shot.js lot 960 360 out.jpg 3 1 3 5` for pictures, `video.js` for a film
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
 - `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up
 - `car/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser

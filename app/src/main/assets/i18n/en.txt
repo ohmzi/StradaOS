@@ -2958,3 +2958,5 @@ Por si Android dice «Ajuste restringido»: tres puntos, «Permitir ajustes rest
 Forma del carro	Car shape
 El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida	The car drawn on the home screen, when a door opens and in the welcome
 Sedán	Sedan
+Llegada del carro	Car arrival
+Con el carro parado	With the car parked
