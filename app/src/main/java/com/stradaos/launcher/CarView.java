@@ -176,10 +176,12 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     public void onSurfaceTextureSizeChanged(SurfaceTexture s, int width, int height) { w = Math.round(width * fine); h = Math.round(height * fine); s.setDefaultBufferSize(w, h); if (!directed) draw(); }
     public boolean onSurfaceTextureDestroyed(final SurfaceTexture s) {
         surface = null; running = false; removeCallbacks(step);
-        gl.post(new Runnable() { public void run() { close(); s.release(); } });
+        gl.post(new Runnable() { public void run() { close(); s.release(); if (gone) thread.quitSafely(); } });
         return false;
     }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(step); running = false; thread.quitSafely(); }
+    private volatile boolean gone;
+    /** Android quita la superficie después de esto: el hilo sigue hasta soltar lo de la pantalla (arriba). */
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(step); running = false; gone = true; if (surface == null) thread.quitSafely(); }
     public void onSurfaceTextureUpdated(SurfaceTexture s) { }
 
     // ── hilo de dibujo ──

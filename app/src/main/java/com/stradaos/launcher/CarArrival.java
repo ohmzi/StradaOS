@@ -37,7 +37,7 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
     private final long made = SystemClock.uptimeMillis();
     private CarStage.Kit kit;
     private CarStage stage;
-    private long ready, startAt, leftAt;
+    private long ready, darkAt, startAt, leftAt;
     private float fadeAt;                                            // desde cuándo se deshace el lugar, en segundos
     private boolean ended, sounding;
     /** Solo pruebas: quieta en ese instante (ms), y paciente: no se salta aunque esta pantalla no alcance a moverla. */
@@ -71,13 +71,15 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         if (leftAt == 0 && freeze < 0 && (host.moving() || startAt == 0 && !patient && now - made > LOAD_MAX)) skip();
         if (leftAt != 0) {                                           // se va ya, desvaneciéndose
             float a = 1 - CarWelcome.ramp(now - leftAt, 0, OUT);
-            host.homeDrawn(true); host.homeCar(1); setAlpha(a);
+            host.homeDrawn(true); host.homeCar(startAt == 0 && host.carHome() ? 1 - a : 1); setAlpha(a);
             if (a <= 0) { finish(); return; }
         } else if (startAt == 0) {
-            float a = CarWelcome.ramp(now - made, 0, DARK);
+            // mientras se prepara se ve el inicio, con el sitio del carro vacío; se oscurece cuando ya puede empezar
+            host.homeCar(host.carHome() ? 0 : 1);
+            if (darkAt == 0 && ready != 0 && (freeze >= 0 || host.soundReady() || now - ready > SOUND_MAX)) darkAt = now;
+            float a = darkAt == 0 ? 0 : CarWelcome.ramp(now - darkAt, 0, DARK);
             dark.setAlpha(a);
-            if (a >= 1) host.homeDrawn(false);
-            if (a >= 1 && ready != 0 && (freeze >= 0 || host.soundReady() || now - ready > SOUND_MAX)) { sounding = freeze < 0; startAt = sounding ? Math.max(now, host.sound()) : now; }
+            if (a >= 1) { host.homeDrawn(false); sounding = freeze < 0; startAt = sounding ? Math.max(now, host.sound()) : now; }
         } else if (play(freeze >= 0 ? freeze / 1000f : Math.max(0, now - startAt) / 1000f)) { finish(); return; }
         if (freeze >= 0 && startAt != 0) postDelayed(this, 200); else postOnAnimation(this);
     }};
@@ -117,7 +119,11 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         return Math.max(0, (startAt == 0 ? now + 1000 : startAt) + (kit == null ? 10000 : Math.round(kit.seconds() * 1000)) - now);
     }
 
-    @Override public boolean onTouchEvent(MotionEvent e) { if (e.getActionMasked() == MotionEvent.ACTION_UP) skip(); return true; }
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (startAt == 0 && darkAt == 0 || leftAt != 0) { skip(); return false; }      // todavía (o ya) se ve el inicio: el toque es para él
+        if (e.getActionMasked() == MotionEvent.ACTION_UP) skip();
+        return true;
+    }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); postOnAnimation(step); }
     @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(step); if (!ended) quiet(); ended = true; }
     /** Se abrió otra app encima: no sigue sonando sola. */

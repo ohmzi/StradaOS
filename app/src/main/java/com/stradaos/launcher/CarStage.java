@@ -154,9 +154,11 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
         }});
     }
     public void onSurfaceTextureSizeChanged(SurfaceTexture s, int width, int height) { viewW = width; viewH = height; fit(); }
-    public boolean onSurfaceTextureDestroyed(final SurfaceTexture s) { surface = null; ready = false; gl.post(new Runnable() { public void run() { close(); s.release(); } }); return false; }
+    public boolean onSurfaceTextureDestroyed(final SurfaceTexture s) { surface = null; ready = false; gl.post(new Runnable() { public void run() { close(); s.release(); if (gone) thread.quitSafely(); } }); return false; }
     public void onSurfaceTextureUpdated(SurfaceTexture s) { }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); thread.quitSafely(); }
+    private volatile boolean gone;
+    /** Android quita la superficie después de esto: el hilo sigue hasta soltar lo de la pantalla (arriba). */
+    @Override protected void onDetachedFromWindow() { gone = true; if (surface == null) thread.quitSafely(); super.onDetachedFromWindow(); }
 
     // ── hilo de dibujo ──
     private EGLDisplay dpy = EGL14.EGL_NO_DISPLAY;
