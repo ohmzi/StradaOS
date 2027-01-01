@@ -145,10 +145,12 @@ def join(ms):
     vs, fs, b = [], [], 0
     for v, f in ms: vs.append(v); fs.append(f + b); b += len(v)
     return np.concatenate(vs), np.concatenate(fs)
-def mirror():                                                        # a sculpted shell: rounded ahead, flat where the glass is, slimmer outwards
+def mirror(egg=False):                                               # a sculpted shell: rounded ahead, flat where the glass is, slimmer outwards. egg: round all over
     U = np.concatenate([np.linspace(0, .12, 6), np.linspace(.16, .70, 14), 1 - .30*np.cos(np.linspace(.12, np.pi/2, 12))]); A = np.linspace(0, 2*np.pi, 49); rows = []
     for u in U:
-        c_ = min(1, (1 - max(0, (.12-u)/.12)**2.4)**(1/2.4)) * (1 - max(0, (u-.66)/.34)**2.6)**(1/2.2) if u < 1 else 0; c_ = max(c_, 1e-3)
+        c_ = min(1, (1 - max(0, (.12-u)/.12)**2.4)**(1/2.4)) * (1 - max(0, (u-.66)/.34)**2.6)**(1/2.2) if u < 1 else 0
+        if egg: c_ = (1 - max(0, (.34-u)/.34)**2.1)**(1/2.1) * (1 - max(0, (u-.34)/.66)**2.2)**(1/1.9) if u < 1 else 0
+        c_ = max(c_, 1e-3)
         h = .064*(1 - .22*u**1.6)*c_; d = .118*(1 - .30*u)*(.35 + .65*c_)*max(c_, .02)**.35; bk = .560 - .030*u; zc = 1.010 + .016*u
         co, si = np.cos(A), np.sin(A); x = bk + np.where(co > 0, d*np.abs(co)**.85, -.010*np.abs(co)**.30*c_); z = zc + h*np.sign(si)*np.abs(si)**.82*(1 - .10*np.clip(co, 0, 1)); z = np.where(si < 0, zc + (z-zc)*.86, z)
         rows.append(np.stack([x, np.full(49, .905 + .225*u), z], 1))
@@ -157,8 +159,8 @@ def mirror():                                                        # a sculpte
     g = np.cross(v[f][:,1,:3]-v[f][:,0,:3], v[f][:,2,:3]-v[f][:,0,:3])
     if (g*v[f][:,:,3:6].mean(1)).sum() < 0: f = f[:, ::-1]
     return v, f
-def mirrors():
-    return join([mirror(), blob(.622, .885, .958, .046, .075, .015, 3.2, 10), blob(.625, .935, .972, .030, .030, .022, 2.6, 8)])
+def mirrors(egg=False):
+    return join([mirror(egg), blob(.622, .885, .958, .046, .075, .015, 3.2, 10), blob(.625, .935, .972, .030, .030, .022, 2.6, 8)])
 def part(cx, cy, cz, rx, ry, rz, mat, p=4.5, n=9):
     v, f = blob(cx, cy, cz, rx, ry, rz, p, n); v[:, 6] = mat; return v, f
 def tube(pts, r, mat, n=8):                                          # a hose or cable through points
@@ -250,6 +252,7 @@ class Sheet:
                 for e in (11, 1035):
                     for k in range(0, 11): a[m(1072):, e-k] = a[m(1072):, e+max(k, 1)]
                 Image.fromarray(a).save(f'{out}/{n}{mark}.png', optimize=True); print(n, a.shape); continue
+            a[650] = a[651]
             for k in range(1, 13): a[650-k] = a[650+k]
             for e in (10, 1034):
                 for k in range(1, 11): a[1072:, e-k] = a[1072:, e+k]              # no seam on the centre line
