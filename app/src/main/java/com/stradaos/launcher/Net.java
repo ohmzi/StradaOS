@@ -117,7 +117,7 @@ public class Net {
     private static byte[] get(String url, int timeoutMs, SSLSocketFactory f) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         if (c instanceof HttpsURLConnection && f != null) ((HttpsURLConnection) c).setSSLSocketFactory(f);
-        c.setConnectTimeout(timeoutMs);
+        c.setConnectTimeout(Math.min(timeoutMs, 6000));    // se prueba cada dirección del servidor: con más, una red caída tardaba medio minuto en decirlo
         c.setReadTimeout(timeoutMs);
         c.setRequestProperty("User-Agent", "StradaOS/2.1 (Android head unit launcher)");
         try {

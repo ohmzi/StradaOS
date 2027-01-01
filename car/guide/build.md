@@ -53,6 +53,7 @@ car/tests/run.sh
 | `TurnTest` | Steering angle |
 | `CuesTest` | When doors and Google Maps turns make a sound |
 | `VolumeTest` | What the volume message means, and that the card covers the factory popup |
+| `NetFailTest` | What is said when the internet fails, and when it is tried again |
 | `VehicleTest` | Hybrid or gas, car maker, gas-only view, trips without a CAN box |
 | `AddressTest` | Typed addresses. By hand only: it needs a `.map` file, a latitude, a longitude and searches |
 
