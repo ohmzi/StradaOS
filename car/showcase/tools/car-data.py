@@ -5,4 +5,5 @@ here = pathlib.Path(__file__).resolve().parent.parent; made = pathlib.Path(sys.a
 b64 = lambda f: base64.b64encode((made / f).read_bytes()).decode()
 fit = json.loads((made / 'fit.json').read_text())
 car = {'fit': {k: fit[k] for k in ('wheels', 'halos')}, 'vert': (app / 'car.vert').read_text(), 'frag': (app / 'car.frag').read_text().replace('\n', '\n' + fit['shader'], 1), 'paint': b64('paint.png'), 'trim': b64('trim.png'), 'mesh': b64('car.bin')}
+assert not (made / 'lamps.png').exists(), 'the demo only draws the sedan'
 (here / 'site/car-data.js').write_text('// The 3D car: the mesh, the two drawings and the shaders. Made by tools/car-data.py\nconst CAR = ' + json.dumps(car) + ';\n')

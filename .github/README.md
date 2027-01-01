@@ -234,7 +234,7 @@ Other cars and stereos have not been tried. What you see depends on what the car
 | Doors, climate, lights, range | A CAN box type that is mapped. Today: type 21, Honda |
 | Hybrid power flow | An OBD adapter reports hybrid data, or you say it is a hybrid: it asks once, parked, when the box is mapped. The split between battery and engine also needs the economy gauge of a mapped box. Otherwise, gas only |
 | Honda emblem | The CAN box is type 21, or the OBD adapter reads a Honda VIN. Otherwise, a plain ring |
-| The car's shape | Always a sedan, for now |
+| The car's shape | Sedan, or SUV if you choose it in Settings |
 
 ### Add your car
 

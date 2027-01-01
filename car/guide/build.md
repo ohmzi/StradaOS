@@ -105,7 +105,12 @@ Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `s
 ## Other tools
 
 - `car/showcase/tools/sounds.js`: writes the app's sounds (`app/src/main/assets/sound/`) from the demo's `sound.js`
-- `car/car3d/`: `python shape.py out` builds the 3D car (numpy, scipy, scikit-image, matplotlib, Pillow). Copy `out/*` and the shaders to `app/src/main/assets/car/`
+- `car/car3d/`: builds the 3D cars (numpy, scipy, scikit-image, matplotlib, Pillow). `python shape.py out` is the sedan, `python suv.py out` the SUV, and both use `kit.py`. `out` must exist
+  - Copy the sedan to `app/src/main/assets/car/`, the SUV to `assets/car/suv/`, and `car.frag` and `car.vert` to `assets/car/`
+  - `fit.json` holds what is different in each car: wheels, hinges, lamp glow and the measures the shader needs
+  - `lamps.png` is only in the SUV: its lamps, drawn larger than the rest
+  - `BADGE=<script>` draws a maker's emblem from a script kept out of this repo. Rename the result to `paint-<name>.png` and `trim-<name>.png`
+  - To look at one: serve the folder and open a page that loads `view.js`, with `?car=<folder>/`
 - `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
 - `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up
 - `car/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser

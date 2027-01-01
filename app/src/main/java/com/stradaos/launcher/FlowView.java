@@ -416,7 +416,7 @@ final class FlowView extends View {
         c.drawPath(body, f);
         f.setShader(null);
         // plástico negro sobre las ruedas
-        f.setColor(0xFF12151B);
+        f.setColor(0xFF2C313A);
         for (int d = -1; d <= 1; d += 2) for (int i = 0; i < 2; i++) {
             float x = i == 0 ? rearAxle : 800;
             c.drawPath(poly(d, x - 104, -195, x - 60, -206, x + 60, -206, x + 104, -195, x + 56, -189, x - 56, -189, x - 104, -195), f);
@@ -457,6 +457,11 @@ final class FlowView extends View {
         f.setShader(null);
         l.setColor(0x38FFFFFF); l.setStrokeWidth(1.6f);
         c.drawPath(roof, l); c.drawPath(wind, l); c.drawPath(rear, l);
+        Path sun = sym(417, 0, 417, -60, 417, -84, 428, -95, 460, -97, 490, -97, 522, -95, 533, -84, 533, -60, 533, 0);      // techo de vidrio y su marco
+        f.setColor(0xFF000000); f.setShader(new LinearGradient(417, 97, 533, -97, new int[]{0xFF0E131A, 0xFF1B2531, 0xFF3A4B5E}, null, Shader.TileMode.CLAMP));
+        c.drawPath(sun, f); f.setShader(null);
+        l.setColor(0xFF07090C); l.setStrokeWidth(7); c.drawPath(sun, l);
+        l.setColor(0xB3C4CDDA); l.setStrokeWidth(2.2f); c.drawPath(sun, l);
         l.setColor(0x59000000); l.setStrokeWidth(2);
         c.drawPath(sym(150, 0, 150, -50, 148, -90, 140, -124, 140, -124, 140, -124, 140, -124), l);                      // unión con la puerta de atrás
         for (int d = -1; d <= 1; d += 2) {                          // barras del techo

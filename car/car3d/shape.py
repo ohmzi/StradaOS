@@ -181,7 +181,7 @@ lamps = {'TAIL_BOX(a,z)': box(tail), 'TAIL_EDGE(p,d,s)': closed(tail), 'TAIL_WIN
     'TAIL_SIDE(p)': f'(p.x - {.617*LONG:.4f} - (p.y - .87)*0.37)', 'HEAD_BOX(a,z)': box(head), 'HEAD_EDGE(p,d,s)': closed(head), 'HEAD_GUIDE(p)': stroke(day), 'HEAD_LONG': f'{(ha(1)-ha(0))*LONG:.4f}', 'HEAD_U(a)': f'({U})',
     'HEAD_LOW(a)': f'(0.598 + 0.062*{U} + 0.124*pow(max(0.0, {U}), 5.0))', 'HEAD_HIGH(a)': f'(0.728 + 0.060*{U})'}
 # halos: x, y, z, where it looks (x, y), size, strength, and 0 head lamp, 1 tail lamp, 2 indicator. Lids: x, z and degrees. length: nose to tail, as the flat car is drawn
-fit(OUT, dict(WHEEL_F='vec2(1.45, 0.335)', WHEEL_R='vec2(-1.38, 0.335)', ARCH='vec2(0.371, 0.75)', LAYERS='1', **lamps, SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec2(400.0, 600.0)', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
+fit(OUT, dict(WHEEL_F='vec2(1.45, 0.335)', WHEEL_R='vec2(-1.38, 0.335)', ARCH='vec2(0.371, 0.75)', LAYERS='1', **lamps, SPLIT='vec4(1.75, 2.30, -1.86, -2.40)', HIGH='vec3(400.0, 600.0, 600.0)', SHADOW='0.62', POOL='vec2(2.0, -1.95)', GLASS='vec2(1.35, 0.95)',
         MIRROR='vec2(0.0)', HOOD_Q='vec2((vP.x - 1.68) / 0.46, ay / 0.56)', TRUNK_Q='vec2((vP.x + 2.15) / 0.30, ay / 0.50)', TRUNK_LAMP='vec3(-2.05, 0.50, 0.80)',
         TAIL_TURN='false', REFLECT='0.0'),
     length=4.88, wheels=[[WF, .778, WZ], [WR, .783, WZ]], front=[.93, .90, .6], rear=[-.25, .90, .6], hood=[1.12, .99, -49], trunk=[-1.93, 1.10, 66],

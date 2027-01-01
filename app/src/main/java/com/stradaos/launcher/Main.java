@@ -19075,9 +19075,6 @@ public class Main extends Activity {
 
     /** Ajustes → Tu vehículo: lo que no depende de la caja CAN. */
     private void carSettings(LinearLayout eq) {
-        segmented(eq, "Forma del carro", "El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida", new String[]{"Sedán", "SUV"}, prefs.getInt("car_body", 0), new IntCb() { public void on(int i) {
-            prefs.edit().putInt("car_body", i).apply(); rebuild(); showSettings(settingsCat);
-        }});
         segmented(eq, "Motor del carro", prefs.getBoolean("car_hybrid_seen", false) ? "El escáner OBD dice que es híbrido" : "Auto: híbrido solo si el escáner OBD lo dice; si no, gasolina",
             new String[]{"Auto", "Híbrido", "Solo gasolina"}, prefs.getInt("car_power", Vehicle.AUTO), new IntCb() { public void on(int i) { prefs.edit().putInt("car_power", i).apply(); showSettings(settingsCat); }});
         toggle(eq, "Todo sobre el mapa", "El mapa llena el inicio; el carro y la música flotan encima, sin cuadros. En pantallas anchas", prefs.getBoolean("home_float", true), new IntCb() { public void on(int i) {
@@ -20294,6 +20291,9 @@ public class Main extends Activity {
         row(c, "Tu nombre", "Aparece en el saludo de la pantalla de inicio", prefs.getString("user_name", ""), edit("user_name", "Tu nombre", ""));
         row(c, "Nombre del vehículo", null, prefs.getString("car_name", "Mi vehículo"), edit("car_name", "Nombre del vehículo", "Mi vehículo"));
         row(c, "Etiqueta", "Versión o placa. Déjala vacía para ocultarla", prefs.getString("car_tag", ""), edit("car_tag", "Etiqueta (vacío para ocultarla)", ""));
+        segmented(c, "Forma del carro", "El carro que se dibuja en el inicio, al abrir una puerta y en la bienvenida", new String[]{"Sedán", "SUV"}, prefs.getInt("car_body", 0), new IntCb() { public void on(int i) {
+            prefs.edit().putInt("car_body", i).apply(); rebuild(); showSettings(settingsCat);
+        }});
         LinearLayout f = section(body, "Foto");
         row(f, "Foto del vehículo", "Se usa tal cual; si quieres, le puedes quitar el fondo", CarPhoto.load(this) != null ? "Configurada" : "Sin foto",
             new Runnable() { public void run() { photoMenu(); } });
