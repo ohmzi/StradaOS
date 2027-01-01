@@ -28,7 +28,6 @@ import java.util.TreeMap;
 /**
  * Listens only. It never sends a broadcast, never calls the head unit's car service and never writes to the CAN box.
  * Two sources: the broadcasts (what the unit's CAN app chooses to repeat) and {@link Raw} (every valid box frame).
- * The one thing that asks the car something is the hybrid battery check, and only if the owner picks an OBD adapter: see {@link Battery.Elm}.
  * It lives in the Application so it keeps listening while another app (such as Vehicle Info) is in front.
  */
 public class App extends Application {
@@ -153,7 +152,7 @@ public class App extends Application {
         if (r == null) rows.put(key, r = new Frames.Row(key));
         guide.frame(key, b);
         if (watch != null && recording) watch.frame(key, b, android.os.SystemClock.elapsedRealtime());
-        if (battOn) { byObd.frame(key, b); byBars.frame(key, b); }
+        if (battOn) { byBars.frame(key, b); fresh.frame(key, b, android.os.SystemClock.elapsedRealtime()); }
         if (r.add(b, System.currentTimeMillis())) log(key.replace(' ', '_') + " " + Frames.hex(b));
     }
 
@@ -289,67 +288,34 @@ public class App extends Application {
     // ── Hybrid battery ──
     volatile boolean battOn;           // recording for the battery check; never together with a Honda Sensing drive
     private volatile boolean battFile; // whose file the drive's file is
-    volatile Battery.Watch byObd = Battery.Watch.adapter(), byBars = Battery.Watch.bars();
-    volatile Adapter obd;
-    volatile int level = -1;           // as the car gives it, 0 to 255
-    volatile long levelAt;
-    private int loggedLevel = -1;
-    private long loggedAt;
+    volatile Battery.Watch byBars = new Battery.Watch();
+    private volatile Sensing.Watch fresh = new Sensing.Watch();      // only for what the box never sent before
+    volatile String news = "";
     volatile String found = "";        // worked out on the worker, now and then
-
-    android.content.SharedPreferences prefs() { return getSharedPreferences("probe", MODE_PRIVATE); }
-
-    /** The adapter's level, if it came just now; else -1. */
-    int fresh() { return level >= 0 && android.os.SystemClock.elapsedRealtime() - levelAt < 10000 ? level : -1; }
-
-    /** Connects to that adapter, and to no other. null lets it go. */
-    synchronized void adapter(String address) {
-        if (obd != null && address != null && obd.address.equals(address)) return;
-        if (obd != null) { obd.quit(); log("OBD let go"); }
-        obd = null; level = -1;
-        if (address == null) return;
-        log("OBD connecting" + (Adapter.PRETEND.equals(address) ? " to a PRETEND adapter: the level is made up" : ""));
-        obd = new Adapter(this, address);
-        obd.start();
-    }
-
-    /** From the adapter's thread, every 2 s. */
-    void level(final int raw) {
-        worker.post(new Runnable() { public void run() {
-            long now = android.os.SystemClock.elapsedRealtime();
-            level = raw; levelAt = now;
-            if (raw != loggedLevel || now - loggedAt > 30000) { loggedLevel = raw; loggedAt = now; log("BATTERY " + String.format(Locale.US, "%.1f", Battery.percent(raw)) + " % | byte " + raw); }
-            if (battOn) byObd.level(Battery.percent(raw), now);
-        }});
-    }
 
     /** Bars counted on the dash, while parked. */
     void bars(final int n) {
         if (!battOn || moving()) return;
         worker.post(new Runnable() { public void run() {
-            int f = fresh();
-            log("MARK ===== battery bars on the dash: " + n + (f < 0 ? "" : ", adapter " + Math.round(Battery.percent(f)) + " %") + " =====");
-            byBars.level(n, android.os.SystemClock.elapsedRealtime());
+            log("MARK ===== battery bars on the dash: " + n + " =====");
+            byBars.level(n);
             weigh();
         }});
     }
 
-    private void weigh() {
-        String o = byObd.verdict(), b = byBars.verdict();
-        found = (o.length() > 0 ? "With the adapter, " + byObd.count() + " readings:\n" + o : "") + (o.length() > 0 && b.length() > 0 ? "\n\n" : "") + (b.length() > 0 ? "With the dash bars, " + byBars.count() + (byBars.count() == 1 ? " mark:\n" : " marks:\n") + b : "");
-    }
+    private void weigh() { found = byBars.verdict(); news = fresh.news(); }
 
     private final Runnable weighing = new Runnable() { public void run() { if (!battOn) return; weigh(); worker.postDelayed(this, 15000); } };
 
     /** One tap while parked. From here on it needs nobody. */
     void startBattery() {
-        if (recording || battOn || moving() || !linked() && fresh() < 0) return;
+        if (recording || battOn || moving() || !linked()) return;
         if (phase >= 0) go(step);
-        byObd = Battery.Watch.adapter(); byBars = Battery.Watch.bars(); found = "";
+        byBars = new Battery.Watch(); fresh = new Sensing.Watch(); found = news = "";
         battFile = true; driveUri = null; driveAt = android.os.SystemClock.elapsedRealtime(); stillAt = 0; rolled = false;
         driveName = "canprobe-battery-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
         // what the box said before: some messages only come when they change
-        synchronized (this) { battOn = true; for (Frames.Row r : rows.values()) if (r.key.startsWith("RAW ")) { byObd.frame(r.key, r.last); byBars.frame(r.key, r.last); } }
+        synchronized (this) { battOn = true; for (Frames.Row r : rows.values()) if (r.key.startsWith("RAW ")) { byBars.frame(r.key, r.last); fresh.frame(r.key, r.last, driveAt); } }
         log("BATTERY ===== recording starts =====");
         keep();
         worker.postDelayed(autosave, 120000); worker.postDelayed(weighing, 15000);
@@ -385,7 +351,7 @@ public class App extends Application {
     /** Always the same file in Downloads, written again each time. On the worker thread. */
     private void saveDrive() {
         if (battFile) {
-            log("BATTERY adapter | " + byObd.count() + " readings | " + byObd.verdict().replace("\n", " ; "));
+            log("BATTERY new | " + fresh.news().replace("\n", " ; "));
             log("BATTERY bars | " + byBars.count() + " marks | " + byBars.verdict().replace("\n", " ; "));
         } else {
             String news = watch.news(), links = watch.links(android.os.SystemClock.elapsedRealtime());

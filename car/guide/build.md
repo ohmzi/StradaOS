@@ -63,7 +63,6 @@ SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/canprobe/build.sh
 ```
 
 It runs the probe's own tests first. The [driver assistance](test-sensing.md) and [hybrid battery](test-battery.md) parts have their own guides.
-`adb shell am start -n com.canprobe/.Main --es obd pretend` opens the battery screen with a made up adapter.
 
 ## Emulator
 

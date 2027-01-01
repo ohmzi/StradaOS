@@ -30,9 +30,8 @@ public class Main extends Activity {
     private View live, guided, batt;
     private TextView bSmall, bBig, bSay, bList, bMoving;
     private LinearLayout bRow, bBars;
-    private Button bPick, bStart, bCount;
+    private Button bStart, bCount;
     private int bars = 5;
-    private android.app.AlertDialog pick;
     private LinearLayout row, hold, marks;
     private Button other, hybrid;
     private final Button[] markB = new Button[Sensing.MARKS.length];
@@ -79,7 +78,7 @@ public class Main extends Activity {
             requestPermissions(new String[]{"android.permission.ACCESS_FINE_LOCATION"}, 1);
     }
 
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 2) { if (r.length > 0 && r[0] == 0) pick(); } else app.speed(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { app.speed(); }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); extras(i); }
 
@@ -89,7 +88,6 @@ public class Main extends Activity {
         if (i != null && i.hasExtra("start")) app.start();
         if (i != null && i.hasExtra("sensing")) app.sensing(i.getBooleanExtra("sensing", true));
         if (i != null && i.hasExtra("drive")) { if (i.getBooleanExtra("drive", true)) app.startDrive(); else app.stopDrive(); }
-        if (i != null && i.hasExtra("obd")) { show(2); app.adapter(i.getStringExtra("obd")); }
         if (i != null && i.hasExtra("battery")) { show(2); if (i.getBooleanExtra("battery", true)) app.startBattery(); else app.stopBattery(); }
         if (i != null && i.hasExtra("bars")) app.bars(i.getIntExtra("bars", 0));
         if (a != null) for (String s : a.split(",")) app.listen(s);
@@ -102,7 +100,7 @@ public class Main extends Activity {
         live.setVisibility(n == 0 ? View.VISIBLE : View.GONE); guided.setVisibility(n == 1 ? View.VISIBLE : View.GONE); batt.setVisibility(n == 2 ? View.VISIBLE : View.GONE);
     }
 
-    /** The hybrid battery: its level from an OBD adapter, and the search for it in the box's messages. */
+    /** The hybrid battery: the search for its level in the box's messages. */
     private View battery() {
         LinearLayout r = new LinearLayout(this);
         r.setBackgroundColor(0xFF0B0D12);
@@ -112,7 +110,7 @@ public class Main extends Activity {
         LinearLayout a = new LinearLayout(this);
         a.setOrientation(LinearLayout.VERTICAL);
         bSmall = text(18); bSmall.setTextColor(0xFFB4BDCB); a.addView(bSmall);
-        bBig = text(84); a.addView(bBig);
+        bBig = text(60); a.addView(bBig);
         bSay = text(20); bSay.setTextColor(0xFFB4BDCB);
         ScrollView say = new ScrollView(this); say.addView(bSay);
         a.addView(say, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -124,8 +122,7 @@ public class Main extends Activity {
         a.addView(bBars);
         bRow = new LinearLayout(this);
         bStart = big(bRow, "", 2, 0xFF2E7D32, new Runnable() { public void run() { if (app.battOn) app.stopBattery(); else app.startBattery(); } });
-        bPick = big(bRow, "", 2, 0xFF333A46, new Runnable() { public void run() { if (app.obd == null) pick(); else { app.prefs().edit().remove("obd").apply(); app.adapter(null); } } });
-        big(bRow, "Back", 1, 0xFF333A46, new Runnable() { public void run() { if (!app.battOn) app.adapter(null); show(1); } });
+        big(bRow, "Back", 1, 0xFF333A46, new Runnable() { public void run() { show(1); } });
         a.addView(bRow);
         r.addView(a, new LinearLayout.LayoutParams(0, -1, 1.7f));
         bList = text(15);
@@ -134,48 +131,26 @@ public class Main extends Activity {
         return r;
     }
 
-    /** Opens the battery screen, and the adapter chosen last time. */
-    private void openBattery() { show(2); String s = app.prefs().getString("obd", null); if (s != null) app.adapter(s); }
-
-    private void pick() {
-        if (app.moving()) return;
-        if (android.os.Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != 0) { requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 2); return; }
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this).setNegativeButton("Cancel", null);
-        try {
-            final java.util.List<String[]> l = Adapter.paired();
-            String[] names = new String[l.size()];
-            for (int i = 0; i < names.length; i++) names[i] = l.get(i)[0];
-            if (names.length == 0) b.setTitle("No paired devices").setMessage("Pair the OBD adapter in the unit's Bluetooth settings first. The code is usually 1234 or 0000.");
-            else b.setTitle("Which one is the OBD adapter?").setItems(names, new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int i) {
-                app.prefs().edit().putString("obd", l.get(i)[1]).apply(); app.adapter(l.get(i)[1]); } });
-        } catch (Throwable e) { b.setTitle("No adapter").setMessage(e.getMessage() == null ? e.toString() : e.getMessage()); }
-        pick = b.show();
-    }
-
     private void drawBattery() {
         boolean raw = app.linked(), moving = app.moving(), on = app.battOn;
-        Adapter o = app.obd;
-        int f = app.fresh();
-        if (moving && pick != null) { pick.dismiss(); pick = null; }
-        boolean made = o != null && Adapter.PRETEND.equals(o.address);
-        bSmall.setText("HYBRID BATTERY. NOT TESTED IN A CAR YET.\nCAN box: " + (raw ? "connected, " + app.total + " messages" : app.raw == null ? "-" : app.raw.state) + "\nOBD adapter: " + (o == null ? "none" : made ? "PRETEND, the level is made up" : o.state));
-        bBig.setText(f < 0 ? "- %" : Math.round(Battery.percent(f)) + " %" + (made ? " PRETEND" : "")); bBig.setTextColor(f < 0 ? GREY : f == 0 ? ORANGE : GREEN);
-        bSay.setText(f == 0 ? "The car answers 0. Some gas cars always do, so this may not be a hybrid."
-            : on ? "Recording by itself, " + (android.os.SystemClock.elapsedRealtime() - app.driveAt) / 60000 + " min. Driver: nothing to do.\n" + (o == null ? "When parked, count the battery bars on the dash, set the number and tap it. 8 or more marks at different levels." : "Parked, you can also mark the bars on the dash, to compare them with the adapter.")
+        double g = app.byBars.guess();
+        bSmall.setText("HYBRID BATTERY. NOT TESTED IN THE CAR YET.\nCAN box: " + (raw ? "connected, " + app.total + " messages" : app.raw == null ? "-" : app.raw.state) + (on ? "\nRecording by itself, " + (android.os.SystemClock.elapsedRealtime() - app.driveAt) / 60000 + " min, marks: " + app.byBars.count() : ""));
+        boolean has = !Double.isNaN(g);
+        bBig.setText(has ? "GUESS: " + Math.max(0, Math.round(g)) + " bars" : on ? "Searching" : "Battery level"); bBig.setTextColor(has ? GREEN : Color.WHITE);
+        bSay.setText(on ? "Stay parked, A/C on.\n1. Open each of the stereo's own car pages for 30 seconds, then come back\n2. When the battery bars on the dash change, set the number and tap it. 8 marks or more, going up and down"
             : (app.saved.startsWith("canprobe-battery") ? "Saved in Downloads: " + app.saved + "\n" : app.saved.startsWith("NOT SAVED") ? app.saved + "\n" : "")
-                + (o == null ? "The level comes from a Bluetooth OBD adapter. Without one, START still records the box, and you mark the dash bars when parked."
-                    : "Tap START while parked, then drive as usual for 20 minutes or more. It looks for a box message that follows the level."));
+                + "Looks for the hybrid battery level in what the CAN box sends. Park outdoors, car ON (READY), then tap START.");
         bMoving.setVisibility(moving ? View.VISIBLE : View.GONE);
         bRow.setVisibility(moving ? View.GONE : View.VISIBLE);
         bBars.setVisibility(on && !moving ? View.VISIBLE : View.GONE);
         bCount.setText("Dash shows " + bars + (bars == 1 ? " bar" : " bars") + ": mark it");
-        bStart.setText(on ? "Stop and save" : "START"); bStart.setVisibility(on || !app.recording && (raw || f >= 0) ? View.VISIBLE : View.INVISIBLE);
+        bStart.setText(on ? "Stop and save" : "START"); bStart.setVisibility(on || !app.recording && raw ? View.VISIBLE : View.INVISIBLE);
         ((android.graphics.drawable.GradientDrawable) bStart.getBackground()).setColor(on ? 0xFF9C2B1B : 0xFF2E7D32);
-        bPick.setText(o == null ? "Choose OBD adapter" : "Forget adapter");
         SpannableStringBuilder b = new SpannableStringBuilder();
         add(b, "Does the CAN box send the level?\n\n", Color.WHITE);
-        String s = app.found;
-        add(b, s.length() > 0 ? s : on ? "Waiting for readings" : "Not known yet. The messages recorded so far did not show it.", s.contains("GUESS") ? GREEN : GREY);
+        String s = app.found, n = app.news;
+        add(b, (s.length() > 0 ? s : on ? "Waiting for marks" : "Not in the messages recorded so far.") + "\n\n", s.contains("GUESS") ? GREEN : GREY);
+        if (on || n.length() > 0) { add(b, "New from the box\n\n", Color.WHITE); add(b, n.length() > 0 ? n : "Nothing new so far", n.length() > 0 ? GREEN : GREY); }
         bList.setText(b);
     }
 
@@ -223,7 +198,7 @@ public class Main extends Activity {
         other = big(top, "", 1, 0xFF333A46, new Runnable() { public void run() { app.sensing(!app.sensing); } });
         side.addView(top);
         LinearLayout second = new LinearLayout(this);
-        hybrid = big(second, "Hybrid battery (not tested yet)", 1, 0xFF333A46, new Runnable() { public void run() { openBattery(); } });
+        hybrid = big(second, "Hybrid battery (not tested yet)", 1, 0xFF333A46, new Runnable() { public void run() { show(2); } });
         side.addView(second);
         list = text(15);
         ScrollView sv = new ScrollView(this);

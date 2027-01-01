@@ -5,9 +5,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- Keeps the drive recording going while another app is in front. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <!-- Only for the hybrid battery check: reads the level from a paired OBD adapter, if you choose one. -->
-    <uses-permission android:name="android.permission.BLUETOOTH"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
     <application android:name=".App" android:label="CAN Probe" android:allowBackup="false" android:debuggable="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
