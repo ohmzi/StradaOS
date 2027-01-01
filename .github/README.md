@@ -201,7 +201,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/previews/volume.webp" width="100%" alt="Volume"></a>
 <h3>Volume</h3>
-<p>Turn the knob, and the dash appears with sound in place of air. Blue is quiet, orange is loud. In the demo, the music follows it.</p>
+<p>Turn the knob, and the dash appears with violet sound waves over the air that is blowing now: warm, cool, or none. In the demo, the music follows it.</p>
 <a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Volume"></a>
 </td>
 </tr>
