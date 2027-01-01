@@ -16,6 +16,8 @@ package com.stradaos.launcher;
  */
 final class Flow {
     static final int UNKNOWN = 0, STOPPED = 1, BATTERY = 2, HYBRID = 3, CHARGING = 4, ENGINE = 5, ENGINE_CHARGE = 6;
+    /** Sin reparto que estimar: {@link #COAST} solo en los de gasolina; {@link #MOVING}, un híbrido del que no se sabe qué lo mueve. */
+    static final int COAST = 7, MOVING = 8;
     private static final double MI = 1.609344;
     /** Un estado nuevo se muestra cuando dura esto, para que no parpadee; entre los dos que gastan gasolina, más. */
     private static final long HOLD = 50, HOLD_FUEL = 300;
@@ -66,6 +68,22 @@ final class Flow {
         if (cand != shown && (shown == UNKNOWN || now - since >= (fuel ? HOLD_FUEL : HOLD))) shown = cand;
         return shown;
     }
+
+    /**
+     * Sin reparto de fuerza: un carro de gasolina (gas), o un híbrido cuya caja no manda la aguja del consumo. Un carro de
+     * gasolina siempre anda con el motor; con la aguja llena (si la hay) va sin acelerar.
+     */
+    int plain(float kmh, int needle, boolean gas) {
+        n = 0; fn = 0; cand = UNKNOWN;                       // si después se elige híbrido, empieza limpio
+        if (Float.isNaN(kmh)) shown = UNKNOWN;
+        else if (kmh < 1.6f) shown = STOPPED;
+        else if (!gas) shown = MOVING;
+        else shown = needle >= (shown == COAST ? 36 : 40) ? COAST : ENGINE;
+        return shown;
+    }
+
+    /** Lo que se suma en el computador de viaje: sin reparto no hay «tanto por ciento con batería». */
+    static int forTrips(int s, boolean split) { return split || s == STOPPED ? s : UNKNOWN; }
 
     /** Cuánto se movió la aguja en los últimos ms; 0 si no hay lecturas de todo ese tiempo. */
     private int moved(long now, long ms) {
@@ -133,11 +151,15 @@ final class Flow {
             case CHARGING: return "Frenar carga la batería";
             case ENGINE: return "El motor mueve las ruedas";
             case ENGINE_CHARGE: return "El motor mueve y carga";
+            case COAST: return "Sin acelerar";
+            case MOVING: return "Va andando";
             default: return "Esperando datos";
         }
     }
 
-    static String detail(int s) {
+    /** split: híbrido con el reparto estimado. Lo de la batería no se dice de los demás. */
+    static String detail(int s, boolean split) {
+        if (!split && s != UNKNOWN) return s == COAST ? "Casi sin gastar gasolina" : "";
         switch (s) {
             case STOPPED: return "El motor puede encenderse solo";
             case BATTERY: return "Sin gastar gasolina";

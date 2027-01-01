@@ -2787,7 +2787,7 @@ Puertas abiertas	Doors open
 Carro en 3D al abrir una puerta	3D car when a door opens
 Gira hacia el lado de la puerta y la abre	It turns to that door's side and opens it
 Color del carro en 3D	3D car color
-Colores del Accord 2018 a 2022	2018 to 2022 Accord colors
+El del dibujo	For the drawn car
 Gris	Gray
 Llegaste	You arrived
 Último recorrido	Last drive
@@ -2904,8 +2904,25 @@ El carro muestra cuál es; pasa a rojo a más de 10 mph	The car shows which one;
 Sonido de puerta abierta	Door open sound
 Un aviso al empezar y repetido si vas rápido	One chime at first, repeated if you go fast
 Sin señal GPS	No GPS signal
-Versión no oficial para el Accord Hybrid	Unofficial version for the Accord Hybrid
-Hecha a partir de StradaOS, sin relación con su autor ni con Honda	Made from StradaOS. Not connected with its author or with Honda
+Versión no oficial, para cualquier carro	Unofficial version, for any car
+Hecha a partir de StradaOS, sin relación con su autor ni con ninguna marca de carros	Made from StradaOS. Not connected with its author or with any car maker
 Descargas, guía y código de esta versión:	Downloads, guide and source code of this version:
 Instala la nueva encima de esta: tus datos se quedan.	Install the new one over this one: your data stays.
 Proyecto original	Original project
+Carro en vivo	Live car
+Lo que mueve las ruedas, en grande. También con un botón de la barra	What moves the wheels, full screen. Also available as a dock button
+Motor del carro	Engine type
+Auto: híbrido solo si el escáner OBD lo dice; si no, gasolina	Auto: hybrid only if the OBD adapter says so, otherwise gas
+El escáner OBD dice que es híbrido	The OBD adapter says it is a hybrid
+Híbrido	Hybrid
+¿Tu carro es híbrido?	Is your car a hybrid?
+El carro no lo dice. Si lo es, se dibuja cuándo trabajan la batería y el motor. Se cambia en Ajustes → Tu vehículo	The car does not say. If it is, you will see when the battery and the engine work. Change it in Settings → Your vehicle
+Sí, híbrido	Yes, hybrid
+No, solo gasolina	No, gas only
+Sin acelerar	Coasting
+Casi sin gastar gasolina	Using almost no gas
+Probar con esta caja (sin comprobar)	Try with this box (not checked)
+La lee como la 21, la única conocida. Puede mostrar puertas o datos equivocados: si no coinciden, apágalo	Reads it like box 21, the only known one. It may show wrong doors or data: if they do not match, turn it off
+El mapa llena el inicio; el carro y la música flotan encima, sin cuadros. En pantallas anchas	The map fills the home screen; the car and music float on top, without boxes. On wide screens
+Solo gasolina	Gas only
+Va andando	Driving

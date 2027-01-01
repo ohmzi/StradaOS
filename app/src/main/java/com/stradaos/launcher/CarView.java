@@ -67,6 +67,10 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         setSurfaceTextureListener(this);
     }
 
+    /** Marca del emblema, "" = un aro liso (ver {@link Vehicle#brand}). La usan los carros que se armen después. */
+    static volatile String brand = "";
+    private final String mark = brand;
+
     void listen(Listener l) { listener = l; }
 
     void color(float r, float g, float b) { color = new float[]{r, g, b}; wake(); }
@@ -191,20 +195,22 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     }
 
     /** Lo que se lee de assets sirve para todas las vistas: al encender hay dos (la bienvenida y la del inicio). La memoria se recupera sola. */
-    private static final class Art { byte[] mesh; String vert, frag; Bitmap[] art = new Bitmap[2]; }
+    private static final class Art { String mark; byte[] mesh; String vert, frag; Bitmap[] art = new Bitmap[2]; }
     private static java.lang.ref.SoftReference<Art> shared;
 
     private void load() {
         try {
             synchronized (CarView.class) {
                 Art a = shared == null ? null : shared.get();
-                if (a == null) {
-                    a = new Art();
+                if (a == null || !a.mark.equals(mark)) {
+                    a = new Art(); a.mark = mark;
                     a.mesh = read("car.bin"); a.vert = new String(read("car.vert"), "UTF-8"); a.frag = new String(read("car.frag"), "UTF-8");
                     for (int i = 0; i < 2; i++) {
                         BitmapFactory.Options o = new BitmapFactory.Options();
                         o.inPreferredConfig = Bitmap.Config.RGB_565; o.inScaled = false; o.inDither = false;
-                        byte[] p = read(i == 0 ? "paint.png" : "trim.png");
+                        String n = i == 0 ? "paint" : "trim";
+                        byte[] p;
+                        try { p = read(n + (mark.length() > 0 ? "-" + mark : "") + ".png"); } catch (java.io.IOException e) { p = read(n + ".png"); }      // marca sin dibujo: el aro liso
                         a.art[i] = BitmapFactory.decodeByteArray(p, 0, p.length, o);
                     }
                     shared = new java.lang.ref.SoftReference<Art>(a);

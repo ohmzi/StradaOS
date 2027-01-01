@@ -49,6 +49,9 @@ final class Mtc extends BroadcastReceiver {
 
     static boolean known(int canType) { return canType == HONDA; }
 
+    /** Ajuste «Probar con esta caja»: leer una caja desconocida como la 21. Apagado: la misma orden puede ser otra cosa. */
+    static final String TRY = "mtc_try";
+
     /** Lo último que mandó la caja, siempre en métricas. Java puro, para poder probarlo sin Android. */
     static final class Car {
         private static final double MI = 1.609344, MPG = 235.214583;   // mpg de EE. UU. ↔ L/100 km
@@ -244,6 +247,8 @@ final class Mtc extends BroadcastReceiver {
     final Car car = new Car();
     /** Tipo de caja al empezar a escuchar. */
     final int type;
+    /** ¿Se sabe leer (o se está probando)? Si no, no se escucha nada. */
+    final boolean reads;
     private final Context ctx;
     private final Listener listener;
     private boolean on;
@@ -252,10 +257,11 @@ final class Mtc extends BroadcastReceiver {
         ctx = c.getApplicationContext();
         listener = l;
         type = canType(c);
+        reads = known(type) || type >= 0 && c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean(TRY, false);
     }
 
     void start() {
-        if (on || !known(type)) return;
+        if (on || !reads) return;
         IntentFilter f = new IntentFilter(SYNC);
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(this, f);

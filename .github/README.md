@@ -6,11 +6,11 @@
 
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/previews/hero.webp" width="100%" alt="The home screen: the welcome, the power flow, a speed limit, an open door, a search, a fuel check and a drive replay"></a>
 
-<a href="https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Accord.apk"><img src="/car/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
+<a href="https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk"><img src="/car/showcase/buttons/download.svg" height="44" alt="Download the app"></a>&nbsp;
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
-<a href="#download"><img src="https://img.shields.io/badge/version-13-FE3211?labelColor=16181d" alt="Version 13"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-14-FE3211?labelColor=16181d" alt="Version 14"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/car_data-Honda_so_far-FE3211?labelColor=16181d" alt="Car data: Honda so far"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
@@ -22,7 +22,7 @@ A home screen for Android car stereos that listens to the car. It reads the smal
 and draws your car live: what moves it, which door is open, how far it can go.
 
 It is made for any car. What your CAN box sends, and the app understands, comes alive on the screen. **So far only Honda messages are mapped** (CAN type 21, from a hybrid
-sedan). In other cars it is a normal StradaOS home screen until someone records theirs: [help add your car](#add-your-car).
+sedan). In other cars you get the new map layout, your speed and your trips; doors, climate, lights and range wait until someone records theirs: [help add your car](#add-your-car).
 
 - **It only listens.** It never sends a command to the car.
 - **No account, no ads, no tracking.** Your trips and routes stay on the stereo.
@@ -37,7 +37,7 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#power"><img src="/car/showcase/previews/power.webp" width="100%" alt="It shows what moves the car"></a>
 <h3>It shows what moves the car</h3>
-<p>Battery, engine or both, drawn live inside the car. Brake, and the energy runs back. For hybrids. It is an estimate: the car does not share the real one.</p>
+<p>Battery, engine or both, drawn live inside the car. Brake, and the energy runs back. That is for hybrids, and it is an estimate: the car does not share the real one. A gas car shows its engine only.</p>
 <a href="https://stradaos.ohmz.cloud#power"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: It shows what moves the car"></a>
 </td>
 <td width="50%" valign="top">
@@ -175,26 +175,28 @@ Every picture is the real design, playing. **Try it** opens that feature in the 
 
 | File | What it is |
 |---|---|
-| [**StradaOS-Accord.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Accord.apk) | The home screen. The name is from its first version, made for one car |
+| [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
 | [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars. Version 3.1 |
 
-Version 13. A new version installs over the old one, and your data stays.
+Version 14. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
 ### Will it work in my car?
 
 | You need | Tried with |
 |---|---|
-| An Android stereo of the Microntek / HCT family | Dasaita, Android 13, 1920 x 720 |
-| For live car data, a CAN box set to type 21 (Honda) | One 2020 hybrid sedan |
+| For live car data, an Android stereo of the Microntek / HCT family | Dasaita, Android 13, 1920 x 720 |
+| And its CAN box set to type 21 (Honda) | One 2020 hybrid sedan |
 
-Other cars and stereos have not been tried. Without mapped car data it still works as a normal StradaOS home screen.
+Other cars and stereos have not been tried. What you see depends on what the car says:
 
-| Today | Next |
+| On the screen | When |
 |---|---|
-| Honda messages | Any car whose messages get mapped |
-| The power flow is drawn for a hybrid | A gas-only view when the car has no hybrid data |
-| No car maker's logo | The maker's logo, only when the car says who made it |
-| The car is drawn as a sedan | Sedan for now |
+| New map layout, speed | Any screen at least 2.2 times as wide as it is tall. Other screens keep the original layouts. Speed comes from GPS or an OBD adapter |
+| Trips | Any car. Distance from speed when the box does not send it; fuel use with an OBD adapter |
+| Doors, climate, lights, range | A CAN box type that is mapped. Today: type 21, Honda |
+| Hybrid power flow | An OBD adapter reports hybrid data, or you say it is a hybrid: it asks once, parked, when the box is mapped. The split between battery and engine also needs the economy gauge of a mapped box. Otherwise, gas only |
+| Honda emblem | The CAN box is type 21, or the OBD adapter reads a Honda VIN. Otherwise, a plain ring |
+| The car's shape | Always a sedan, for now |
 
 ### Add your car
 
@@ -206,7 +208,7 @@ Other cars and stereos have not been tried. Without mapped car data it still wor
 
 Do this parked.
 
-1. On the stereo, open this page in the browser and download **StradaOS-Accord.apk**. A USB stick works too.
+1. On the stereo, open this page in the browser and download **StradaOS-Car.apk**. A USB stick works too.
 2. Open the file and tap **Install**. Allow it if Android asks.
 3. Follow the first questions, allow location, and choose it as the home app.
 4. Open a car door. The car on the screen should wake up. If it does not, look in **Settings, Your vehicle, Head unit**: the brand should be Microntek, and **Car data** on.
@@ -231,7 +233,7 @@ flowchart LR
 |---|---|
 | [How each feature works](/car/guide/features.md) | The rules behind every feature, and its source file |
 | [What the CAN box sends](/car/guide/can-box.md) | Every message understood so far, byte by byte |
-| [Test version 13 in the car](/car/guide/test-v13.md) | The checklist, step by step. Not done yet |
+| [Test the app in the car](/car/guide/test-in-car.md) | The checklist, step by step. Not done yet |
 | [Driver assistance test](/car/guide/test-sensing.md) | Does a Honda CAN box know about cruise, lanes, or the car ahead? Not tried in the car yet |
 | [Build and test](/car/guide/build.md) | Where development happens: build the app, run the tests, play a drive in an emulator |
 | [The live demo](/car/showcase/README.md) | Host it, or put one feature on your own page |
@@ -244,6 +246,7 @@ This is a young project. Honest status:
 |---|---|
 | Power flow, climate pop-up, doors, trip data | In one Honda hybrid, in early versions. The power flow agreed with the car's own display 54% of the time |
 | The new home screen, 3D car, navigation, speed limits, warnings, replay, year in review | In a simulator with recorded drives. **Not in the car yet** |
+| Any-car layout, gas-only view, hybrid question, Honda emblem | In an emulator and in code tests. **Not in any car yet** |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
 | Turn signals, heated seats | Drawn only. Their messages have not been found yet |
 | Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |
