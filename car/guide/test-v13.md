@@ -1,4 +1,6 @@
-# Testing v13
+# Testing version 13
+
+For a car with Honda data, the only one mapped so far.
 
 25 minutes parked, then a normal drive. Version 13 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
 
@@ -51,7 +53,7 @@
 - [ ] **Next time you start the car.**
   - See: the welcome, about 6 seconds, once.
 
-Had a passenger? Ask if the speed limit signs were right. A video **by the passenger** of the stereo and Honda's power flow together helps most.
+Had a passenger? Ask if the speed limit signs were right. A video **by the passenger** of the stereo and the car's own power flow together helps most.
 
 ## Go back
 

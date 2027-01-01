@@ -1,4 +1,4 @@
-# Honda Sensing test
+# Driver assistance test, for Honda
 
 > **Not tested in the car yet.** Wait until the front camera is repaired and the dash shows no Honda Sensing warning. Before that, the result means nothing.
 

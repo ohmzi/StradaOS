@@ -1,8 +1,8 @@
 #!/bin/bash
 # Usage: SDK_BT=<build-tools dir> SDK_JAR=<android.jar> ./build.sh
-# With ACCORD_PRIVATE=<folder of the private repo> it also checks the recorded drives, and signs with the key of the downloads.
+# With STRADAOS_PRIVATE=<folder of the private repo> it also checks the recorded drives, and signs with the key of the downloads.
 set -euo pipefail
-V="${ACCORD_PRIVATE:+$(realpath "$ACCORD_PRIVATE")}"
+V="${STRADAOS_PRIVATE:+$(realpath "$STRADAOS_PRIVATE")}"
 cd "$(dirname "$0")"; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 K=${V:-..}/signing/canprobe-debug.keystore; R=(); [ -z "$V" ] || R=("$V/drives/drive-2-raw-with-dash-taps.txt" "$V/drives/parked-raw.txt")
 mkdir -p $O/t $O/c

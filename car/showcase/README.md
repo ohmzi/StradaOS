@@ -72,7 +72,7 @@ node tools/pictures.js preview limit
 node tools/pictures.js thumb limit
 ```
 
-`tools/pictures.js` also makes `hero.webp` and `og.jpg`; the notes are at its top. For the 3D car, from the `accord` folder:
+`tools/pictures.js` also makes `hero.webp` and `og.jpg`; the notes are at its top. For the 3D car, from the `car` folder:
 
 ```bash
 python car3d/shape.py /tmp/car && python showcase/tools/car-data.py /tmp/car

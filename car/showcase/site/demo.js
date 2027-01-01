@@ -35,7 +35,7 @@ const F18=[
    start(){drive(1);N.soc=64},script:[[1500,()=>{ui.st=5}],[2000,()=>N.socTo=78],[6500,()=>{ui.st=1;N.socTo=15}]],still:5200,len:12000,
    controls:[tog('Adapter connected',()=>N.soc>=0,v=>{N.soc=v?64:-1;N.socTo=null}),slide('Battery',0,100,1,()=>Math.max(0,Math.round(N.soc)),v=>{N.soc=v;N.socTo=null},v=>v+'%')]}]],
  ['The car',[
-  {id:'doors',crop:[0,100,900],name:'Doors, trunk and hood',text:'Open something and the flat car turns into your 3D Accord, faces that side and opens it.',note:'Driver door, rear left door and trunk are confirmed on the car. The others still need a check.',
+  {id:'doors',crop:[0,100,900],name:'Doors, trunk and hood',text:'Open something and the flat car turns into a 3D car, faces that side and opens it.',note:'Driver door, rear left door and trunk are confirmed on the car. The others still need a check.',
    start(){},script:[[600,()=>N.doors=1],[3600,()=>N.doors=0],[4400,()=>N.doors=16],[7600,()=>N.doors=0],[8400,()=>N.doors=32],[11600,()=>N.doors=0]],still:3200,len:13500,
    controls:[['Driver door',1],['Passenger door',2],['Rear left',4],['Rear right',8],['Trunk',16],['Hood',32]].map(([n,b])=>tog(n,()=>!!(N.doors&b),()=>door(b)))},
   {id:'lights',crop:[0,0,860],name:'Lights and signals',text:'Headlights on, and the screen goes dark. Off, and it turns light. Turn signals blink on the flat car and the 3D one.',note:'Headlights work today. Turn signals: '+WAITS.toLowerCase(),wait:true,
@@ -77,7 +77,7 @@ const F18=[
   {id:'welcome',crop:[640,0,1280],name:'Welcome',text:'Start the car: it winks, lights up, greets you, and settles onto the home screen.',note:'Up to six seconds. Touch it to skip.',
    start(){N.wel=0},script:[[6400,()=>ui.st=1]],still:3400,len:8500,
    controls:[act('Start the car',()=>{ui.st=0;N.wel=0})]},
-  {id:'yours',crop:[0,100,900],name:'Make it yours',text:'Pick your car’s color, and keep or hide the app bar.',note:'The 3D car is drawn from scratch to match the 2018 to 2022 Accord.',
+  {id:'yours',crop:[0,100,900],name:'Make it yours',text:'Pick your car’s color, and keep or hide the app bar.',note:'The 3D car is a sedan, drawn from scratch.',
    start(){N.doors=1},script:COLORS.concat([COLORS[0]]).map((c,i)=>[2600+i*1300,()=>N.col=c[1]]),still:5600,len:12500,
    controls:[seg('Color',COLORS,()=>N.col,v=>{N.col=v;if(!N.doors)N.doors=1}),tog('App bar',()=>N.barGoal>.5,v=>N.barGoal=v?1:0),tog('Show in 3D',()=>!!N.doors,v=>N.doors=v?1:0)]}]]];
 const ALL=F18.flatMap(g=>g[1]);

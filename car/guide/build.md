@@ -3,9 +3,10 @@
 Development happens here. Work on a branch and open a pull request to `main` of this fork, not to the original.
 
 - **Only listen.** Never call the CAN service's write functions
-- **Never commit signing keys or recorded drives.** This repo is public. `accord/.gitignore` catches the usual names
+- **Never commit signing keys or recorded drives.** This repo is public. `car/.gitignore` catches the usual names
 - **Say where something was tested:** in the car, in an emulator, or only simulated. Guesses are marked as guesses
-- New CAN bytes go in [can-box.md](can-box.md)
+- New CAN bytes go in [can-box.md](can-box.md), under their box type
+- **Any car.** Show what the data says and hide what is missing. Nothing should assume one car maker
 
 ## The app
 
@@ -27,7 +28,9 @@ A build signed with your key does not install over a downloaded one: Android ask
 
 `assembleDebug` makes the original's test version, with hooks for the tests. It is a separate app too.
 
-| | Accord build | Original's normal build |
+The build is still named after the first car it was made for.
+
+| | This fork's build | Original's normal build |
 |---|---|---|
 | Package | `com.stradaos.launcher.accord` | `com.stradaos.launcher` |
 | Car data | On by itself with CAN type 21 | Off until you turn it on |
@@ -39,7 +42,7 @@ A build signed with your key does not install over a downloaded one: Android ask
 Plain Java, no stereo needed. From the repo's root, with `ANDROID_JAR` set to the SDK's `android.jar`:
 
 ```bash
-accord/tests/run.sh
+car/tests/run.sh
 ```
 
 | Test | Checks |
@@ -56,17 +59,17 @@ accord/tests/run.sh
 ## CAN Probe
 
 ```bash
-SDK_BT=<build-tools folder> SDK_JAR=<android.jar> accord/canprobe/build.sh
+SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/canprobe/build.sh
 ```
 
-It runs the probe's own tests first. The Honda Sensing part has [its own guide](test-sensing.md).
+It runs the probe's own tests first. The driver assistance part has [its own guide](test-sensing.md).
 
 ## Emulator
 
-`accord/replay-app/` stands in for the CAN box and plays a drive, with simulated GPS. **Never install it on a stereo.** The drive it plays is made up, by `sample.py`:
+`car/replay-app/` stands in for the CAN box and plays a drive, with simulated GPS. **Never install it on a stereo.** The drive it plays is made up, by `sample.py`:
 
 ```bash
-SDK_BT=<build-tools folder> SDK_JAR=<android.jar> accord/replay-app/build.sh
+SDK_BT=<build-tools folder> SDK_JAR=<android.jar> car/replay-app/build.sh
 ```
 
 `DRIVE=<file>` plays a recording instead. That APK holds the recording, so do not share it. The `assembleDebug` build can jump to a screen:
@@ -80,29 +83,29 @@ adb shell am start -n com.stradaos.launcher.debug/com.stradaos.launcher.Main --e
 The maintainer keeps a private repo with the signing keys and the recorded drives. Nothing above needs it. With it beside this one:
 
 ```bash
-export ACCORD_PRIVATE=../accord-stradaos
+export STRADAOS_PRIVATE=../accord-stradaos
 ```
 
-| With `ACCORD_PRIVATE` | It adds |
+| With `STRADAOS_PRIVATE` | It adds |
 |---|---|
-| `accord/tests/run.sh` | The tests against recorded drives: messages, power flow, motion, trips |
-| `accord/canprobe/build.sh` | The recorded drives in its test, and the signature of the downloads |
+| `car/tests/run.sh` | The tests against recorded drives: messages, power flow, motion, trips |
+| `car/canprobe/build.sh` | The recorded drives in its test, and the signature of the downloads |
 
 To make the download, from this repo's root:
 
 ```bash
-K=$(realpath $ACCORD_PRIVATE)/signing
+K=$(realpath $STRADAOS_PRIVATE)/signing
 ACCORD_KEYSTORE=$K/accord-release.keystore ACCORD_KEYSTORE_PASSWORD=$(cat $K/accord-release.password) ./gradlew assembleAccord
 ```
 
-Copy the APKs to `accord/download/`, and write `SHA256SUMS.txt` there again with `sha256sum *.apk > SHA256SUMS.txt`.
+Copy the APKs to `car/download/`, and write `SHA256SUMS.txt` there again with `sha256sum *.apk > SHA256SUMS.txt`.
 
 ## Other tools
 
-- `accord/car3d/`: `python shape.py out` builds the 3D car (numpy, scipy, scikit-image, matplotlib, Pillow). Copy `out/*` and the shaders to `app/src/main/assets/car/`
-- `accord/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
-- `accord/clima-air/`: `bake.py` makes the moving air of the climate pop-up
-- `accord/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser
+- `car/car3d/`: `python shape.py out` builds the 3D car (numpy, scipy, scikit-image, matplotlib, Pillow). Copy `out/*` and the shaders to `app/src/main/assets/car/`
+- `car/limits/`: `python limits.py state.osm.pbf limits-name.bin` builds a speed limit file. Put it in `app/src/main/assets/limits/`, or in the stereo's Downloads
+- `car/clima-air/`: `bake.py` makes the moving air of the climate pop-up
+- `car/mockups/`: early moving drafts of the home screen and the car card. Open `index.html` in a browser
 
 ## Getting changes from the original
 

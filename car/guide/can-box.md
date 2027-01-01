@@ -1,6 +1,7 @@
 # What the CAN box sends
 
-CAN type 21, Honda. The launcher and CAN Probe only listen.
+Every CAN box type has its own messages. Only one is mapped so far: **type 21, Honda**, recorded in a 2020 hybrid sedan. Everything below is about that one.
+To add another, record it with CAN Probe and write a section like this. The launcher and CAN Probe only listen.
 
 Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadcast `com.microntek.sync` (`cmd len data`).
 

@@ -5,7 +5,7 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | Feature | Files | Rule in one line |
 |---|---|---|
 | Car data | `Mtc` | Reads the box's messages. See [the messages](can-box.md) |
-| Power flow | `Flow`, `FlowView`, `FlowPanel`, `Motion`, `Turn` | Guesses the state from the economy gauge, speed and motion sensor. Never shown as exact |
+| Power flow | `Flow`, `FlowView`, `FlowPanel`, `Motion`, `Turn` | For hybrids. Guesses the state from the economy gauge, speed and motion sensor. Never shown as exact |
 | Trip computer | `Trips`, `TripDb`, `TripsPanel` | One counter that only goes up; every view is a subtraction, so nothing is stored twice |
 | Climate pop-up | `ClimaView`, `Wheel` | Appears for a few seconds when a value changes |
 | Floating home | `Floating` | Map edge to edge; day and night follow the headlights; the player shows only with music |
