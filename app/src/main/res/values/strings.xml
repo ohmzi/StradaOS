@@ -3,4 +3,6 @@
     <string name="acc_desc">Permite que StradaOS muestre la carátula y la pista de Android Auto leyendo la notificación de Open Headunit. No lee nada más. Si activas «Volver a StradaOS al tocar Inicio», también ve qué app se abre, solo para volver a StradaOS cuando aparece el menú de fábrica. No guarda ni envía nada.</string>
     <string name="acc_label">Carátula de Android Auto</string>
     <string name="obd_label">Vehículo</string>
+    <string name="vol_label">Volumen de StradaOS</string>
+    <string name="vol_desc">Muestra el volumen con el diseño de StradaOS, también encima de otras apps, y tapa el aviso de fábrica. Solo mira qué ventanas aparecen y las teclas de volumen. No lee lo que hay en ellas ni envía nada; solo recuerda dónde sale el aviso de fábrica.</string>
 </resources>

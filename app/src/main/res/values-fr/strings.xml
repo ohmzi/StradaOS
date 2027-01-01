@@ -3,4 +3,6 @@
     <string name="acc_desc">Permet à StradaOS d\'afficher la pochette et la piste d\'Android Auto en lisant la notification d\'Open Headunit. Il ne lit rien d\'autre. Si tu actives «Revenir à StradaOS avec Accueil», il voit aussi quelle app s\'ouvre, uniquement pour revenir à StradaOS quand le menu d\'usine apparaît. Il n\'enregistre et n\'envoie rien.</string>
     <string name="acc_label">Pochette Android Auto</string>
     <string name="obd_label">Véhicule</string>
+    <string name="vol_label">Volume StradaOS</string>
+    <string name="vol_desc">Affiche le volume dans le style de StradaOS, même par-dessus d\'autres applis, et couvre celui d\'usine. Il regarde seulement quelles fenêtres apparaissent et les touches de volume. Il ne lit pas leur contenu et n\'envoie rien. Il retient seulement où apparaît celui d\'usine.</string>
 </resources>

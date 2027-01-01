@@ -101,6 +101,14 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_service"/>
         </service>
+        <!-- StradaOS Car: el volumen de StradaOS encima del de fábrica (ver VolumeGuard) -->
+        <service android:name="com.stradaos.launcher.VolumeGuard" android:label="@string/vol_label" android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/volume_service"/>
+        </service>
         <service android:name="com.stradaos.launcher.MediaListener" android:label="StradaOS · música"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

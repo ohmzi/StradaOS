@@ -1,8 +1,8 @@
-# Testing version 15
+# Testing version 16
 
 For a car with Honda data, the only one mapped so far.
 
-25 minutes parked, then a normal drive. Version 15 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
+25 minutes parked, then a normal drive. Version 16 has **not been in a car yet**: this is the list to find out. If something is wrong, note the step and take a photo while parked.
 
 > Park outside, never in a closed garage. Car ON, in Park, parking brake set.
 > **Touch the screen only while parked.** On the drive, everything records by itself.
@@ -28,6 +28,15 @@ For a car with Honda data, the only one mapped so far.
   - See: dark screen, then light.
 - [ ] **Change the temperature.**
   - See: the dash pops up with moving air, then leaves.
+- [ ] **Answer "Replace the volume popup?"** with Open Accessibility, then turn on "StradaOS volume". It asks once. Later it is in Settings, Your vehicle, StradaOS volume.
+  - If Android says "Restricted setting": Settings, Your vehicle, App info, three dots, Allow restricted settings. Then try again.
+- [ ] **Turn the volume knob, then use the wheel buttons. Then mute.** Do it on the home screen and with another app open.
+  - See: the StradaOS volume only. The first time, the factory one may flash while StradaOS learns where it is.
+  - Write down: any edge of the factory popup still showing, and if mute says "Muted". A photo helps.
+- [ ] **Turn the car off and on, then move the volume.**
+  - See: still the StradaOS one. Some stereos switch accessibility off when they stop an app.
+- [ ] **In reverse, foot on the brake, have a passenger move the volume.**
+  - See: nothing of StradaOS over the camera.
 - [ ] **Play a song, then stop it.**
   - See: the player appears, then leaves.
 - [ ] **Tap "Where to?", pick a place, Start, then End.** Try it with Google Maps too.

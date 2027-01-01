@@ -15,6 +15,16 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
 - Not sent: speed, rpm, hybrid power flow, battery level, car ahead. `33` d6-7 looks like a battery level but climbs like an average
 
 
+## Volume (from the stereo, not the CAN box)
+
+Microntek / HCT units send the broadcast `com.microntek.VOLUME_CHANGED` with four whole numbers. Recorded in the car, on a Dasaita with Android 13:
+
+- `volume` the level now, `volumemax` 40, `curvolume` the same as `volume` in normal use
+- `volume` 0 with `curvolume` 11, then `volume` 11 two seconds later: read as mute. **A guess**
+- `type` was always 0. Meaning unknown
+
+`com.microntek.backviewstart` and `backviewend` mark the reverse camera. From public code of another unit, **not seen on this one**.
+
 ## Battery level and car ahead
 
 - Battery: OBD port, standard request `015B` (`A*100/255`), seen in public replies of 2020 Accord Hybrids

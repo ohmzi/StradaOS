@@ -2941,3 +2941,16 @@ La lee como la 21, la única conocida. Puede mostrar puertas o datos equivocados
 El mapa llena el inicio; el carro y la música flotan encima, sin cuadros. En pantallas anchas	The map fills the home screen; the car and music float on top, without boxes. On wide screens
 Solo gasolina	Gas only
 Va andando	Driving
+Volumen	Volume
+Silencio	Muted
+¿Cambiar el aviso de volumen?	Replace the volume popup?
+StradaOS muestra el volumen con su propio diseño, también encima de otras apps, y tapa el de fábrica. Android pide activarlo en Accesibilidad: «Volumen de StradaOS». Solo mira qué ventanas aparecen y las teclas de volumen; no envía nada.	StradaOS shows the volume in its own style, over other apps too, and covers the factory one. Android asks you to turn it on in Accessibility: “StradaOS volume”. It only looks at which windows appear and at the volume keys; it sends nothing.
+Si Android dice «Ajuste restringido»: abre la información de la app, toca los tres puntos, «Permitir ajustes restringidos», y vuelve a intentarlo.	If Android says “Restricted setting”: open the app info, tap the three dots, “Allow restricted settings”, and try again.
+Activa «Volumen de StradaOS»	Turn on “StradaOS volume”
+Volumen de StradaOS	StradaOS volume
+Al mover el volumen sale el de StradaOS en vez del de fábrica	Changing the volume shows the StradaOS one instead of the factory one
+Volumen encima de todo	Volume over everything
+Esta pantalla dibuja su propio aviso: sin esto sigue saliendo el de fábrica	This stereo draws its own popup: without this the factory one still shows
+También con otra app abierta. Sin esto, solo en el inicio	With another app open too. Without this, only on the home screen
+Falta activar la accesibilidad	Accessibility is off
+Por si Android dice «Ajuste restringido»: tres puntos, «Permitir ajustes restringidos»	In case Android says “Restricted setting”: three dots, “Allow restricted settings”

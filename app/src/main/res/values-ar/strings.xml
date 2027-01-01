@@ -3,4 +3,6 @@
     <string name="acc_desc">يتيح لـ StradaOS عرض غلاف الألبوم والمقطع من Android Auto عبر قراءة إشعار Open Headunit. لا يقرأ أي شيء آخر. إذا فعّلت «العودة إلى StradaOS عند الضغط على الرئيسية»، فإنه يرى أيضًا أي تطبيق يُفتح، فقط للعودة إلى StradaOS عند ظهور قائمة المصنع. لا يحفظ ولا يرسل أي شيء.</string>
     <string name="acc_label">غلاف ألبوم Android Auto</string>
     <string name="obd_label">المركبة</string>
+    <string name="vol_label">مستوى صوت StradaOS</string>
+    <string name="vol_desc">يعرض مستوى الصوت بتصميم StradaOS، حتى فوق التطبيقات الأخرى، ويغطي نافذة المصنع. يرى فقط النوافذ التي تظهر وأزرار الصوت. لا يقرأ محتواها ولا يرسل أي شيء، ويتذكر فقط مكان ظهور نافذة المصنع.</string>
 </resources>
