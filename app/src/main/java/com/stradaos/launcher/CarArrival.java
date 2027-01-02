@@ -29,7 +29,7 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         void end();
     }
 
-    private static final long DARK = 260, LOAD_MAX = 7000, SOUND_MAX = 1500, OUT = 350;
+    private static final long DARK = 260, LOAD_MAX = 15000, SOUND_MAX = 1500, OUT = 350;
     private final Host host;
     private final float[] color;
     private final View dark;
