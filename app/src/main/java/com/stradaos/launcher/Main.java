@@ -1032,8 +1032,9 @@ public class Main extends Activity {
                 else if ("obd-panel".equals(v)) openVehiclePanel();
                 else if ("flujo".equals(v)) openFlow();
                 else if ("viajes".equals(v)) openTrips();
-                else if ("clima-fijo".equals(v)) ClimaView.stay = 120000;
-                else if ("volumen-fijo".equals(v)) VolumeView.stay = 120000;
+                else if ("clima-fijo".equals(v)) ClimaFace.stay = 120000;
+                else if ("volumen-fijo".equals(v)) VolumeFace.stay = 120000;
+                else if ("cambio-lento".equals(v)) CabinView.swap = 9000;
                 else if ("suena".equals(v) || "pausa".equals(v)) { playingState = "suena".equals(v); posBaseAt = SystemClock.elapsedRealtime(); renderTrack(); }
                 else if (v.startsWith("direccional:") && mtc != null) { mtc.car.turn = Integer.parseInt(v.substring(12)); if (cardFlow != null) outside(cardFlow); }
                 else if (v.startsWith("ver-ruta")) { Trips.Drive d = trips.last(); if (v.length() > 9) for (Trips.Drive x : trips.drives) if (x.id == Long.parseLong(v.substring(9))) d = x; if (d != null) openReplay(d); }
@@ -17836,7 +17837,7 @@ public class Main extends Activity {
                     lightsWas = mtc.car.lights;
                     if (themeUses("lights")) { h.removeCallbacks(themeRecheck); h.postDelayed(themeRecheck, 1200); }
                 }
-                if (root != null && root.getWidth() > 0 && prefs.getBoolean("mtc_climapop", true)) ClimaView.prepare(Main.this, climaScale(), Wheel.of(brand()));     // que esté listo antes de que lo cambien
+                if (root != null && root.getWidth() > 0 && prefs.getBoolean("mtc_climapop", true)) ClimaFace.prepare(Main.this, climaScale(), Wheel.of(brand()));     // que esté listo antes de que lo cambien
                 if (mtc != null && mtc.car.climaNews) { mtc.car.climaNews = false; showClima(); }
             } });
             mtc.start();
@@ -17845,8 +17846,7 @@ public class Main extends Activity {
 
     private void stopMtc() {
         stopTrips();
-        if (climaPop != null && climaPop.getParent() != null) ((ViewGroup) climaPop.getParent()).removeView(climaPop);
-        climaPop = null;
+        closeCabin();
         if (mtc != null) mtc.stop();
         mtc = null;
         Volume.reverse = false;
@@ -18277,7 +18277,7 @@ public class Main extends Activity {
         if (!floatHome || floatTl == null) return;
         Mtc.Car c = car();
         boolean on = c != null && c.clima == 1 && c.tempL >= 0;
-        floatTl.setText(on ? ClimaView.temp(c.tempL) : "");
+        floatTl.setText(on ? ClimaFace.temp(c.tempL) : "");
         if (on && floatTl.getCompoundDrawables()[0] == null) {
             android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/air.png"));
             d.setBounds(0, 0, (int) (26 * s), (int) (26 * s));
@@ -18285,7 +18285,7 @@ public class Main extends Activity {
             floatTl.setCompoundDrawables(d, null, null, null);
             floatTl.setCompoundDrawablePadding((int) (10 * s));
         }
-        floatTr.setText(on ? ClimaView.temp(c.tempR) : "");
+        floatTr.setText(on ? ClimaFace.temp(c.tempR) : "");
         if (seatL != null && c != null) { seatL.set(c.seatL); seatR.set(c.seatR); }
     }
 
@@ -18354,42 +18354,45 @@ public class Main extends Activity {
 
     private int lightsWas = -1;
 
-    /** Aviso animado cuando se cambia el clima del carro; solo con StradaOS a la vista. */
-    private ClimaView climaPop;
+    /** Aviso con la cabina: el clima del carro o el volumen, lo último que se movió. Solo con StradaOS a la vista. */
+    private CabinView cabin;
+
+    private CabinView cabin() {
+        if (cabin != null && cabin.getParent() == root) return cabin;
+        closeCabin();
+        float k = climaScale();
+        cabin = new CabinView(this, k, Wheel.of(brand()), false, new CabinView.Host() { public void gone(CabinView v) { if (v == cabin) closeCabin(); } });
+        root.addView(cabin, new FrameLayout.LayoutParams(CabinView.widthPx(k), CabinView.heightPx(k), Gravity.CENTER));
+        CabinView.home = cabin;
+        return cabin;
+    }
+
+    private void closeCabin() {
+        if (cabin != null && cabin.getParent() != null) ((ViewGroup) cabin.getParent()).removeView(cabin);
+        if (CabinView.home == cabin) CabinView.home = null;
+        cabin = null;
+    }
 
     private void showClima() {
         if (!resumed || root == null || root.getWidth() == 0 || !prefs.getBoolean("mtc_climapop", true)) return;
-        volHome.hide();
-        if (climaPop == null || climaPop.getParent() != root) {
-            float k = climaScale();
-            climaPop = new ClimaView(this, k, Wheel.of(brand()), new ClimaView.Host() { public void gone() { if (climaPop != null) { root.removeView(climaPop); climaPop = null; } } });
-            root.addView(climaPop, new FrameLayout.LayoutParams(ClimaView.widthPx(k), ClimaView.heightPx(k), Gravity.CENTER));
-        }
-        climaPop.show(mtc.car);
+        if (VolumeGuard.self != null && VolumeGuard.self.clima(mtc.car)) return;
+        cabin().show(mtc.car);
     }
 
     // ── El volumen, en vez del aviso de fábrica (ver Volume y VolumeGuard) ──
-    private VolumeView volPop;
     /** La cabina lista antes del primer aviso, pero sin estorbar al arranque. */
     private final Runnable volReady = new Runnable() { public void run() {
         if (!resumed || root == null || root.getWidth() == 0 || !Volume.on(Main.this)) return;
-        ClimaView.prepareAny(Main.this, climaScale(), Wheel.of(brand()));
+        ClimaFace.prepareAny(Main.this, climaScale(), Wheel.of(brand()));
     }};
     private final Volume.Host volHome = new Volume.Host() {
         public void volume(VolumeLevel l) {
             updateCardsVol();
             if (root == null || root.getWidth() == 0) return;
-            if (volPop == null || volPop.getParent() != root) {
-                float k = climaScale();
-                volPop = new VolumeView(Main.this, k, Wheel.of(brand()), false, new VolumeView.Host() { public void gone() { hide(); } });
-                if (climaPop != null) { root.removeView(climaPop); climaPop = null; }      // van en el mismo sitio: queda lo último que se movió
-                root.addView(volPop, new FrameLayout.LayoutParams(VolumeView.widthPx(k), VolumeView.heightPx(k), Gravity.CENTER));
-            }
-            volPop.show(l);
+            cabin().show(l);
         }
         public void hide() {
-            if (volPop != null && volPop.getParent() != null) ((ViewGroup) volPop.getParent()).removeView(volPop);
-            volPop = null;
+            if (cabin != null && cabin.sound()) closeCabin();
         }
     };
 

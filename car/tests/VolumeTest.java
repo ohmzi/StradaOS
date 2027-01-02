@@ -5,7 +5,7 @@ public class VolumeTest {
     static void ok(boolean b, String what) { if (!b) throw new AssertionError(what); }
 
     static void covers(int w, int h, int[] hide) {
-        float k = Math.min(Math.min(w / 1024f, h / 600f), Math.min(w * 0.94f / 1240, h * 0.80f / 430));      // as VolumeView.unit
+        float k = Math.min(Math.min(w / 1024f, h / 600f), Math.min(w * 0.94f / 1240, h * 0.80f / 430));      // as CabinView.unit
         int cw = Math.round(1240 * k), ch = Math.round(430 * k);
         int[] b = VolumeBox.place(w, h, cw, ch, hide);
         ok(b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h, "on screen");

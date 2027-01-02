@@ -196,28 +196,61 @@ final class Mtc extends BroadcastReceiver {
         private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         private android.os.IBinder box;
         private boolean bound;
+        private volatile Callback callback;
+        /** Una caja encendida dice algo cada pocos segundos, también parado: tanto silencio es un enlace muerto. */
+        private static final long SILENT = 15000, FIRST = 8000;
+        private volatile long heardAt;      // 0: nada todavía con este enlace
+        private long openedAt, nextTry;
+        private int tries;
 
         void open() {
+            tries = 0; nextTry = 0;
+            bind();
+            h.removeCallbacks(watchdog); h.postDelayed(watchdog, 4000);
+        }
+
+        /**
+         * Visto en el carro: después de un corte el servicio seguía ahí y aceptaba el registro, pero no mandaba nada. Así que tras un
+         * silencio se suelta y se registra de nuevo, cada vez más espaciado. Solo escucha: «ya no» (3) y «avísame» (2).
+         */
+        private final Runnable watchdog = new Runnable() { public void run() {
+            if (!on) return;
+            long now = android.os.SystemClock.elapsedRealtime(), quiet = now - Math.max(heardAt, openedAt);
+            if (heardAt >= openedAt && quiet < SILENT) { tries = 0; nextTry = 0; }
+            else if (quiet >= (heardAt == 0 && tries == 0 ? FIRST : SILENT) && now >= nextTry) {
+                tries++; nextTry = now + Math.min(60000, SILENT * tries);
+                if (tries <= 3) Guard.log("Microntek CAN, enlace: " + quiet / 1000 + " s sin datos, se registra de nuevo (" + tries + ")");
+                unbind();
+                bind();
+            }
+            h.postDelayed(this, 4000);
+        }};
+
+        private void bind() {
+            openedAt = android.os.SystemClock.elapsedRealtime();
             try {
                 // 0 y no BIND_AUTO_CREATE: se une al servicio si ya está andando; nunca lo arranca
                 bound = ctx.bindService(new Intent("com.microntek.canbusserver").setComponent(new android.content.ComponentName(PKG, PKG + ".CanBusServer")), this, 0);
             } catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
         }
 
-        void close() {
-            if (box != null) call(3);
-            box = null;
+        void close() { h.removeCallbacks(watchdog); unbind(); }
+
+        private void unbind() {
+            if (box != null && callback != null) call(3);
+            box = null; callback = null;
             if (bound) try { ctx.unbindService(this); } catch (Throwable ignored) { }
             bound = false;
         }
 
         /** La app de fábrica espera cada respuesta: se copia y se vuelve enseguida. */
-        private final android.os.Binder callback = new android.os.Binder() {
+        private final class Callback extends android.os.Binder {
             @Override protected boolean onTransact(int code, android.os.Parcel d, android.os.Parcel r, int flags) throws android.os.RemoteException {
                 if (code == INTERFACE_TRANSACTION) { if (r != null) r.writeString(CALLBACK); return true; }
                 if (code < 1 || code > 2) return super.onTransact(code, d, r, flags);
                 d.enforceInterface(CALLBACK);
                 if (code == 1) {
+                    if (this == callback) heardAt = android.os.SystemClock.elapsedRealtime();
                     byte[] b = d.createByteArray();     // 2E orden largo datos… suma
                     int c = b == null || b.length < 5 || (b[0] & 0xFF) != 0x2E ? 0 : b[1] & 0xFF;
                     if (c == 0x24 || c == 0x29 || c == 0xD1) {
@@ -225,16 +258,17 @@ final class Mtc extends BroadcastReceiver {
                         for (int i = 1; i < b.length - 1; i++) sum += b[i] & 0xFF;
                         if (((sum ^ 0xFF) & 0xFF) == (b[b.length - 1] & 0xFF)) {
                             final byte[] f = java.util.Arrays.copyOfRange(b, 1, b.length - 1);
-                            h.post(new Runnable() { public void run() { if (on) { car.extra(f); listener.onCarData(); } } });
+                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) { car.extra(f); listener.onCarData(); } } });
                         }
                     }
                 }
                 if (r != null) r.writeNoException();
                 return true;
             }
-        };
+        }
 
         private void call(int code) {
+            if (code != 2 && code != 3) throw new IllegalArgumentException();
             android.os.Parcel d = android.os.Parcel.obtain(), r = android.os.Parcel.obtain();
             try { d.writeInterfaceToken(SERVICE); d.writeStrongBinder(callback); box.transact(code, d, r, 0); r.readException(); }
             catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
@@ -243,7 +277,7 @@ final class Mtc extends BroadcastReceiver {
 
         @Override public void onServiceConnected(android.content.ComponentName n, android.os.IBinder s) {
             try { if (!on || !SERVICE.equals(s.getInterfaceDescriptor())) return; } catch (Throwable e) { return; }
-            box = s;
+            box = s; callback = new Callback();
             call(2);
         }
         @Override public void onServiceDisconnected(android.content.ComponentName n) { box = null; }
@@ -254,7 +288,7 @@ final class Mtc extends BroadcastReceiver {
     interface Listener { void onCarData(); }   // en el hilo principal
 
     final Car car = new Car();
-    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeView}); null si no hay datos. */
+    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeFace}); null si no hay datos. */
     static volatile Car live;
     /** Tipo de caja al empezar a escuchar. */
     final int type;

@@ -8,14 +8,14 @@ Source files are in [`app/src/main/java/com/stradaos/launcher/`](../../app/src/m
 | Which car | `Vehicle`, `Meter` | Hybrid only from OBD data (`0151` fuel type 17 to 22, or `015B` above 0) or the owner's choice. Maker from the OBD VIN, else from the CAN type. Unknown means gas and no emblem |
 | Power flow | `Flow`, `FlowView`, `FlowPanel`, `Motion`, `Turn` | For hybrids with a mapped box. Guesses the state from the economy gauge, speed and motion sensor. Never shown as exact |
 | Trip computer | `Trips`, `TripDb`, `TripsPanel` | One counter that only goes up; every view is a subtraction, so nothing is stored twice |
-| Climate pop-up | `ClimaView`, `Wheel` | Appears for a few seconds when a value changes |
+| Climate pop-up | `ClimaFace`, `Wheel` | Appears for a few seconds when a value changes |
 | Floating home | `Floating` | Map edge to edge; day and night follow the headlights; the player shows only with music |
 | Sedan or SUV | `CarView.suv`, `FlowView.suv`, `assets/car/suv/` | Settings → Your vehicle → Car (`car_body`). Every drawing of the car changes: home, doors, welcome, trips. The SUV follows a 2016 to 2018 compact SUV. The data shown and the emblem rule do not change |
 | 3D car | `CarView`, `assets/car/` | Appears when something opens, turns to that side, goes back when closed |
 | The chosen car drives in | `CarArrival`, `CarStage`, `assets/arrive/` | After the shape changes in Settings, on the way back to the home screen. Sedan: a parking lot at night. SUV: a rocky hill in the desert. The scene fades into the real home screen, and the car stops where the home screen draws it. Only parked and with no route; a touch, Back or driving off ends it. It draws smaller on slow screens, and is skipped if that is not enough. `car_arrival` turns it off, `snd_arrive` its sound |
 | Arrival summary | `Arrival`, `ArrivalView` | Driver door opens, stopped, after 0.5 mi or more. Each drive once |
 | Sounds | `Sounds`, `Cues`, `assets/sound/` | The same ones as the web demo. They lower the music for a moment, as navigation does; taps do not. Settings, Your vehicle, Sounds |
-| Volume | `Volume`, `VolumeView`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Sibling of the climate pop-up: same cabin (`ClimaView`, `Wheel`), with the air the car is blowing now (`Air`) and the sound over it. Sound is violet, gray when muted. [How](#volume) |
+| Volume | `Volume`, `VolumeFace`, `VolumeGuard`, `VolumeWindows`, `VolumeBox` | Sibling of the climate pop-up: same cabin (`ClimaFace`, `Wheel`), with the air the car is blowing now (`Air`) and the sound over it. Sound is violet, gray when muted. [How](#volume) |
 | Welcome | `CarWelcome` | When the screen wakes after a stop. A touch skips it |
 | Settings | `Big`, `showBig` in `Main`, `assets/car/pics/` | Big buttons for 10 to 12 inch screens. [How](#settings) |
 | Updates | `Updates.forkLatest`, `car/download/version.json` | Settings → About → **Check for updates** compares this app with the version on `main`. [How](#updates) |

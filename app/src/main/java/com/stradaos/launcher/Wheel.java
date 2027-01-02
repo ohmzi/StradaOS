@@ -9,7 +9,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 
 /**
- * El volante de la cabina ({@link ClimaView}), que cambia con la marca del carro.
+ * El volante de la cabina ({@link ClimaFace}), que cambia con la marca del carro.
  *
  * <p>Para agregar una marca: una clase como {@link Honda} con su {@link #badge emblema} (y, si su volante es distinto, con
  * sus propios {@link #spokes}, {@link #rim} o {@link #pad}), y ponerla en {@link #ALL}. Sale sola cuando el carro dice su marca (ver {@link Vehicle#brand}). Medidas: el
@@ -41,7 +41,7 @@ abstract class Wheel {
     /** Metal cepillado, para los emblemas. */
     static Shader chrome(float h) { return grad(0, -h, 0, h, 0xFFFFFFFF, 0xFFC4CEDB, 0xFF8C97A8, 0xFFE4EAF2); }
 
-    static Shader grad(float x, float y, float x2, float y2, int... c) { return ClimaView.grad(x, y, x2, y2, c); }
+    static Shader grad(float x, float y, float x2, float y2, int... c) { return ClimaFace.grad(x, y, x2, y2, c); }
 
     static Path shape(float... a) {
         Path q = new Path();
