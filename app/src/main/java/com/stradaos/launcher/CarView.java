@@ -36,7 +36,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     private float[] color = {0.335f, 0.345f, 0.362f};
     private float shown, turn, yaw = 180, side = 38;                // shown: 0 el plano, 1 el 3D; turn: 0 desde arriba, 1 en tres cuartos
     private final float[] open = new float[6];
-    private long last, closedAt, sentAt;
+    private long last, closedAt, sentAt, restAt;
     private float veil = 1;                                         // cuánto lo deja ver otro (ver fade)
     private boolean seen;                                           // ya llegó a la pantalla el primer cuadro de esta vez
     private long firstAt;
@@ -99,12 +99,12 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         return true;
     }
 
-    /** ¿Se puede mandar otro cuadro? Si la pantalla no alcanza a 60 por segundo, 30 parejos se ven mejor que unos sí y otros no. */
-    private boolean free() { return window != null && !busy && !(window.slow && AnimationUtils.currentAnimationTimeMillis() - sentAt < 28); }
+    /** ¿Se puede mandar otro cuadro? Ver CarGl.Window#every. */
+    private boolean free() { return window != null && !busy && AnimationUtils.currentAnimationTimeMillis() - sentAt >= window.every * 16.7f - 7; }
 
     private void send(final CarGl.Pose p) {
         final CarGl.Window w = window;
-        busy = true; sentAt = AnimationUtils.currentAnimationTimeMillis();
+        busy = true; sentAt = AnimationUtils.currentAnimationTimeMillis(); p.at = SystemClock.uptimeMillis(); p.ui = p.at - sentAt;
         gl.post(new Runnable() { public void run() {
             try { CarGl.render(w, p); } catch (Throwable e) { Guard.log("Carro 3D: " + e); }
             busy = false;
@@ -126,7 +126,9 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     private float seat = 0;                                          // yaw de llegada, suavizado al cambiar de lado
     private final Runnable step = new Runnable() { public void run() {
         long now = AnimationUtils.currentAnimationTimeMillis();       // la hora del cuadro, no la de ahora: así avanza parejo
-        float dt = last == 0 ? 16 : Math.max(0, Math.min(34, now - last));
+        // el carro y lo que se mueve con él, al mismo compás: repintar el inicio entre cuadro y cuadro le quita la tarjeta gráfica al carro
+        if (last != 0 && window != null && now - last < 250 && (busy || now - last < window.every * 16.7f - 7)) { postOnAnimation(this); return; }
+        float dt = last == 0 ? 16 : Math.max(0, Math.min(60, now - last));
         last = now;
         boolean any = false;
         for (float o : open) any |= o > 0.02f;
@@ -144,12 +146,17 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         still &= blink == 0 && litL == 0 && litR == 0;
         for (int i = 0; still && i < 6; i++) still = open[i] == ((doors >> i & 1) != 0 ? 1 : 0);
         if (still && doors != 0) seat = side;
+        if (!still || doors == 0) restAt = 0;
+        else {                                                       // el cuadro completo tarda: va cuando ya lleva un momento quieto
+            if (restAt == 0) restAt = now;
+            still = now - restAt >= 200;
+        }
         boolean sent = still && doors == 0 || draw(still);           // ya no se ve: no hace falta dibujarlo
         if (sent && firstAt == 0 && ready()) firstAt = now;
         if (listener != null) listener.onTurn(shown, ease(turn));
         still &= sent && (ready() || doors == 0);
         if (still) running = false; else postOnAnimation(this);
-        if (still && doors == 0) { seen = false; firstAt = 0; }
+        if (still && doors == 0) { seen = false; firstAt = 0; final CarGl.Window w = window; if (w != null) gl.post(new Runnable() { public void run() { CarGl.done(w); } }); }
         look();
     }};
 

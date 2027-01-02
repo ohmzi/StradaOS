@@ -27,23 +27,26 @@ import java.util.Map;
  */
 final class CarGl {
     /** Lo que se dibuja en un cuadro. still: ya no se mueve, así que va al tamaño completo. */
-    static final class Pose { float yaw, pitch, len, cx, cy, light, tl, tr, night, dim = 1, sweep; boolean still; final float[] open = new float[6]; float[] color; }
+    static final class Pose { float yaw, pitch, len, cx, cy, light, tl, tr, night, dim = 1, sweep; boolean still; long at, ui; final float[] open = new float[6]; float[] color; }
 
     /** Donde se dibuja una vista. Salvo ready y slow, solo lo toca el hilo de dibujo. */
     static final class Window {
         final float canvasW, canvasH, fine;
         final SurfaceTexture at;
         volatile int viewW, viewH;
-        volatile boolean ready, slow;                                // slow: ni en lo más chico alcanza a 60 por segundo; mejor 30 parejos
+        volatile boolean ready;
+        volatile int every = 1;                                      // un cuadro cada tantos de la pantalla: 30 o 20 parejos se ven mejor que unos sí y otros no
         private CarGl car;
         private EGLSurface win = EGL14.EGL_NO_SURFACE;
         private int level, late; private float pace;
+        private int frames, gaps; private long lastAt, worst; private float sum, most;      // para el registro
         Window(SurfaceTexture at, int viewW, int viewH, float canvasW, float canvasH, float fine) { this.at = at; this.viewW = viewW; this.viewH = viewH; this.canvasW = canvasW; this.canvasH = canvasH; this.fine = fine; }
     }
 
     private static final float D = 14, UPZ = 0.62f;
-    private static final float[] SIZES = {1, 0.85f, 0.72f, 0.6f};
-    private static final float GOOD = 12, SLOW = 15;                 // milisegundos por cuadro; a 60 por segundo hay 16,7 para todo
+    private static final float[] SIZES = {1, 0.85f, 0.72f, 0.6f, 0.5f};
+    /** Milisegundos por cuadro del carro. La misma tarjeta pinta además el inicio, unos 13 ms en la pantalla del Accord: a 30 por segundo quedan 18 o 20. */
+    private static final float FAST = 6, GOOD = 18, SLOW = 24;
 
     private static Handler gl;
     static synchronized Handler thread() {
@@ -120,6 +123,10 @@ final class CarGl {
             cost = (SystemClock.uptimeMillis() - b) / 2f / Math.max(0.01f, s[0] * s[1] / 1e6f);
         }
         while (w.level < SIZES.length - 1 && cost * full * SIZES[w.level] * SIZES[w.level] > GOOD * 0.8f) w.level++;
+        every(w, cost * full * SIZES[w.level] * SIZES[w.level]);
+        size(w, SIZES[w.level]);                                     // se entrega uno vacío (la vista aún no se ve): el lienzo de la prueba es el completo y el primer cuadro saldría lentísimo
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT); EGL14.eglSwapBuffers(dpy, w.win);
+        if (first && android.util.Log.isLoggable("StradaCar3D", android.util.Log.DEBUG)) detail(w);
         w.ready = true;
         android.util.Log.i("StradaCar3D", "listo: leer " + (t1 - t0) + " ms, preparar " + (t2 - t1) + " ms, " + Math.round(cost) + " ms por millón de puntos, tamaño " + SIZES[w.level]);
     }
@@ -155,8 +162,10 @@ final class CarGl {
             draw(w, p, s[0], s[1]);
             GLES20.glFinish();                                       // se entrega terminado: si no, el que espera es el resto de la pantalla
             float ms = SystemClock.uptimeMillis() - a;
+            if (p.still && s[0] == want[0] && s[1] == want[1]) size(w, SIZES[w.level]);      // el próximo ya será de los de moverse
             if (!EGL14.eglSwapBuffers(dpy, w.win)) throw new RuntimeException("eglSwapBuffers " + EGL14.eglGetError());
-            if (!p.still) { pace(w, ms); return; }
+            if (!p.still) { pace(w, ms); note(w, p, a, ms); return; }
+            done(w);
             if (s[0] == want[0] && s[1] == want[1]) {                // quieto y completo: de paso se ve si aguantaría moverse más grande
                 if (w.level > 0 && ms * SIZES[w.level - 1] * SIZES[w.level - 1] < GOOD * 0.7f) { w.level--; w.pace = 0; }
                 return;
@@ -168,7 +177,47 @@ final class CarGl {
         w.pace = w.pace == 0 ? ms : w.pace * 0.85f + ms * 0.15f;
         w.late = ms > GOOD ? w.late + 1 : Math.max(0, w.late - 1);
         if (w.late >= 5 && w.level < SIZES.length - 1) { w.level++; w.late = -4; w.pace = 0; android.util.Log.i("StradaCar3D", "más chico: " + SIZES[w.level] + ", " + ms + " ms"); }
-        w.slow = w.level == SIZES.length - 1 && w.pace > (w.slow ? GOOD : SLOW);
+        every(w, w.pace);
+    }
+
+    private static void every(Window w, float ms) {
+        if (ms <= 0) return;
+        float e = w.every == 1 ? FAST : FAST * 0.8f, t = w.every == 3 ? SLOW * 0.85f : SLOW;
+        w.every = ms <= e ? 1 : ms <= t || w.level < SIZES.length - 1 ? 2 : 3;
+    }
+
+    // ── el registro: adb logcat -s StradaCar3D ──
+    /** Cada cuadro que llega tarde, con lo que lo atrasó: pantalla (el hilo principal), cola (este hilo ocupado) o dibujo. */
+    private static void note(Window w, Pose p, long began, float ms) {
+        long now = SystemClock.uptimeMillis(), gap = w.lastAt == 0 ? 0 : now - w.lastAt;
+        if (gap > 400) { done(w); gap = 0; }
+        w.lastAt = now; w.frames++; w.sum += ms; w.most = Math.max(w.most, ms); w.worst = Math.max(w.worst, gap);
+        if (gap > w.every * 25) { w.gaps++; android.util.Log.i("StradaCar3D", "tarde: " + gap + " ms entre cuadros, pantalla " + p.ui + ", cola " + (began - p.at) + ", dibujo " + Math.round(ms)); }
+    }
+    static void done(Window w) {
+        if (w.frames > 0) android.util.Log.i("StradaCar3D", "movimiento: " + w.frames + " cuadros, tarde " + w.gaps + ", el peor " + w.worst + " ms; dibujo " + Math.round(w.sum / w.frames) + " ms, máximo " + Math.round(w.most) + "; tamaño " + SIZES[w.level] + ", uno de cada " + w.every);
+        w.frames = w.gaps = 0; w.lastAt = w.worst = 0; w.sum = w.most = 0;
+    }
+
+    private int only = 15;                                           // los sombreadores que se dibujan; menos solo para medir
+    /** Qué parte del carro cuesta: con adb shell setprop log.tag.StradaCar3D DEBUG antes de abrir. */
+    private void detail(Window w) {
+        int[] full = actual(w); int W = Math.round(w.viewW * w.fine), H = Math.round(w.viewH * w.fine);
+        for (int d = 0; d < 2; d++) {
+            Pose p = new Pose(); p.yaw = 38; p.pitch = 19; p.len = w.canvasW * 0.68f; p.cx = w.canvasW * 0.54f; p.cy = w.canvasH * 0.52f; p.light = 1; p.color = new float[]{0.335f, 0.345f, 0.362f}; p.open[0] = d;
+            StringBuilder t = new StringBuilder(d == 0 ? "cerrado" : "puerta abierta");
+            float k0 = Math.min(1, full[0] / (float) W);
+            for (float k : new float[]{1, 0.75f, 0.5f, 0.02f}) t.append(", a ").append(k * k0).append(": ").append(time(w, p, W * k * k0, H * k * k0));
+            for (only = 1; only <= 8; only *= 2) t.append(only == 1 ? "; pintura " : only == 2 ? ", bordes " : only == 4 ? ", luces " : ", resto ").append(time(w, p, W * k0, H * k0));
+            only = 0; t.append(", nada ").append(time(w, p, W * k0, H * k0)); only = 15;
+            android.util.Log.i("StradaCar3D", "detalle " + t);
+        }
+    }
+    private float time(Window w, Pose p, float width, float height) {
+        int a = Math.max(8, Math.round(width)), b = Math.max(8, Math.round(height));
+        draw(w, p, a, b); GLES20.glFinish();
+        long t = System.nanoTime(); for (int i = 0; i < 4; i++) { draw(w, p, a, b); GLES20.glFinish(); }
+        return Math.round((System.nanoTime() - t) / 4e5f) / 10f;
     }
 
     // ── los sombreadores ──
@@ -323,6 +372,7 @@ final class CarGl {
 
         GLES20.glDisable(GLES20.GL_BLEND);                           // nada de esto es transparente: lo tapado ni se pinta
         for (int k = PLAIN; k <= LAMP; k++) {
+            if ((only >> k & 1) == 0) continue;
             use(k, p);
             for (int i = 0; i < 2; i++) {
                 float s = i == 0 ? 1 : -1;
@@ -333,6 +383,7 @@ final class CarGl {
                 if (o[4] > 0.002f) skin(k, TRUNK, 6, hinges[5], s, o);
             }
         }
+        if ((only & 8) == 0) return;
         use(REST, p);
         go("mirror", 5, hinges[0], 1); go("mirror", 5, hinges[1], -1);
         go("seats", 4, id4, 1); go("cabin", 4, id4, 1); go("wells", 4, id4, 1);
