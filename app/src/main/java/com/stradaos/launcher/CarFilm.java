@@ -175,7 +175,7 @@ final class CarFilm extends TextureView implements TextureView.SurfaceTextureLis
         try { tape.setDataSource(d.getFileDescriptor(), d.getStartOffset(), d.getLength()); } finally { d.close(); }
         MediaFormat f = tape.getTrackFormat(0); tape.selectTrack(0);
         codec = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)); codec.configure(f, into, null, 0); codec.start();
-        for (long until = began + (patient ? 60000 : 4000); next < 0; ) { feed(); take(10000); if (SystemClock.uptimeMillis() > until) throw new RuntimeException("el decodificador no entrega"); }
+        for (long until = SystemClock.uptimeMillis() + (patient ? 60000 : 6000); next < 0; ) { feed(); take(10000); if (SystemClock.uptimeMillis() > until) throw new RuntimeException("el decodificador no entrega"); }
         turn(0);                                                     // el primer cuadro; cuando llega, está lista
     }
 
