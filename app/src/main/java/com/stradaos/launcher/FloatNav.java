@@ -120,7 +120,9 @@ final class FloatNav extends View {
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4.5f); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(Floating.alpha(0xFF0B0D12, fineIn)); c.drawLine(x + 15, 59, x + 22, 67, p); c.drawLine(x + 22, 67, x + 36, 50, p); p.setStyle(Paint.Style.FILL);
             text(c, s, x + 66, 69, 33, 400, ink, regular, fineIn, Paint.Align.LEFT);
         }
-        if (warnIn > 0 || fineIn > 0 || barIn < 1 || fine) postInvalidateOnAnimation(); else tick = 0;
+        // solo mientras algo cambia: el aviso quieto no necesita dibujarse 60 veces por segundo
+        boolean going = warnIn != (warnLevel > 0 ? 1 : 0) || redIn > 0 || fineIn != (fine && warnIn < 0.04f ? 1 : 0) || warnLevel == 0 && !fine && barIn < 1;
+        if (going) postInvalidateOnAnimation(); else tick = 0;
         return barIn < 0.02f;
     }
 

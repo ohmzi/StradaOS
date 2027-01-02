@@ -3889,7 +3889,7 @@ public class Main extends Activity {
             card = crStage;
         }
         // fondo decorativo mientras no hay GPS; encima, el mapa en vivo (Faro: sin dibujo de relleno, el área queda limpia)
-        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT || floatHome ? 0 : 20 * s), new FrameLayout.LayoutParams(-1, -1));
+        if (!(premium && Prem.faroFam()) && !(floatHome && prefs.getBoolean("map_live", true))) card.addView(new MapView(this, s, crT || floatHome ? 0 : 20 * s), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); if (crT) return; buildAaCardRest(card); startCenterPager(); return; }
         liveMap = new LiveMapView(this, s, crT || floatHome ? 0 : 20 * s);
         if (floatHome) { liveMap.soft = true; liveMap.ahead = true; liveMap.setPads(450 * s, 450 * s, 0); liveMap.setAttributionCentered(mapW / 2 * s, (mapH - (noDock ? 60 : 74)) * s); }
@@ -18455,7 +18455,10 @@ public class Main extends Activity {
     private void outside(FlowView v) {
         Mtc.Car c = car();
         v.outside(c.lights, c.high, c.reverse, c.doors, wheels, turn.curve());
-        if (v == cardFlow && car3d != null) car3d.set(c.doors, c.lights, !LIGHT, c.turn);
+        if (v == cardFlow && car3d != null) {
+            if (c.doors != 0 && liveMap != null && !(currentKmh() >= 1)) liveMap.rest(true);
+            car3d.set(c.doors, c.lights, !LIGHT, c.turn);
+        }
         v.turnSignal(c.turn);
     }
 
@@ -23041,8 +23044,8 @@ public class Main extends Activity {
 
     private void homeCarShown(float v) {
         if (!floatHome || cardFlow == null) return;
-        if (car3d != null && car3d.active()) car3d.setAlpha(v);         // con una puerta abierta, el que se ve es el de 3D
-        else { if (car3d != null) car3d.setAlpha(1); cardFlow.flat(v, 0); }
+        if (car3d != null && car3d.active()) car3d.fade(v);         // con una puerta abierta, el que se ve es el de 3D
+        else { if (car3d != null) car3d.fade(1); cardFlow.flat(v, 0); }
     }
 
     /** El sonido de la bienvenida y, detrás, la voz si está encendida. */
