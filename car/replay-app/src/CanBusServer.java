@@ -24,6 +24,9 @@ public class CanBusServer extends Service {
         }
     }
 
+    /** Like the real one after the stereo went off and on: it forgets who was listening, and says nothing. */
+    public static void forget() { list.clear(); }
+
     private final Binder binder = new Binder() {
         { attachInterface(null, ME); }
         @Override protected boolean onTransact(int code, Parcel d, Parcel r, int f) throws RemoteException {

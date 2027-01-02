@@ -55,8 +55,8 @@ For a car with Honda data, the only one mapped so far.
 - [ ] **Tap START on each step and do what the big text says:** quiet, left signal, right signal, hazards, driver seat heat, passenger seat heat, low beams, high beams, front defrost, the four doors, trunk, hood.
   - See: "FOUND" beside the step.
   - "Nothing changed" is a useful answer too. No need to repeat it.
+  - "No data" is not an answer: wait until it says "connected", and tap START again. Still no data after a minute? Restart the stereo.
 - [ ] **Keep the file, whatever it says.** It is in the stereo's Downloads: `canprobe-` and the date. Take the newest.
-- [ ] **Hybrid? Do the [battery test](test-battery.md) too.** About 20 minutes, parked.
 
 > **Hood:** the engine can start by itself. Lift it, close it, and keep hands, hair and sleeves out.
 
