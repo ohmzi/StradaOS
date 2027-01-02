@@ -17,16 +17,20 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
   Before this, 04 was taken for the high beams. That was wrong: the high beams are unknown, and StradaOS no longer draws them
 - `24` d1 went from 02 to 03 when the car went into reverse, which supports 01 = reverse
 - `20` steering wheel buttons, `D0`, `D1`, `14`, `FF` not fully understood
-- `32` (10 bytes), `33` with length `12`, `14` and `FF` change when the car or the stereo turns on. Meaning unknown. `32` may be the car's settings (guess)
-- `D0` d0 was 40 on one day and 54 on another, steady for the whole drive, and FF for a moment at start. It went from `54 00` to `40 00` when the car went into reverse. Unknown
-- After the stereo went off and on, the unit's CAN service took a new listener and then sent it nothing, while the broadcasts went on. Seen once.
-  CAN Probe 3.3 registers again after 15 s of silence. Whether that brings the messages back on a real unit is not known yet
 - `33` d4-5: no value on 2026-12-30, 26.8 all through the 2027-01-01 drive. **A guess**: average of an earlier drive
 - Not seen in any recording: coolant temperature, oil temperature, outside temperature, speed, rpm, hybrid power flow, battery level, car ahead.
   Two drives were searched: the only bytes that move gradually are in `33`, and they are the averages, trip and range. The unit's own
   `com.canbus.temperature`, `canbus.rpm` and `canbus.speed` broadcasts never came either. Not checked: whether the box sends more while the stereo's own car pages are open
 - Why `33` d6-7 is the trip A average: trip A miles divided by it gives fuel that keeps growing across both drives (0.45 gallons at 1.4 miles,
   0.68 at 9.8, 1.14 at 19.5), which a battery level or a temperature would not do
+
+
+## When the car or the stereo turns on
+
+- `32` (10 bytes), `33` with length `12`, `14` and `FF` change when the car or the stereo turns on. Meaning unknown. `32` may be the car's settings (guess)
+- `D0` d0 was 40 on one day and 54 on another, steady for the whole drive, and FF for a moment at start. It went from `54 00` to `40 00` when the car went into reverse. Unknown
+- After the stereo went off and on, the unit's CAN service took a new listener and then sent it nothing, while the broadcasts went on. Seen once.
+  CAN Probe 3.3 registers again after 15 s of silence. Whether that brings the messages back on a real unit is not known yet
 
 ## When doors, lights and reverse stop
 
