@@ -40,7 +40,7 @@ Seen on the stereo on 2027-01-01, right after installing a new StradaOS over the
 - Likely cause, read from that app's code, not seen live: it walks its listeners with `RemoteCallbackList`. If one dies during its call, the walk never ends,
   and every later one fails. Then only a restart of the stereo helps
 - So StradaOS answers each call at once, unregisters before it opens the installer for an update, and never stops or restarts the CAN app
-- `Mtc.Car.lost`: three broadcasts and 20 s without one frame from the service. The home screen says **No door data** and the doors are not taken as closed
+- `Mtc.Car.deaf`: three broadcasts and 20 s without one frame from the service. The home screen says **No door data** and the doors are not taken as closed
 - It also registers again after a silence, slower each time. That helps if the service only forgot its listeners. It does not repair the jam
 
 ## Volume (from the stereo, not the CAN box)

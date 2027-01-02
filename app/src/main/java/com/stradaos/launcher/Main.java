@@ -17834,8 +17834,8 @@ public class Main extends Activity {
                 updateCarData();
                 updateFloatTemps();
                 if (mtc != null && mtc.car.reverse != Volume.reverse) { Volume.reverse = mtc.car.reverse; if (Volume.reverse) Volume.gone(); }
-                if (mtc != null && mtc.car.lost != lostWas) {
-                    lostWas = mtc.car.lost;
+                if (mtc != null && mtc.car.deaf != lostWas) {
+                    lostWas = mtc.car.deaf;
                     if (lostWas) Toast.makeText(Main.this, I18n.t("La pantalla dejó de mandar los datos de las puertas. Con el carro parado, reiníciala para que vuelvan"), Toast.LENGTH_LONG).show();
                 }
                 if (mtc != null && mtc.car.lights != lightsWas) {       // claro u oscuro según las luces, sin parpadear con un destello
@@ -18475,7 +18475,7 @@ public class Main extends Activity {
     private float hybridLevel() { return hybrid() && obdOn() && Obd.HYBRID.has() && SystemClock.elapsedRealtime() - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1; }
 
     private void showCardFlow(Mtc.Car c, int st, float kmh) {
-        String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.lost && !(kmh >= 3) ? "Sin datos de puertas" : c.reverse ? "Reversa" : Flow.title(st);
+        String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.deaf && !(kmh >= 3) ? "Sin datos de puertas" : c.reverse ? "Reversa" : Flow.title(st);
         Units.load(prefs);
         cardFlow.number(0, Float.isNaN(kmh) ? "--" : I18n.integer(Math.round(useMph() ? kmh / 1.609344f : kmh)), useMph() ? "mph" : "km/h");
         cardFlow.number(1, Double.isNaN(c.range) ? "" : I18n.integer(Math.round(Units.to("km", (float) c.range))) + " " + Units.unit("km"), Double.isNaN(c.range) ? "" : I18n.t("Autonomía"));
@@ -19215,7 +19215,7 @@ public class Main extends Activity {
     private String mtcSignals() {
         Mtc.Car c = mtc.car;
         String on = I18n.t("Encendidas"), off = I18n.t("Apagadas");
-        return I18n.t("Luces") + ": " + (c.lights < 0 ? "?" : c.lights == 1 ? on : off) + "  ·  " + I18n.t("Reversa") + ": " + I18n.t(c.reverse ? "Sí" : "No") + "\n" + I18n.t("Puertas") + ": " + (c.lost ? "?" : c.doors == 0 ? I18n.t("Cerradas") : Integer.toBinaryString(c.doors)) + "  ·  " + I18n.t("Ventilador") + ": " + c.fan + "  ·  " + I18n.t("Aire") + ": " + (c.up ? "↑ " : "") + (c.mid ? "→ " : "") + (c.down ? "↓" : "")
+        return I18n.t("Luces") + ": " + (c.lights < 0 ? "?" : c.lights == 1 ? on : off) + "  ·  " + I18n.t("Reversa") + ": " + I18n.t(c.reverse ? "Sí" : "No") + "\n" + I18n.t("Puertas") + ": " + (c.deaf ? "?" : c.doors == 0 ? I18n.t("Cerradas") : Integer.toBinaryString(c.doors)) + "  ·  " + I18n.t("Ventilador") + ": " + c.fan + "  ·  " + I18n.t("Aire") + ": " + (c.up ? "↑ " : "") + (c.mid ? "→ " : "") + (c.down ? "↓" : "")
             + "\n" + I18n.t("Volante") + ": " + (Float.isNaN(c.wheel) ? "—" : Math.round(c.wheel * turn.sign) + "°") + "  ·  " + I18n.t("Giroscopio") + ": " + I18n.t(turn.hasGyro() ? "Sí" : "No")
             + "\n21: " + c.raw21 + "\n24: " + c.raw24 + "  ·  D1: " + c.rawD1 + "  ·  29: " + c.raw29;
     }
