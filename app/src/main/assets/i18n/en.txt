@@ -2784,6 +2784,8 @@ Puerta del copiloto abierta	Passenger door open
 Puerta trasera izquierda abierta	Rear left door open
 Puerta trasera derecha abierta	Rear right door open
 Puertas abiertas	Doors open
+Sin datos de puertas	No door data
+La pantalla dejó de mandar los datos de las puertas. Con el carro parado, reiníciala para que vuelvan	The stereo stopped sending door data. Restart it when parked to get it back
 Carro en 3D al abrir una puerta	3D car when a door opens
 Gira hacia el lado de la puerta y la abre	It turns to that door's side and opens it
 Color del carro en 3D	3D car color

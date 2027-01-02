@@ -10,11 +10,11 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 
 /**
- * El aire que sale de verdad en el carro, para {@link ClimaView} y {@link VolumeView}: por dónde, con qué fuerza y de qué color a
+ * El aire que sale de verdad en el carro, para {@link ClimaFace} y {@link VolumeFace}: por dónde, con qué fuerza y de qué color a
  * cada lado, y el ventilador girando a su velocidad. Apagado, o sin datos, no hay aire y el ventilador está quieto.
  */
 final class Air {
-    private static final float CX = ClimaView.CX;
+    private static final float CX = ClimaFace.CX;
     private static final int FRAMES = 24, COLS = 6;
 
     /** Lo ya hecho en assets/clima (clima-air/bake.py). */
@@ -31,7 +31,7 @@ final class Air {
     private final Path blade = new Path(), slot = new Path();
 
     Air() {
-        for (int i = 0; i <= 12; i++) { float x = CX + 92 + 280 * i / 12f, y = ClimaView.bow(x, 210, 193); if (i == 0) slot.moveTo(x, y); else slot.lineTo(x, y); }
+        for (int i = 0; i <= 12; i++) { float x = CX + 92 + 280 * i / 12f, y = ClimaFace.bow(x, 210, 193); if (i == 0) slot.moveTo(x, y); else slot.lineTo(x, y); }
         blade.moveTo(-5, -10);
         blade.cubicTo(-22, -20, -28, -46, -12, -60);
         blade.cubicTo(-2, -68, 14, -62, 13, -48);
@@ -51,10 +51,10 @@ final class Air {
             seen = true; fan = f; left = l; right = q; pace = rate(f);
             up = blow && c.up ? 1 : 0; mid = blow && c.mid ? 1 : 0; down = blow && c.down ? 1 : 0;
         }
-        pace = ClimaView.to(pace, rate(f), dt, f > fan ? 700 : 1100);      // con inercia: arranca y frena de a poco
-        fan = ClimaView.to(fan, f, dt, 380);
-        up = ClimaView.to(up, blow && c.up ? 1 : 0, dt, 220); mid = ClimaView.to(mid, blow && c.mid ? 1 : 0, dt, 220); down = ClimaView.to(down, blow && c.down ? 1 : 0, dt, 220);
-        if (blow) { left = ClimaView.to(left, l, dt, 160); right = ClimaView.to(right, q, dt, 160); }      // al apagar se va con el color que tenía
+        pace = ClimaFace.to(pace, rate(f), dt, f > fan ? 700 : 1100);      // con inercia: arranca y frena de a poco
+        fan = ClimaFace.to(fan, f, dt, 380);
+        up = ClimaFace.to(up, blow && c.up ? 1 : 0, dt, 220); mid = ClimaFace.to(mid, blow && c.mid ? 1 : 0, dt, 220); down = ClimaFace.to(down, blow && c.down ? 1 : 0, dt, 220);
+        if (blow) { left = ClimaFace.to(left, l, dt, 160); right = ClimaFace.to(right, q, dt, 160); }      // al apagar se va con el color que tenía
         spin = (spin + dt * pace) % 360;
         phase = (phase + dt * (0.00022f + 0.00090f * fan)) % 1;
     }
@@ -70,11 +70,11 @@ final class Air {
         for (int d = 0; d < 2; d++) {
             c.save();
             if (d == 0) c.scale(-1, 1, CX, 0);
-            int hue = ClimaView.tint(d == 0 ? left : right);
+            int hue = ClimaFace.tint(d == 0 ? left : right);
             jet(c, p, k[0], hue, up * force * 0.75f, d);
             jet(c, p, k[2], hue, down * force, d);
             jet(c, p, k[1], hue, mid * force, d);
-            if (mid > 0.02f) { s.setColor(ClimaView.alpha(ClimaView.mix(hue, 0xFFFFFFFF, 0.55f), Math.min(1, mid * force))); s.setStrokeWidth(3); c.drawPath(slot, s); }
+            if (mid > 0.02f) { s.setColor(ClimaFace.alpha(ClimaFace.mix(hue, 0xFFFFFFFF, 0.55f), Math.min(1, mid * force))); s.setStrokeWidth(3); c.drawPath(slot, s); }
             c.restore();
         }
     }
@@ -89,17 +89,17 @@ final class Air {
         c.save();
         c.scale(1, len, 0, k.base);
         a = Math.min(1, a);
-        p.setColor(ClimaView.alpha(color, a * (1 - q))); k.draw(c, k.body, i, p);
-        p.setColor(ClimaView.alpha(color, a * q)); k.draw(c, k.body, j, p);
-        int lit = ClimaView.mix(color, 0xFFFFFFFF, 0.45f);
-        p.setColor(ClimaView.alpha(lit, a * (1 - q))); k.draw(c, k.thread, i, p);
-        p.setColor(ClimaView.alpha(lit, a * q)); k.draw(c, k.thread, j, p);
+        p.setColor(ClimaFace.alpha(color, a * (1 - q))); k.draw(c, k.body, i, p);
+        p.setColor(ClimaFace.alpha(color, a * q)); k.draw(c, k.body, j, p);
+        int lit = ClimaFace.mix(color, 0xFFFFFFFF, 0.45f);
+        p.setColor(ClimaFace.alpha(lit, a * (1 - q))); k.draw(c, k.thread, i, p);
+        p.setColor(ClimaFace.alpha(lit, a * q)); k.draw(c, k.thread, j, p);
         c.restore();
         p.setAlpha(255);
     }
 
     private void blob(Canvas c, Paint p, float x, float y, float rx, float ry, int color, float a) {
-        Bitmap b = ClimaView.blob;
+        Bitmap b = ClimaFace.blob;
         if (a < 0.01f || b == null) return;
         p.setColorFilter(new PorterDuffColorFilter(color | 0xFF000000, PorterDuff.Mode.SRC_IN));
         p.setAlpha(Math.round(255 * Math.min(1, a)));
@@ -113,11 +113,11 @@ final class Air {
         c.save();
         c.translate(x, y);
         c.scale(size, size);
-        int ghosts = fan > 0.15f ? 4 : 1, metal = ClimaView.mix(ClimaView.OFF, ClimaView.INK, Math.min(1, fan * 5));
+        int ghosts = fan > 0.15f ? 4 : 1, metal = ClimaFace.mix(ClimaFace.OFF, ClimaFace.INK, Math.min(1, fan * 5));
         for (int g = ghosts - 1; g >= 0; g--) {
             c.save();
             c.rotate(spin - g * (3 + 7 * fan));
-            p.setColor(ClimaView.alpha(metal, g == 0 ? 1 - 0.2f * fan : 0.26f - 0.06f * g));
+            p.setColor(ClimaFace.alpha(metal, g == 0 ? 1 - 0.2f * fan : 0.26f - 0.06f * g));
             for (int i = 0; i < 5; i++) { c.drawPath(blade, p); c.rotate(72); }
             c.restore();
         }
@@ -139,7 +139,7 @@ final class Air {
         Jet(android.content.res.AssetManager as, int n, float x0, float x1, float reach) throws java.io.IOException {
             this.x0 = CX + x0; this.x1 = CX + x1; this.reach = reach;
             float mid = (this.x0 + this.x1) / 2;
-            base = n == 0 ? ClimaView.bow(mid, 182, 158) : n == 1 ? ClimaView.bow(mid, 210, 193) : 250;
+            base = n == 0 ? ClimaFace.bow(mid, 182, 158) : n == 1 ? ClimaFace.bow(mid, 210, 193) : 250;
             box.set(CX - 20, Math.min(base, base + reach) - 24, CX + 480, Math.max(base, base + reach) + 24);
             body = sheet(as, "clima/air" + n + "a.webp");
             thread = sheet(as, "clima/air" + n + "b.webp");

@@ -12,7 +12,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 
 /**
- * El volumen de la pantalla, para mostrarlo con {@link VolumeView} en vez del aviso de fábrica. Solo StradaOS Car.
+ * El volumen de la pantalla, para mostrarlo con {@link VolumeFace} en vez del aviso de fábrica. Solo StradaOS Car.
  *
  * <p>Microntek / HCT: la perilla la atiende la pantalla, no Android, y su servicio avisa con {@code com.microntek.VOLUME_CHANGED}
  * (volume, curvolume, volumemax; visto en una Dasaita con Android 13). Ahí solo se escucha: el volumen no se toca. En las demás,

@@ -115,6 +115,7 @@ together: **Check for updates** in the app reads `version.json`, and `car/tests/
   - `relief.png` is only in the SUV: small depth that the mesh is too coarse for, such as gaps, grille cells and glass edges. Red and green are the slope, blue is how dark it is in there
   - The lamps of both cars are worked out in `car.frag`, from outlines in `fit.json`
   - `split.py` runs at the end of both: it sorts the triangles so that the lamps are worked out only on the lamps, and edges are cut only at the edges. `car.frag` is built in four shares for that (`PLAIN`, `CUT`, `REST` and whole). `CarGl` and `view.js` draw them the same way
+  - then `lighter.py` (`pip install meshoptimizer`) adds a copy of the parts with about a fifth of the triangles, for while the car moves. At rest the whole car is drawn
   - To see how fast it is on a device: `adb logcat -s StradaCar3D StradaLlegada` and `adb shell dumpsys gfxinfo com.stradaos.launcher.car`. Emulators draw in software and say nothing about smoothness
   - `BADGE=<script>` draws a maker's emblem from a script kept out of this repo. Rename the result to `paint-<name>.png` and `trim-<name>.png`
   - After a change in a car, `node car/car3d/portraits.js` (Playwright) makes the pictures in Settings again: `app/src/main/assets/car/pics/`
