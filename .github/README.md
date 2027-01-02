@@ -193,7 +193,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#seats"><img src="/car/showcase/previews/seats.webp" width="100%" alt="Heated seats"></a>
 <h3>Heated seats</h3>
-<p>One to three waves for the level. Drawn, not connected yet.</p>
+<p>One to three waves for the level. Drawn only: the one CAN box mapped so far does not send it.</p>
 <a href="https://stradaos.ohmz.cloud#seats"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Heated seats"></a>
 </td>
 </tr>
@@ -289,7 +289,8 @@ This is a young project. Honest status:
 | Sounds | In an emulator with a made-up drive. **Not in any car yet**, so nobody has heard them through car speakers |
 | Volume display | In an emulator, over a stand-in for the stereo's popup. **Not in any car yet** |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
-| Turn signals, heated seats | Drawn only. Their messages have not been found yet |
+| Turn signals | Drawn only. Their message has not been found yet |
+| Heated seats | Drawn only. Checked in the car: the one CAN box mapped so far does not send them, so the icons stay hidden |
 | Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |
 
 ## Safety and privacy

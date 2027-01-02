@@ -36,6 +36,21 @@ Microntek / HCT units send the broadcast `com.microntek.VOLUME_CHANGED` with fou
   To be checked with an adapter in listen-only mode before drawing anything
 
 
+## Heated seats
+
+**Levels are not sent by this box. Seen on the car**, 2027-01-01, parked, in the 2020 hybrid sedan. What the unit's CAN app reads was watched live,
+read only, for about 6.5 minutes, while both seats were stepped through 3, 2, 1 and off. The driver door and a fan step showed up at once, so the
+data was live. Nothing followed the seats. Other seat functions were not tested.
+
+- Only `21`, `24`, `33`, `D0` and `D1` arrived. `24` was `01 02` with the doors closed and `41 02` with the driver door open. `D1` stayed `00 00`.
+  `33` came every 30 s, `21` in bursts when the climate changed
+- `D0` was always `54 00` and matched neither the seats nor the doors. Meaning unknown
+- The unit's own CAN app agrees: its climate code for type 21 always turns its seat display off
+- None of them was identified as battery level, coolant or oil temperature. Short and parked, so this proves nothing about driving
+
+The home screen draws a seat icon only for a level above 0. Nothing sets a level, so the icons stay hidden with this box. Another box type may send it.
+
+
 ## Still to check
 
 - Power flow is an estimate. On the car, v6 showed the same as Honda 54% of the time (measured on a video). In simulation the current
