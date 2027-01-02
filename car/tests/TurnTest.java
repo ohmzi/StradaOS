@@ -10,7 +10,7 @@ public class TurnTest {
         c.extra(MtcTest.h("24 02 09 02")); if (c.doors != 16) throw new AssertionError("trunk");
         c.extra(MtcTest.h("24 02 01 03")); if (!c.reverse || c.doors != 0) throw new AssertionError("reverse");
         c.extra(MtcTest.h("29 02 C6 0E")); if (Math.abs(c.wheel - 378.2) > .1) throw new AssertionError("" + c.wheel); c.extra(MtcTest.h("29 02 C9 FD")); if (Math.abs(c.wheel + 56.7) > .1) throw new AssertionError("" + c.wheel);
-        c.extra(MtcTest.h("24 02 01 06")); if (c.lights != 1 || !Float.isNaN(c.wheel)) throw new AssertionError("lights"); c.extra(MtcTest.h("D1 02 00 04")); if (!c.high) throw new AssertionError("high");
+        c.extra(MtcTest.h("24 02 01 06")); if (c.lights != 1 || !Float.isNaN(c.wheel)) throw new AssertionError("lights"); c.extra(MtcTest.h("D1 02 00 04")); if (!"00 04".equals(c.rawD1) || c.lights != 1) throw new AssertionError("D1"); if (c.turn != 1) throw new AssertionError("left"); c.extra(MtcTest.h("D1 02 00 80")); if (c.turn != 2) throw new AssertionError("right"); c.extra(MtcTest.h("D1 02 00 00")); if (c.turn != 0) throw new AssertionError("off");
         for (int k = 0; k < 6; k++) { Random g = new Random(k); double[] up = unit(g), t = unit(g), rt = cross(t, up); Turn w = new Turn(); long now = 1000; double err = 0; int n = 0;
             for (int i = 0; i < 3000; i++) { now += 40; double sec = i * .04, mph = sec < 5 ? 0 : 18 + 14 * Math.sin(sec / 9), v = mph * .44704, deg = sec < 5 ? 0 : 12 * Math.sin(sec / 4), yaw = -v * Math.tan(Math.toRadians(deg)) / Turn.BASE;     // right is +, yaw to the left is +
                 w.accel(now, (float) (9.81 * up[0] + g.nextGaussian() * .4), (float) (9.81 * up[1] + g.nextGaussian() * .4), (float) (9.81 * up[2] + g.nextGaussian() * .4));

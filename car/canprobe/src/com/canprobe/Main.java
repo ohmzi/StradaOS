@@ -245,7 +245,7 @@ public class Main extends Activity {
             if (app.phase < 0) {
                 small.setText((app.sensing ? "NOT TESTED YET. Only useful once the camera is repaired and the dash shows no warning.\n" : "") + link + (app.sensing && app.moving() ? "   The car is moving: park first" : "") + "\nStep " + (k + 1) + " of " + n + (s.extra ? "  (extra: helps, but you can stop here)" : "") + (app.saved.length() > 0 ? "\nSaved so far: " + app.saved : ""));
                 big.setText(s.name + "\n"); SpannableStringBuilder b = new SpannableStringBuilder(s.name + "\n");
-                int at = b.length(); b.append(s.result.equals(App.NO_DATA) ? "No data came from the CAN box, so this step does not count. Wait until it says connected, then tap START again." : s.prepare + ". Then tap START."); b.setSpan(new android.text.style.RelativeSizeSpan(0.45f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
+                int at = b.length(); b.append(s.result.equals(App.NO_DATA) ? "No data came from the CAN box, so this step does not count. Wait until the top line is no longer orange, then tap START again." : s.prepare + ". Then tap START."); b.setSpan(new android.text.style.RelativeSizeSpan(0.45f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
                 big.setText(b); big.setTextColor(Color.WHITE); bar2.setProgress(0);
             } else {
                 Guide.Phase p = s.phases[Math.min(app.phase, s.phases.length - 1)];

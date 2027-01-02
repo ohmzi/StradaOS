@@ -11,12 +11,12 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
   From the factory app, not seen yet: d0 08 auto; d1 80 windshield, 40 face. d0 20 is fresh air (recirculation off), seen on the car
 - `24` doors: d0 40 driver, 10 rear left, 08 trunk seen; d1 01 reverse and 04 lights are likely
 - `29` steering wheel, little endian x0.1 degrees, sent only in reverse. `24` and `29` and `D1` come only through the unit's CAN service
-- `D1` d1 04 high beams (probable)
+- `D1` d1 `04` left signal, `80` right signal. Seen on the car on 2027-01-01, parked, left first and then right: 04 for about 7 s, 80 for about 8.5 s. Steady while on,
+  not blinking, repeated about every 2 s, `00` otherwise. This box does not send the hazards: on in two runs, `D1` stayed `00 00` in all 37
+  frames of the second one and `24` stayed `01 02` in all 15, no new frame. StradaOS would take both bits together for hazards, a **guess**
+  Before this, 04 was taken for the high beams. That was wrong: the high beams are unknown, and StradaOS no longer draws them
+- `24` d1 went from 02 to 03 when the car went into reverse, which supports 01 = reverse
 - `20` steering wheel buttons, `D0`, `D1`, `14`, `FF` not fully understood
-- `32` (10 bytes), `33` with length `12`, `14` and `FF` change when the car or the stereo turns on. Meaning unknown. `32` may be the car's settings (guess)
-- `D0` d0 was 40 on one day and 54 on another, steady for the whole drive, and FF for a moment at start. Unknown
-- After the stereo went off and on, the unit's CAN service took a new listener and then sent it nothing, while the broadcasts went on. Seen once.
-  CAN Probe 3.3 registers again after 15 s of silence. Whether that brings the messages back on a real unit is not known yet
 - `33` d4-5: no value on 2026-12-30, 26.8 all through the 2027-01-01 drive. **A guess**: average of an earlier drive
 - Not seen in any recording: coolant temperature, oil temperature, outside temperature, speed, rpm, hybrid power flow, battery level, car ahead.
   Two drives were searched: the only bytes that move gradually are in `33`, and they are the averages, trip and range. The unit's own
@@ -24,6 +24,24 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
 - Why `33` d6-7 is the trip A average: trip A miles divided by it gives fuel that keeps growing across both drives (0.45 gallons at 1.4 miles,
   0.68 at 9.8, 1.14 at 19.5), which a battery level or a temperature would not do
 
+
+## When the car or the stereo turns on
+
+- `32` (10 bytes), `33` with length `12`, `14` and `FF` change when the car or the stereo turns on. Meaning unknown. `32` may be the car's settings (guess)
+- `D0` d0 was 40 on one day and 54 on another, steady for the whole drive, and FF for a moment at start. It went from `54 00` to `40 00` when the car went into reverse. Unknown
+- After the stereo went off and on, the unit's CAN service took a new listener and then sent it nothing, while the broadcasts went on. Seen once.
+  CAN Probe 3.3 registers again after 15 s of silence. Whether that brings the messages back on a real unit is not known yet
+
+## When doors, lights and reverse stop
+
+Seen on the stereo on 2027-01-01, right after installing a new StradaOS over the running one: the unit's CAN app went on reading the box (28 raw frames in
+40 s) and called no listener, while its broadcasts went on. Only the frames that come through its service are lost: `24`, `29`, `D1`.
+
+- Likely cause, read from that app's code, not seen live: it walks its listeners with `RemoteCallbackList`. If one dies during its call, the walk never ends,
+  and every later one fails. Then only a restart of the stereo helps
+- So StradaOS answers each call at once, unregisters before it opens the installer for an update, and never stops or restarts the CAN app
+- `Mtc.Car.lost`: three broadcasts and 20 s without one frame from the service. The home screen says **No door data** and the doors are not taken as closed
+- It also registers again after a silence, slower each time. That helps if the service only forgot its listeners. It does not repair the jam
 
 ## Volume (from the stereo, not the CAN box)
 

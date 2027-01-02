@@ -1,4 +1,4 @@
-// The volume pop-up, as in VolumeView.java: the cabin of the climate pop-up (cabin.js) with the air that is blowing now
+// The volume pop-up, as in VolumeFace.java: the cabin of the climate pop-up (cabin.js) with the air that is blowing now
 // (climate.js) and the sound over it. Sound is violet, so it never looks cold or hot, and gray when muted. It goes over everything and leaves by itself. N.vol is the level, out of TOP;
 // sound.js makes the song follow it. turnTo() turns the knob there step by step, as a hand would.
 const TOP=30,volume=(()=>{
@@ -36,7 +36,7 @@ const TOP=30,volume=(()=>{
   if(!climate.car().fan){F(g,'Off',1088,388,22,500,rgb(OFF),'center');return}
   for(let i=0;i<7;i++){const q=cl(f*7-i,0,1);g.fillStyle=rgb(mix([46,52,62],mix(hue,WHITE,.25),q));bar(g,1052+i*13,380,8,3+q*(3+i*1.5))}}
  function show(g){const on=1-mute,hue=mix(SOUND,OFF,mute),blowing=Math.min(1,climate.fan()*4),pale=mix(mix(hue,WHITE,.62),OFF,mute);
-  card(g,{born,since:N.t-N.volAt,stay:STAY,hues:climate.hues(),on:1,glow:blowing,close(){goal=null;N.volAt=Math.min(N.volAt,N.t-STAY)}},{air(s){climate.blow(s);if(on>.02)sound(s,hue,on)},rest(s){screen(s,hue,on);fan(s);
+  card(g,{name:'volume',born,since:N.t-N.volAt,stay:STAY,hues:climate.hues(),on:1,glow:blowing,close(){goal=null;N.volAt=Math.min(N.volAt,N.t-STAY)}},{air(s){climate.blow(s);if(on>.02)sound(s,hue,on)},rest(s){screen(s,hue,on);fan(s);
    // the number: the old one leaves upward when it goes up, downward when it goes down
    const r=old<0?1:1-(1-cl((N.t-rolled)/180,0,1))**2,hop=N.vol>=old?46:-46;blob(s,122,178,150,120,hue,.2*on);
    if(r<1)F(s,String(old),122,212-hop*r,104,300,rgb(pale,1-r),'center');F(s,String(N.vol),122,212+hop*(1-r),104,300,rgb(pale,r),'center');F(s,'Volume',122,256,21,500,rgb(SOFT),'center');for(let i=0;i<24;i++){const a=(i+.5)/24,n=Math.max(0,1-Math.abs(a-part)*7)*on;s.fillStyle=rgb(hue,.3+.7*n);bar(s,62+a*120,284,3.2,3+7*n)}

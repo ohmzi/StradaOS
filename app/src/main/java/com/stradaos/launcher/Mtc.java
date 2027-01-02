@@ -76,6 +76,8 @@ final class Mtc extends BroadcastReceiver {
         /** Lo que sopla con esa temperatura elegida: sin A/C no puede salir frío, solo fresco de afuera. */
         float air(int v) { float w = warm(v); return ac ? w : Math.max(0, w); }
 
+        /** La caja habla pero la app CAN de fábrica dejó de pasar las puertas, las luces y la reversa: no se sabe cómo están. */
+        boolean lost;
         /** Alguien acaba de cambiar el clima: lo apaga quien muestra el aviso. */
         boolean climaNews;
         private int climaKey;
@@ -88,13 +90,12 @@ final class Mtc extends BroadcastReceiver {
         /** Puertas abiertas: 1 conductor, 2 pasajero, 4 atrás izquierda, 8 atrás derecha, 16 cajuela, 32 capó. */
         /** Asientos con calefacción, 0 a 3. La caja tipo 21 no lo manda, comprobado en el carro: siempre 0, y con 0 el icono no se ve. */
         int seatL, seatR;
-        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. Tampoco ha aparecido en lo grabado: el carro no lo mandó en 35 minutos (siempre 0). */
+        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. */
         int turn;
         int doors;
         boolean reverse;
         /** Luces: 1 encendidas, 0 apagadas, -1 sin datos. */
         int lights = -1;
-        boolean high;
         /** Volante en grados (izquierda +); la caja solo lo manda en reversa. */
         float wheel = Float.NaN;
         /** Lo último que llegó de cada una, para comprobar qué significa. */
@@ -116,7 +117,7 @@ final class Mtc extends BroadcastReceiver {
                 wheel = (short) (y << 8 | x) * 0.1f;
             } else if (cmd == 0xD1) {
                 rawD1 = hex(x) + " " + hex(y);
-                high = (y & 0x04) != 0;
+                turn = ((y & 0x04) != 0 ? 1 : 0) | ((y & 0x80) != 0 ? 2 : 0);       // visto en el carro; las dos juntas, las de parqueo, es una suposición
             }
         }
 
@@ -195,29 +196,75 @@ final class Mtc extends BroadcastReceiver {
         private static final String SERVICE = "android.microntek.canbus.aidl.CanBusServiceInf", CALLBACK = "android.microntek.canbus.aidl.ICanBusAidlCallBack";
         private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         private android.os.IBinder box;
-        private boolean bound;
+        private volatile Callback callback;
+        /** Una caja encendida dice algo cada pocos segundos, también parado: tanto silencio es un enlace muerto. */
+        private static final long SILENT = 15000, FIRST = 8000;
+        private volatile long heardAt;      // 0: nada todavía con este enlace
+        private long openedAt, nextTry;
+        private int tries;
+        /** Avisos de la caja por el otro camino ({@link #SYNC}) desde la última trama de este. */
+        private volatile int others;
+        private long since;
+        private boolean resting = true;
 
         void open() {
+            tries = 0; nextTry = 0; heardAt = 0; others = 0; resting = false;
+            since = android.os.SystemClock.elapsedRealtime();
+            bind();
+            h.removeCallbacks(watchdog); h.postDelayed(watchdog, 4000);
+        }
+
+        /**
+         * Visto en el carro: el servicio seguía ahí y recibía la caja, pero no le pasaba nada a nadie. Por lo que se lee en esa app, se
+         * atasca si quien escucha muere justo cuando le está hablando, y entonces solo la destraba reiniciar la pantalla. Por eso se avisa
+         * ({@link Car#lost}). También se suelta y se registra de nuevo, cada vez más espaciado: sirve si solo olvidó a quién avisar.
+         */
+        private final Runnable watchdog = new Runnable() { public void run() {
+            if (!on) return;
+            long now = android.os.SystemClock.elapsedRealtime(), quiet = now - Math.max(heardAt, openedAt);
+            if (heardAt >= openedAt && quiet < SILENT) { tries = 0; nextTry = 0; }
+            else if (quiet >= (heardAt == 0 && tries == 0 ? FIRST : SILENT) && now >= nextTry) {
+                tries++; nextTry = now + Math.min(60000, SILENT * tries);
+                if (tries <= 3) Guard.log("Microntek CAN, enlace: " + quiet / 1000 + " s sin datos, se registra de nuevo (" + tries + ")");
+                unbind();
+                bind();
+            }
+            // callado, ninguna puerta ni la reversa se queda abierta en la pantalla: la alerta sonaría todo el viaje. Al volver, la caja las repite cada 5 s
+            if (quiet >= SILENT && (car.doors != 0 || car.reverse || !Float.isNaN(car.wheel))) { car.doors = 0; car.reverse = false; car.wheel = Float.NaN; listener.onCarData(); }
+            // cada aviso del otro camino es una trama que también debió llegar por este
+            boolean lost = known(type) && box != null && others >= 3 && now - Math.max(heardAt, since) >= 20000;
+            if (lost != car.lost) { car.lost = lost; listener.onCarData(); }
+            h.postDelayed(this, 4000);
+        }};
+
+        /** La direccional no se queda prendida si dejan de llegar datos. */
+        private final Runnable dark = new Runnable() { public void run() { if (car.turn != 0) { car.turn = 0; if (on) listener.onCarData(); } } };
+        private final Runnable back = new Runnable() { public void run() { if (on && car.lost) { car.lost = false; listener.onCarData(); } } };
+
+        private void bind() {
+            openedAt = android.os.SystemClock.elapsedRealtime();
             try {
                 // 0 y no BIND_AUTO_CREATE: se une al servicio si ya está andando; nunca lo arranca
-                bound = ctx.bindService(new Intent("com.microntek.canbusserver").setComponent(new android.content.ComponentName(PKG, PKG + ".CanBusServer")), this, 0);
+                ctx.bindService(new Intent("com.microntek.canbusserver").setComponent(new android.content.ComponentName(PKG, PKG + ".CanBusServer")), this, 0);
             } catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
         }
 
-        void close() {
-            if (box != null) call(3);
-            box = null;
-            if (bound) try { ctx.unbindService(this); } catch (Throwable ignored) { }
-            bound = false;
+        void close() { resting = true; h.removeCallbacks(watchdog); unbind(); }
+
+        private void unbind() {
+            if (box != null && callback != null) call(3);
+            box = null; callback = null;
+            try { ctx.unbindService(this); } catch (Throwable ignored) { }      // también si no había servicio: Android guarda el pedido igual
         }
 
         /** La app de fábrica espera cada respuesta: se copia y se vuelve enseguida. */
-        private final android.os.Binder callback = new android.os.Binder() {
+        private final class Callback extends android.os.Binder {
             @Override protected boolean onTransact(int code, android.os.Parcel d, android.os.Parcel r, int flags) throws android.os.RemoteException {
                 if (code == INTERFACE_TRANSACTION) { if (r != null) r.writeString(CALLBACK); return true; }
                 if (code < 1 || code > 2) return super.onTransact(code, d, r, flags);
                 d.enforceInterface(CALLBACK);
                 if (code == 1) {
+                    if (this == callback) { heardAt = android.os.SystemClock.elapsedRealtime(); others = 0; if (car.lost) h.post(back); }
                     byte[] b = d.createByteArray();     // 2E orden largo datos… suma
                     int c = b == null || b.length < 5 || (b[0] & 0xFF) != 0x2E ? 0 : b[1] & 0xFF;
                     if (c == 0x24 || c == 0x29 || c == 0xD1) {
@@ -225,16 +272,22 @@ final class Mtc extends BroadcastReceiver {
                         for (int i = 1; i < b.length - 1; i++) sum += b[i] & 0xFF;
                         if (((sum ^ 0xFF) & 0xFF) == (b[b.length - 1] & 0xFF)) {
                             final byte[] f = java.util.Arrays.copyOfRange(b, 1, b.length - 1);
-                            h.post(new Runnable() { public void run() { if (on) { car.extra(f); listener.onCarData(); } } });
+                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) {
+                                car.extra(f);
+                                h.removeCallbacks(dark);
+                                if (car.turn != 0) h.postDelayed(dark, 7000);       // encendida se repite cada 2 s
+                                listener.onCarData();
+                            } } });
                         }
                     }
                 }
                 if (r != null) r.writeNoException();
                 return true;
             }
-        };
+        }
 
         private void call(int code) {
+            if (code != 2 && code != 3) throw new IllegalArgumentException();
             android.os.Parcel d = android.os.Parcel.obtain(), r = android.os.Parcel.obtain();
             try { d.writeInterfaceToken(SERVICE); d.writeStrongBinder(callback); box.transact(code, d, r, 0); r.readException(); }
             catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
@@ -243,7 +296,7 @@ final class Mtc extends BroadcastReceiver {
 
         @Override public void onServiceConnected(android.content.ComponentName n, android.os.IBinder s) {
             try { if (!on || !SERVICE.equals(s.getInterfaceDescriptor())) return; } catch (Throwable e) { return; }
-            box = s;
+            box = s; callback = new Callback();
             call(2);
         }
         @Override public void onServiceDisconnected(android.content.ComponentName n) { box = null; }
@@ -254,7 +307,7 @@ final class Mtc extends BroadcastReceiver {
     interface Listener { void onCarData(); }   // en el hilo principal
 
     final Car car = new Car();
-    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeView}); null si no hay datos. */
+    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeFace}); null si no hay datos. */
     static volatile Car live;
     /** Tipo de caja al empezar a escuchar. */
     final int type;
@@ -288,8 +341,14 @@ final class Mtc extends BroadcastReceiver {
         link.close();
     }
 
+    /** Antes de instalar otra versión: deja de escuchar las puertas, para no irse a mitad de una llamada de la app CAN. */
+    void rest() { if (on) link.close(); }
+    /** Y si al final no se instaló, vuelve. */
+    void wake() { if (on && link.resting) link.open(); }
+
     @Override public void onReceive(Context c, Intent i) {
         try {
+            link.others++;
             if (on && car.frame(i.getByteArrayExtra("syncdata"))) listener.onCarData();
         } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
     }

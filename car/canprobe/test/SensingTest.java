@@ -30,6 +30,8 @@ public class SensingTest {
         is("new kind", w.news().contains("RAW 41 NEW  new kind of message") && w.news().contains("RAW D1 NEW  byte 4 moved, bits 10") && !w.news().contains("33"));
         is("car ahead", l.contains("Car ahead: RAW 41 NEW  byte 3 bit 0")); is("lanes", l.contains("Lane lines: RAW D1 NEW  byte 4 bit 4")); is("cruise was never marked", !l.contains("Cruise"));
         is("the checksum and the trip computer stay out", !l.contains("33 trip") && !l.contains("byte 5"));
+        // what comes when the car or the stereo turns on is not news
+        w = new Sensing.Watch(); for (int i = 0; i < 9; i++) w.frame("RAW 33 trip 12", f(0x2E, 0x33, 0x12, i, i * 7, i), i * 1000); is("turning on", w.news().length() == 0);
         // no marks at all: still tells what is new
         w = new Sensing.Watch(); w.frame("RAW 41 NEW", f(0x2E, 0x41, 1, 0, 1), 0); is("without marks", w.news().length() > 0 && w.links(99999).length() == 0);
         is("steps", Sensing.steps().size() == 4 && !Sensing.steps().get(0).phases[0].on);

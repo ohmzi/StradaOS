@@ -29,7 +29,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
     private SharedPreferences prefs;
     private WindowManager wm;
     private VolumeWindows windows;
-    private VolumeView view;
+    private CabinView view;
     private WindowManager.LayoutParams lp;
     private Rect under;
     private long changedAt;
@@ -51,7 +51,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         Volume.start(this);
         if (windows != null) h.postDelayed(new Runnable() { public void run() {       // para que el primer aviso salga completo, sin estorbar al arranque
             wm.getDefaultDisplay().getRealSize(size);
-            if (Volume.on(VolumeGuard.this)) ClimaView.prepareAny(VolumeGuard.this, unit(), wheel());
+            if (Volume.on(VolumeGuard.this)) ClimaFace.prepareAny(VolumeGuard.this, unit(), wheel());
         } }, 6000);
         AccessibilityServiceInfo i = getServiceInfo();
         if (i != null && mtc) {                 // las teclas de esa pantalla no pasan por Android: no hace falta verlas
@@ -90,6 +90,13 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         for (int ms : new int[]{40, 120, 300, 700}) h.postDelayed(LOOK, ms);      // por si el aviso de ventanas llega tarde
     }
 
+    /** El clima cambió con el volumen a la vista: pasa a mostrarse en la misma ventana. @return false si no hay ventana */
+    boolean clima(Mtc.Car c) {
+        if (view == null) return false;
+        view.show(c);
+        return true;
+    }
+
     private final Runnable LOOK = new Runnable() { public void run() { look(); } };
 
     private void look() {
@@ -121,7 +128,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         return b == null ? null : new int[]{b.left, b.top, b.right, b.bottom};
     }
 
-    private float unit() { return VolumeView.unit(size.x, size.y); }
+    private float unit() { return CabinView.unit(size.x, size.y); }
 
     private Wheel wheel() { return Wheel.of(Vehicle.brand(prefs.getString("car_vin_brand", null), mtc ? Mtc.canType(this) : -1)); }
 
@@ -137,7 +144,9 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         lp.setTitle("StradaOS volume");
         place();
-        final VolumeView v = new VolumeView(this, unit(), wheel(), over, new VolumeView.Host() { public void gone() { hide(); } });
+        final CabinView v = new CabinView(this, unit(), wheel(), over, new CabinView.Host() { public void gone(CabinView x) { if (x == view) hide(); } });
+        // el clima estaba a la vista en el inicio: esta ventana sigue desde ahí
+        if (CabinView.home != null && CabinView.home.isShown()) v.take(CabinView.home, lp.x + lp.width / 2, lp.y + lp.height / 2);
         wm.addView(v, lp);
         view = v;
         corners();
@@ -147,7 +156,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
     private void corners() { view.round(VolumeBox.round(new int[]{lp.x, lp.y, lp.x + lp.width, lp.y + lp.height}, cover(), 40 * unit())); }
 
     private boolean place() {
-        int[] b = VolumeBox.place(size.x, size.y, VolumeView.widthPx(unit()), VolumeView.heightPx(unit()), cover());
+        int[] b = VolumeBox.place(size.x, size.y, CabinView.widthPx(unit()), CabinView.heightPx(unit()), cover());
         if (lp.x == b[0] && lp.y == b[1] && lp.width == b[2] - b[0] && lp.height == b[3] - b[1]) return false;
         lp.x = b[0]; lp.y = b[1]; lp.width = b[2] - b[0]; lp.height = b[3] - b[1];
         return true;
@@ -160,7 +169,7 @@ public class VolumeGuard extends AccessibilityService implements Volume.Host {
     }
 
     @Override public void hide() {
-        VolumeView v = view;
+        CabinView v = view;
         view = null;
         if (v != null) try { wm.removeView(v); } catch (Throwable ignored) { }
     }
