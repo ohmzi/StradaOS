@@ -40,6 +40,12 @@ Seen on the stereo on 2027-01-01, right after installing a new StradaOS over the
 - Likely cause, read from that app's code, not seen live: it walks its listeners with `RemoteCallbackList`. If one dies during its call, the walk never ends,
   and every later one fails. Then only a restart of the stereo helps
 - So StradaOS answers each call at once, unregisters before it opens the installer for an update, and never stops or restarts the CAN app
+- It also happened without an install, on 2027-01-02: the stereo went into a short standby and force-stopped every app, StradaOS too, 1.9 s after the first
+  sign ("Power off" window). After that, no door data until a restart. Seen once
+- Microntek's service sends the broadcast `com.microntek.bootcheck` with the text `class` = `poweroff` at power off. Read from public code of other units
+  (PX5, PX6), not yet seen on this one. StradaOS unregisters on it, on screen off and on shutdown, and registers again 10 s later with the screen on.
+  As a backup it also lets go for 4 s each time its home screen goes to the back: here that came 0.9 s before the force-stop. Not tested on the car
+- To see it: `adb logcat -v time -s StradaMtc`
 - `Mtc.Car.deaf`: three broadcasts and 20 s without one frame from the service. The home screen says **No door data** and the doors are not taken as closed
 - It also registers again after a silence, slower each time. That helps if the service only forgot its listeners. It does not repair the jam
 

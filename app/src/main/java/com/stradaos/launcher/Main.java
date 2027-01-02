@@ -768,6 +768,7 @@ public class Main extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (mtc != null) mtc.away();
         // Con Waze o Maps en el lugar del mapa, en algunos Android StradaOS queda «en pausa» aunque se siga viendo: todo
         // sigue andando y se detiene de verdad en onStop
         if ((winShown || haloOn() && hlWin != null && hlWin.any()) && !isFinishing()) { winHeld = true; return; }

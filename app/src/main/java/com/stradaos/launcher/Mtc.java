@@ -219,6 +219,30 @@ final class Mtc extends BroadcastReceiver {
     }
 
     /**
+     * Cuándo soltar las puertas un rato. Al apagarse o entrar en reposo la pantalla cierra las apps a la fuerza, sin avisarle a cada una; si
+     * justo entonces la app CAN nos está hablando, se atasca (ver {@link Raw#watch}). En la Dasaita pasaron 1,9 s entre la primera señal
+     * y el cierre, y la pantalla «se encendió» antes de cerrarnos: por eso se vuelve por tiempo y no con ese aviso. Java puro, para probarlo.
+     */
+    static final class Hold {
+        static final String BOOTCHECK = "com.microntek.bootcheck", CLASS = "class";
+        /** Tras el aviso de apagado, y tras salir del inicio (abrir otra app se ve igual que el comienzo de un apagado). */
+        static final long POWER = 10000, AWAY = 4000;
+        private long until;
+        private boolean held;
+
+        /** ¿Este aviso dice que la pantalla se apaga? */
+        static boolean off(String action, String cls) {
+            return BOOTCHECK.equals(action) ? "poweroff".equals(cls) : Intent.ACTION_SCREEN_OFF.equals(action) || Intent.ACTION_SHUTDOWN.equals(action);
+        }
+
+        void take(long now, long ms) { held = true; until = Math.max(until, now + ms); }
+        void drop() { held = false; until = 0; }
+        boolean held() { return held; }
+        /** ¿Ya se puede volver? Con la pantalla apagada no. */
+        boolean over(long now, boolean lit) { return held && lit && now >= until; }
+    }
+
+    /**
      * Las demás tramas (puertas, luces, reversa, volante), directo del servicio de la app CAN de fábrica, que las ofrece sin
      * permisos. Solo se usa «avísame» (2) y «ya no» (3): las otras llamadas le escriben a la caja y no se tocan nunca.
      */
@@ -234,6 +258,7 @@ final class Mtc extends BroadcastReceiver {
         private boolean resting = true;
 
         void open() {
+            hold.drop(); h.removeCallbacks(again);
             silence = new Silence(android.os.SystemClock.elapsedRealtime());
             heardAt = 0; others = 0; resting = false;
             since = android.os.SystemClock.elapsedRealtime();
@@ -271,7 +296,25 @@ final class Mtc extends BroadcastReceiver {
             } catch (Throwable e) { if (silence.tries == 0) Guard.log("Microntek CAN, enlace: " + e); }
         }
 
-        void close() { resting = true; h.removeCallbacks(watch); unbind(); }
+        void close() { resting = true; hold.drop(); h.removeCallbacks(again); h.removeCallbacks(watch); unbind(); }
+
+        private final Hold hold = new Hold();
+        /** Suelta las puertas un rato. Si ya se soltaron para instalar, no: eso vuelve con {@link #wake}. */
+        void hold(long ms, String why) {
+            if (resting && !hold.held()) return;
+            if (!resting) { android.util.Log.i("StradaMtc", "suelta las puertas: " + why); resting = true; h.removeCallbacks(watch); unbind(); }
+            hold.take(android.os.SystemClock.elapsedRealtime(), ms);
+            h.removeCallbacks(again); h.postDelayed(again, 1000);
+        }
+        private final Runnable again = new Runnable() { public void run() {
+            if (!on || !hold.held()) return;
+            if (!hold.over(android.os.SystemClock.elapsedRealtime(), lit())) { h.postDelayed(this, 1000); return; }
+            android.util.Log.i("StradaMtc", "vuelve a escuchar las puertas");
+            open();
+        } };
+        @SuppressWarnings("deprecation") private boolean lit() {
+            try { return ((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).isScreenOn(); } catch (Throwable e) { return true; }
+        }
 
         private void unbind() {
             if (box != null) call(3, callback);
@@ -357,12 +400,20 @@ final class Mtc extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(this, f);
         on = true;
+        try {
+            IntentFilter p = new IntentFilter(Hold.BOOTCHECK);
+            p.addAction(Intent.ACTION_SCREEN_OFF); p.addAction(Intent.ACTION_SHUTDOWN);
+            if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(power, p, Context.RECEIVER_EXPORTED); else ctx.registerReceiver(power, p);
+        } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
         live = car;
         link.open();
     }
 
     void stop() {
-        if (on) try { ctx.unregisterReceiver(this); } catch (Throwable ignored) { }
+        if (on) {
+            try { ctx.unregisterReceiver(this); } catch (Throwable ignored) { }
+            try { ctx.unregisterReceiver(power); } catch (Throwable ignored) { }
+        }
         on = false;
         if (live == car) live = null;
         link.close();
@@ -371,7 +422,17 @@ final class Mtc extends BroadcastReceiver {
     /** Antes de instalar otra versión: deja de escuchar las puertas, para no irse a mitad de una llamada de la app CAN. */
     void rest() { if (on) link.close(); }
     /** Y si al final no se instaló, vuelve. */
-    void wake() { if (on && link.resting) link.open(); }
+    void wake() { if (on && link.resting && !link.hold.held()) link.open(); }
+    /** El inicio dejó de verse: otra app, o la pantalla que se apaga. */
+    void away() { if (on) link.hold(Hold.AWAY, "salió del inicio"); }
+
+    private final BroadcastReceiver power = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        try {
+            String a = i.getAction(), k = Hold.BOOTCHECK.equals(a) ? i.getStringExtra(Hold.CLASS) : null;
+            if (k != null) android.util.Log.i("StradaMtc", a + " " + k);
+            if (on && Hold.off(a, k)) link.hold(Hold.POWER, k == null ? a : k);
+        } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
+    } };
 
     @Override public void onReceive(Context c, Intent i) {
         try {
