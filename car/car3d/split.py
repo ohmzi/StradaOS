@@ -18,7 +18,7 @@ SLACK = 8                                                              # dots of
 def split(folder):
     d = Path(folder); raw = (d / 'car.bin').read_bytes(); np_, nv, ni = struct.unpack('<III', raw[:12])
     parts = [(raw[o:o+8].rstrip(b'\0').decode(), *struct.unpack('<II', raw[o+8:o+16])) for o in range(12, 12 + np_*16, 16)]; o = 12 + np_*16
-    parts = [p for p in parts if p[0][0] != '+']; pts = raw[o:o+nv*16]; F = np.frombuffer(raw[o+nv*16:], '<u2').copy()
+    parts = [p for p in parts if p[0][0] not in '+-']; ni = max(a + n for _, a, n in parts); pts = raw[o:o+nv*16]; F = np.frombuffer(raw[o+nv*16:], '<u2')[:ni].copy()
     q = np.frombuffer(pts, np.dtype([('p', '<i2', 3), ('s', '<i2'), ('n', '<i2', 4)])); P = q['p']*1e-4; S = q['s']*1e-4
     sh = dict(re.findall(r'#define (\w+(?:\([\w,]*\))?) (.*)', json.loads((d / 'fit.json').read_text())['shader'])); num = lambda k: [float(x) for x in re.findall(r'-?\d*\.\d+|-?\d+', sh[k].split('(', 1)[1])]
     SP, HI, AR, suv = num('SPLIT'), num('HIGH'), num('ARCH'), 'SUV' in sh
@@ -93,5 +93,7 @@ def split(folder):
         for n, a, c in parts + more: o.write(n.encode().ljust(8, b'\0') + struct.pack('<II', a, c))
         o.write(pts); o.write(F.tobytes())
     print('\n'.join(kept))
+    from lighter import lighter
+    lighter(folder)
 
 if __name__ == '__main__': split(sys.argv[1])
