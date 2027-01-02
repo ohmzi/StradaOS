@@ -61,7 +61,7 @@ const F18=[
   {id:'lights',crop:[0,0,860],name:'Lights and signals',text:'Headlights on, and the screen goes dark. Off, and it turns light. Turn signals blink on the flat car and the 3D one.',note:'Headlights work today. Turn signals: '+WAITS.toLowerCase(),wait:true,
    start(){drive(1)},script:[[900,()=>N.turn=1],[3600,()=>N.turn=2],[6200,()=>N.turn=3],[8600,()=>{N.turn=0;ui.li=0}],[11800,()=>ui.li=1]],still:1500,len:13000,
    controls:[tog('Headlights',()=>ui.li>0,v=>ui.li=v?1:0),seg('Signals',[['Off',0],['Left',1],['Right',2],['Hazards',3]],()=>N.turn,v=>N.turn=v)]},
-  {id:'seats',crop:[0,430,500],name:'Heated seats',text:'A small seat beside each temperature, with one to three waves for the level. It is gone when off.',note:WAITS,wait:true,
+  {id:'seats',crop:[0,430,500],name:'Heated seats',text:'A small seat beside each temperature, with one to three waves for the level. It is gone when off.',note:'Animation only. Checked on the car: its CAN box does not send seat heat, so the icons stay hidden there.',wait:true,
    start(){drive(1)},script:[[700,()=>N.seatL=1],[1900,()=>N.seatL=2],[3100,()=>N.seatL=3],[4600,()=>N.seatR=2]],still:6000,len:8500,
    controls:[seg('Driver',[['Off',0],['1',1],['2',2],['3',3]],()=>N.seatL,v=>N.seatL=v),seg('Passenger',[['Off',0],['1',1],['2',2],['3',3]],()=>N.seatR,v=>N.seatR=v)]},
   {id:'climate',crop:[340,110,1060],name:'Climate pop-up',text:'Change the temperature, fan or mode and the dash appears for a few seconds, with the air moving.',note:'Drawn live, as on the stereo. On the screen, tap the temperature at the bottom left to cool down, or the one at the right to warm up.',
