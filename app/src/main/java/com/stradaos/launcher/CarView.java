@@ -40,7 +40,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     private float veil = 1;                                         // cuánto lo deja ver otro (ver fade)
     private boolean seen;                                           // ya llegó a la pantalla el primer cuadro de esta vez
     private long firstAt;
-    private boolean running;
+    private boolean running, waiting;                               // waiting: quieto, hasta el próximo destello
     private volatile boolean busy;
 
     CarView(Context c) { this(c, 840, 720, 1.5f, false); }
@@ -112,6 +112,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     }
 
     private void wake() {
+        if (waiting) { waiting = false; running = false; removeCallbacks(step); }
         if (directed || running || !active()) return;
         running = true; last = 0; look();
         postOnAnimation(step);
@@ -122,9 +123,12 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
 
     /** El mismo compás para el carro plano y el de 3D: 90 destellos por minuto. */
     static boolean beat(long now) { return now % 667 < 350; }
+    /** Milisegundos hasta que la luz cambie. */
+    static long untilBeat(long now) { long t = now % 667; return (t < 350 ? 350 : 667) - t + 2; }
 
     private float seat = 0;                                          // yaw de llegada, suavizado al cambiar de lado
     private final Runnable step = new Runnable() { public void run() {
+        waiting = false;
         long now = AnimationUtils.currentAnimationTimeMillis();       // la hora del cuadro, no la de ahora: así avanza parejo
         // el carro y lo que se mueve con él, al mismo compás: repintar el inicio entre cuadro y cuadro le quita la tarjeta gráfica al carro
         if (last != 0 && window != null && now - last < 250 && (busy || now - last < window.every * 16.7f - 7)) { postOnAnimation(this); return; }
@@ -143,9 +147,11 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         boolean beat = beat(now);
         litL = near(litL, beat && (blink & 1) != 0 ? 1 : 0, dt, 45); litR = near(litR, beat && (blink & 2) != 0 ? 1 : 0, dt, 45);
         boolean still = doors == 0 ? shown <= 0 : shown >= 1 && turn >= 1 && Math.abs(seat - side) < 0.01f;
-        still &= blink == 0 && litL == 0 && litR == 0;
         for (int i = 0; still && i < 6; i++) still = open[i] == ((doors >> i & 1) != 0 ? 1 : 0);
         if (still && doors != 0) seat = side;
+        // quieto y con la direccional puesta: un cuadro completo por cada cambio de la luz, y a esperar el que sigue
+        boolean winks = still && doors != 0 && (blink != 0 || litL != 0 || litR != 0);
+        if (winks) { litL = beat && (blink & 1) != 0 ? 1 : 0; litR = beat && (blink & 2) != 0 ? 1 : 0; }
         if (!still || doors == 0) restAt = 0;
         else {                                                       // el cuadro completo tarda: va cuando ya lleva un momento quieto
             if (restAt == 0) restAt = now;
@@ -155,7 +161,8 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
         if (sent && firstAt == 0 && ready()) firstAt = now;
         if (listener != null) listener.onTurn(shown, ease(turn));
         still &= sent && (ready() || doors == 0);
-        if (still) running = false; else postOnAnimation(this);
+        if (still && winks && blink != 0) { waiting = true; last = 0; postDelayed(this, untilBeat(SystemClock.uptimeMillis())); }
+        else if (still) running = false; else postOnAnimation(this);
         if (still && doors == 0) { seen = false; firstAt = 0; final CarGl.Window w = window; if (w != null) gl.post(new Runnable() { public void run() { CarGl.done(w); } }); }
         look();
     }};
@@ -163,7 +170,7 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     /** false: el cuadro anterior no ha terminado o aún no hay dónde dibujar; hay que volver a intentarlo. */
     private boolean draw(boolean still) {
         if (!free() || !ready() || !isShown()) return false;
-        final CarGl.Pose p = new CarGl.Pose(); p.still = still;
+        final CarGl.Pose p = new CarGl.Pose(); p.still = still; p.again = blink != 0;
         float t = ease(turn);
         p.yaw = 180 + (seat - 180) * t; p.pitch = 90 - 71 * t;
         // desde arriba mide y queda donde el plano; de tres cuartos, un poco más grande y a la derecha de la velocidad
@@ -189,11 +196,11 @@ final class CarView extends TextureView implements TextureView.SurfaceTextureLis
     public void onSurfaceTextureSizeChanged(SurfaceTexture s, int width, int height) { if (window != null) { window.viewW = width; window.viewH = height; } wake(); }
     public boolean onSurfaceTextureDestroyed(final SurfaceTexture s) {
         final CarGl.Window w = window;
-        window = null; running = false; removeCallbacks(step);
+        window = null; running = waiting = false; removeCallbacks(step);
         gl.post(new Runnable() { public void run() { if (w != null) CarGl.close(w); s.release(); } });
         return false;
     }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(step); running = false; }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(step); running = waiting = false; }
     public void onSurfaceTextureUpdated(SurfaceTexture s) { if (firstAt != 0) seen = true; }
 
     private static byte[] read(Context c, String f) throws Exception {

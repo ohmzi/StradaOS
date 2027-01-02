@@ -646,8 +646,10 @@ final class FlowView extends View {
     void turnSignal(int v) { if (v != turnSig) { turnSig = v; invalidate(); } }
 
     private void indicators(Canvas c) {
-        boolean beat = CarView.beat(SystemClock.uptimeMillis());
-        litL += ((beat && (turnSig & 1) != 0 ? 1 : 0) - litL) * 0.45f; litR += ((beat && (turnSig & 2) != 0 ? 1 : 0) - litR) * 0.45f;
+        long at = SystemClock.uptimeMillis(); boolean beat = CarView.beat(at);
+        float goalL = beat && (turnSig & 1) != 0 ? 1 : 0, goalR = beat && (turnSig & 2) != 0 ? 1 : 0;
+        litL += (goalL - litL) * 0.55f; litR += (goalR - litR) * 0.55f;
+        if (Math.abs(goalL - litL) < 0.06f) litL = goalL; if (Math.abs(goalR - litR) < 0.06f) litR = goalR;
         for (int d = -1; d <= 1; d += 2) {                          // hacia adelante = x; la izquierda queda en y negativa
             float a = d < 0 ? litL : litR;
             if (a < 0.02f) continue;
@@ -655,7 +657,9 @@ final class FlowView extends View {
             s.setStrokeCap(Paint.Cap.ROUND); s.setStrokeWidth(13); s.setColor(alpha(0xFFFFB43C, a));
             c.drawLine(905, 142 * d, 955, 118 * d, s); if (suv) c.drawLine(50, 134 * d, 82, 164 * d, s); else c.drawLine(22, 98 * d, 40, 126 * d, s);
         }
-        if (turnSig != 0 || litL > 0.02f || litR > 0.02f) postInvalidateDelayed(33);
+        // solo se repinta mientras la luz cambia; entre destello y destello, nada: la señal puede durar mucho junto al mapa
+        if (litL != goalL || litR != goalR) postInvalidateDelayed(33);
+        else if (turnSig != 0) postInvalidateDelayed(CarView.untilBeat(at));
     }
 
     private void body(Canvas c) {
