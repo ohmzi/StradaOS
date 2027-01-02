@@ -19739,7 +19739,7 @@ public class Main extends Activity {
         int body = prefs.getInt("car_body", 0);
         if (homeBody >= 0 && body != homeBody) {                     // vuelve al inicio con otro carro: que llegue manejando
             homeBody = body;
-            if (arriveOn()) h.post(new Runnable() { public void run() { if (atHome()) showArrive(-1); else arriveKit = null; } });
+            if (arriveOn()) h.post(new Runnable() { public void run() { if (atHome()) showArrive(-1); } });
         }
     }
 
@@ -23097,29 +23097,12 @@ public class Main extends Activity {
 
     /** La forma del carro la última vez que se vio el inicio. */
     private int homeBody = -1;
-    private CarStage.Kit arriveKit;
-    private boolean arriveLoading;
 
     private boolean arriveOn() { return SDK >= 21 && prefs.getBoolean("car_arrival", true); }
     private static String arriveSound() { return CarView.suv ? "arrive_desert" : "arrive_lot"; }
 
-    /** Lee de assets, aparte, lo de la llegada del carro elegido. */
-    private void arriveLoad() {
-        final boolean suv = prefs.getInt("car_body", 0) == 1; final String mark = brand();
-        if (Sounds.on("snd_arrive")) Sounds.prepare(this, suv ? "arrive_desert" : "arrive_lot");
-        if (arriveLoading || arriveKit != null && arriveKit.suv == suv) return;
-        arriveKit = null; arriveLoading = true;
-        new Thread(new Runnable() { public void run() {
-            final CarStage.Kit k = CarStage.Kit.load(Main.this, suv, mark);
-            h.post(new Runnable() { public void run() {
-                arriveLoading = false;
-                boolean now = prefs.getInt("car_body", 0) == 1;
-                if (k != null && now != suv) { arriveLoad(); return; }       // lo volvió a cambiar mientras tanto
-                arriveKit = k;
-                if (welcome instanceof CarArrival) { ((CarArrival) welcome).with(k); arriveKit = null; }
-            }});
-        }}, "StradaLlegada").start();
-    }
+    /** El sonido de la llegada del carro elegido se va cargando; la película abre en un momento, cuando toca. */
+    private void arriveLoad() { if (Sounds.on("snd_arrive")) Sounds.prepare(this, prefs.getInt("car_body", 0) == 1 ? "arrive_desert" : "arrive_lot"); }
 
     /** ¿Está a la vista el inicio, sin nada encima, con el carro parado y sin ruta? */
     private boolean atHome() {
@@ -23145,7 +23128,6 @@ public class Main extends Activity {
         final CarArrival[] w = new CarArrival[1];
         w[0] = new CarArrival(this, CAR_RGB[Math.max(0, Math.min(CAR_RGB.length - 1, prefs.getInt("car_color", 0)))], new CarArrival.Host() {
             public boolean carHome() { return floatHome && cardFlow != null && settingsView == null && drawer == null; }
-            public boolean lights() { return mtc != null && mtc.car.lights == 1; }
             public boolean moving() { return currentKmh() >= 5; }
             public void homeCar(float v) { homeCarShown(v); }
             public void homeDrawn(boolean yes) { homeVisible(yes); }
@@ -23159,7 +23141,7 @@ public class Main extends Activity {
         try { addContentView(w[0], new ViewGroup.LayoutParams(-1, -1)); }
         catch (Throwable e) { welcome = null; return; }
         arriveLoad();
-        if (arriveKit != null) { w[0].with(arriveKit); arriveKit = null; }
+        w[0].with(CarFilm.Reel.load(this, CarView.suv, "honda".equals(brand()) ? "-honda" : ""));
     }
 
     /** Al encender: como la app de encendido, solo en los primeros 4 minutos desde que arrancó el equipo. */
