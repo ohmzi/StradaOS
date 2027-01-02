@@ -10,7 +10,7 @@
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
-<a href="#download"><img src="https://img.shields.io/badge/version-21-FE3211?labelColor=16181d" alt="Version 21"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-28-FE3211?labelColor=16181d" alt="Version 28"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/car_data-Honda_so_far-FE3211?labelColor=16181d" alt="Car data: Honda so far"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
@@ -193,7 +193,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#seats"><img src="/car/showcase/previews/seats.webp" width="100%" alt="Heated seats"></a>
 <h3>Heated seats</h3>
-<p>One to three waves for the level. Drawn, not connected yet.</p>
+<p>One to three waves for the level. Drawn only: the one CAN box mapped so far does not send it.</p>
 <a href="https://stradaos.ohmz.cloud#seats"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Heated seats"></a>
 </td>
 </tr>
@@ -201,7 +201,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 <td width="50%" valign="top">
 <a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/previews/volume.webp" width="100%" alt="Volume"></a>
 <h3>Volume</h3>
-<p>Turn the knob, and the dash appears with sound in place of air. Blue is quiet, orange is loud. In the demo, the music follows it.</p>
+<p>Turn the knob, and the dash appears with violet sound waves over the air that is blowing now: warm, cool, or none. In the demo, the music follows it.</p>
 <a href="https://stradaos.ohmz.cloud#volume"><img src="/car/showcase/buttons/try.svg" height="34" alt="Try it: Volume"></a>
 </td>
 </tr>
@@ -216,7 +216,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
 | [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [looks for the hybrid battery level](/car/guide/test-battery.md). Version 3.3 |
 
-Version 21: Settings with big buttons, a sedan or an SUV that drives in when you choose it, and an update check in Settings, About. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
+Version 28: climate and volume share one pop-up, with the air that is really blowing. The car shows its turn signals, and its 3D drawing is lighter. Map and search recover by themselves after an internet cut. Coolant and oil temperature show with an OBD adapter. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
 ### Will it work in my car?
 
@@ -289,7 +289,8 @@ This is a young project. Honest status:
 | Sounds | In an emulator with a made-up drive. **Not in any car yet**, so nobody has heard them through car speakers |
 | Volume display | In an emulator, over a stand-in for the stereo's popup. **Not in any car yet** |
 | Google Maps guidance, battery level | With stand-ins, not the real app or adapter |
-| Turn signals, heated seats | Drawn only. Their messages have not been found yet |
+| Turn signals | Drawn only. Their message has not been found yet |
+| Heated seats | Drawn only. Checked in the car: the one CAN box mapped so far does not send them, so the icons stay hidden |
 | Car ahead, cruise speed, lane lines | Not built. CAN Probe can look for their messages, not tried in the car yet |
 
 ## Safety and privacy

@@ -67,6 +67,17 @@ final class Mtc extends BroadcastReceiver {
         int tempL = -1, tempR = -1;
         boolean fahrenheit;
         static final int HI = 0xFF, LO = 0;
+        /** ¿Sale aire? */
+        boolean blows() { return clima == 1 && fan > 0; }
+
+        /** Una temperatura, de -1 a 1: 60 °F frío, 72 °F neutro, 84 °F caliente. */
+        static float warm(int v) { return v == HI ? 1 : v == LO ? -1 : v < 0 ? 0 : Math.max(-1, Math.min(1, (v - 72) / 12f)); }
+
+        /** Lo que sopla con esa temperatura elegida: sin A/C no puede salir frío, solo fresco de afuera. */
+        float air(int v) { float w = warm(v); return ac ? w : Math.max(0, w); }
+
+        /** La caja habla pero la app CAN de fábrica dejó de pasar las puertas, las luces y la reversa: no se sabe cómo están. */
+        boolean deaf;
         /** Alguien acaba de cambiar el clima: lo apaga quien muestra el aviso. */
         boolean climaNews;
         private int climaKey;
@@ -77,15 +88,14 @@ final class Mtc extends BroadcastReceiver {
         static final int ECO_MAX = 40;
 
         /** Puertas abiertas: 1 conductor, 2 pasajero, 4 atrás izquierda, 8 atrás derecha, 16 cajuela, 32 capó. */
-        /** Asientos con calefacción, 0 a 3. Todavía no se sabe en qué dato lo manda el carro: falta grabarlo (siempre 0). */
+        /** Asientos con calefacción, 0 a 3. La caja tipo 21 no lo manda, comprobado en el carro: siempre 0, y con 0 el icono no se ve. */
         int seatL, seatR;
-        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. Tampoco ha aparecido en lo grabado: el carro no lo mandó en 35 minutos (siempre 0). */
+        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. */
         int turn;
         int doors;
         boolean reverse;
         /** Luces: 1 encendidas, 0 apagadas, -1 sin datos. */
         int lights = -1;
-        boolean high;
         /** Volante en grados (izquierda +); la caja solo lo manda en reversa. */
         float wheel = Float.NaN;
         /** Lo último que llegó de cada una, para comprobar qué significa. */
@@ -107,7 +117,7 @@ final class Mtc extends BroadcastReceiver {
                 wheel = (short) (y << 8 | x) * 0.1f;
             } else if (cmd == 0xD1) {
                 rawD1 = hex(x) + " " + hex(y);
-                high = (y & 0x04) != 0;
+                turn = ((y & 0x04) != 0 ? 1 : 0) | ((y & 0x80) != 0 ? 2 : 0);       // visto en el carro; las dos juntas, las de parqueo, es una suposición
             }
         }
 
@@ -116,8 +126,8 @@ final class Mtc extends BroadcastReceiver {
          * sonaría todo el viaje. Al volver, la caja repite las puertas cada 5 s. Las luces se dejan: cambiarían el tema de noche. true si cambió algo.
          */
         boolean lost() {
-            boolean ch = doors != 0 || reverse || high || !Float.isNaN(wheel);
-            doors = 0; reverse = false; high = false; wheel = Float.NaN;
+            boolean ch = doors != 0 || reverse || turn != 0 || !Float.isNaN(wheel);
+            doors = 0; reverse = false; turn = 0; wheel = Float.NaN;
             return ch;
         }
 
@@ -209,6 +219,30 @@ final class Mtc extends BroadcastReceiver {
     }
 
     /**
+     * Cuándo soltar las puertas un rato. Al apagarse o entrar en reposo la pantalla cierra las apps a la fuerza, sin avisarle a cada una; si
+     * justo entonces la app CAN nos está hablando, se atasca (ver {@link Raw#watch}). En la Dasaita pasaron 1,9 s entre la primera señal
+     * y el cierre, y la pantalla «se encendió» antes de cerrarnos: por eso se vuelve por tiempo y no con ese aviso. Java puro, para probarlo.
+     */
+    static final class Hold {
+        static final String BOOTCHECK = "com.microntek.bootcheck", CLASS = "class";
+        /** Tras el aviso de apagado, y tras salir del inicio (abrir otra app se ve igual que el comienzo de un apagado). */
+        static final long POWER = 10000, AWAY = 4000;
+        private long until;
+        private boolean held;
+
+        /** ¿Este aviso dice que la pantalla se apaga? */
+        static boolean off(String action, String cls) {
+            return BOOTCHECK.equals(action) ? "poweroff".equals(cls) : Intent.ACTION_SCREEN_OFF.equals(action) || Intent.ACTION_SHUTDOWN.equals(action);
+        }
+
+        void take(long now, long ms) { held = true; until = Math.max(until, now + ms); }
+        void drop() { held = false; until = 0; }
+        boolean held() { return held; }
+        /** ¿Ya se puede volver? Con la pantalla apagada no. */
+        boolean over(long now, boolean lit) { return held && lit && now >= until; }
+    }
+
+    /**
      * Las demás tramas (puertas, luces, reversa, volante), directo del servicio de la app CAN de fábrica, que las ofrece sin
      * permisos. Solo se usa «avísame» (2) y «ya no» (3): las otras llamadas le escriben a la caja y no se tocan nunca.
      */
@@ -218,15 +252,25 @@ final class Mtc extends BroadcastReceiver {
         private android.os.IBinder box;
         private Silence silence;
         private volatile long heardAt;
+        /** Avisos de la caja por el otro camino ({@link #SYNC}) desde la última trama de este. */
+        private volatile int others;
+        private long since;
+        private boolean resting = true;
 
         void open() {
+            hold.drop(); h.removeCallbacks(again);
             silence = new Silence(android.os.SystemClock.elapsedRealtime());
-            heardAt = 0;
+            heardAt = 0; others = 0; resting = false;
+            since = android.os.SystemClock.elapsedRealtime();
             bind();
-            h.postDelayed(watch, 5000);
+            h.removeCallbacks(watch); h.postDelayed(watch, 5000);
         }
 
-        /** Cada 5 s: si el enlace se quedó mudo, se suelta y se engancha otra vez, con un aviso («callback») nuevo. */
+        /**
+         * Cada 5 s: si el enlace se quedó mudo, se suelta y se engancha otra vez, con un aviso («callback») nuevo. Eso sirve si el servicio
+         * solo olvidó a quién avisar. También se ha visto que recibe la caja y no le pasa nada a nadie: por lo que se lee en esa app, se atasca
+         * si quien escucha muere justo cuando le está hablando, y solo la destraba reiniciar la pantalla. Por eso se dice ({@link Car#deaf}).
+         */
         private final Runnable watch = new Runnable() { public void run() {
             if (!on) return;
             if (silence.retry(android.os.SystemClock.elapsedRealtime(), heardAt)) {
@@ -235,8 +279,15 @@ final class Mtc extends BroadcastReceiver {
                 if (car.lost()) listener.onCarData();
                 bind();
             }
+            // cada aviso del otro camino es una trama que también debió llegar por este
+            boolean deaf = known(type) && box != null && others >= 3 && android.os.SystemClock.elapsedRealtime() - Math.max(heardAt, since) >= 20000;
+            if (deaf != car.deaf) { car.deaf = deaf; listener.onCarData(); }
             h.postDelayed(this, 5000);
         }};
+
+        /** La direccional no se queda prendida si dejan de llegar datos. */
+        private final Runnable dark = new Runnable() { public void run() { if (car.turn != 0) { car.turn = 0; if (on) listener.onCarData(); } } };
+        private final Runnable back = new Runnable() { public void run() { if (on && car.deaf) { car.deaf = false; listener.onCarData(); } } };
 
         private void bind() {
             try {
@@ -245,7 +296,25 @@ final class Mtc extends BroadcastReceiver {
             } catch (Throwable e) { if (silence.tries == 0) Guard.log("Microntek CAN, enlace: " + e); }
         }
 
-        void close() { h.removeCallbacks(watch); unbind(); }
+        void close() { resting = true; hold.drop(); h.removeCallbacks(again); h.removeCallbacks(watch); unbind(); }
+
+        private final Hold hold = new Hold();
+        /** Suelta las puertas un rato. Si ya se soltaron para instalar, no: eso vuelve con {@link #wake}. */
+        void hold(long ms, String why) {
+            if (resting && !hold.held()) return;
+            if (!resting) { android.util.Log.i("StradaMtc", "suelta las puertas: " + why); resting = true; h.removeCallbacks(watch); unbind(); }
+            hold.take(android.os.SystemClock.elapsedRealtime(), ms);
+            h.removeCallbacks(again); h.postDelayed(again, 1000);
+        }
+        private final Runnable again = new Runnable() { public void run() {
+            if (!on || !hold.held()) return;
+            if (!hold.over(android.os.SystemClock.elapsedRealtime(), lit())) { h.postDelayed(this, 1000); return; }
+            android.util.Log.i("StradaMtc", "vuelve a escuchar las puertas");
+            open();
+        } };
+        @SuppressWarnings("deprecation") private boolean lit() {
+            try { return ((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).isScreenOn(); } catch (Throwable e) { return true; }
+        }
 
         private void unbind() {
             if (box != null) call(3, callback);
@@ -262,14 +331,19 @@ final class Mtc extends BroadcastReceiver {
                 d.enforceInterface(CALLBACK);
                 if (code == 1) {
                     byte[] b = d.createByteArray();     // 2E orden largo datos… suma
-                    if (this == callback && b != null && b.length > 2) heardAt = android.os.SystemClock.elapsedRealtime();
+                    if (this == callback && b != null && b.length > 2) { heardAt = android.os.SystemClock.elapsedRealtime(); others = 0; if (car.deaf) h.post(back); }
                     int c = b == null || b.length < 5 || (b[0] & 0xFF) != 0x2E ? 0 : b[1] & 0xFF;
                     if (c == 0x24 || c == 0x29 || c == 0xD1) {
                         int sum = 0;
                         for (int i = 1; i < b.length - 1; i++) sum += b[i] & 0xFF;
                         if (((sum ^ 0xFF) & 0xFF) == (b[b.length - 1] & 0xFF)) {
                             final byte[] f = java.util.Arrays.copyOfRange(b, 1, b.length - 1);
-                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) { car.extra(f); listener.onCarData(); } } });
+                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) {
+                                car.extra(f);
+                                h.removeCallbacks(dark);
+                                if (car.turn != 0) h.postDelayed(dark, 7000);       // encendida se repite cada 2 s
+                                listener.onCarData();
+                            } } });
                         }
                     }
                 }
@@ -303,6 +377,8 @@ final class Mtc extends BroadcastReceiver {
     interface Listener { void onCarData(); }   // en el hilo principal
 
     final Car car = new Car();
+    /** El carro que se está escuchando, para quien dibuja fuera de Main ({@link VolumeFace}); null si no hay datos. */
+    static volatile Car live;
     /** Tipo de caja al empezar a escuchar. */
     final int type;
     /** ¿Se sabe leer (o se está probando)? Si no, no se escucha nada. */
@@ -324,17 +400,43 @@ final class Mtc extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(this, f);
         on = true;
+        try {
+            IntentFilter p = new IntentFilter(Hold.BOOTCHECK);
+            p.addAction(Intent.ACTION_SCREEN_OFF); p.addAction(Intent.ACTION_SHUTDOWN);
+            if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(power, p, Context.RECEIVER_EXPORTED); else ctx.registerReceiver(power, p);
+        } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
+        live = car;
         link.open();
     }
 
     void stop() {
-        if (on) try { ctx.unregisterReceiver(this); } catch (Throwable ignored) { }
+        if (on) {
+            try { ctx.unregisterReceiver(this); } catch (Throwable ignored) { }
+            try { ctx.unregisterReceiver(power); } catch (Throwable ignored) { }
+        }
         on = false;
+        if (live == car) live = null;
         link.close();
     }
 
+    /** Antes de instalar otra versión: deja de escuchar las puertas, para no irse a mitad de una llamada de la app CAN. */
+    void rest() { if (on) link.close(); }
+    /** Y si al final no se instaló, vuelve. */
+    void wake() { if (on && link.resting && !link.hold.held()) link.open(); }
+    /** El inicio dejó de verse: otra app, o la pantalla que se apaga. */
+    void away() { if (on) link.hold(Hold.AWAY, "salió del inicio"); }
+
+    private final BroadcastReceiver power = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        try {
+            String a = i.getAction(), k = Hold.BOOTCHECK.equals(a) ? i.getStringExtra(Hold.CLASS) : null;
+            if (k != null) android.util.Log.i("StradaMtc", a + " " + k);
+            if (on && Hold.off(a, k)) link.hold(Hold.POWER, k == null ? a : k);
+        } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
+    } };
+
     @Override public void onReceive(Context c, Intent i) {
         try {
+            link.others++;
             if (on && car.frame(i.getByteArrayExtra("syncdata"))) listener.onCarData();
         } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
     }

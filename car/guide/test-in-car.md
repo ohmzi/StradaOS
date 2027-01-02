@@ -31,8 +31,10 @@ For a car with Honda data, the only one mapped so far.
 - [ ] **Answer "Replace the volume popup?"** with Open Accessibility, then turn on "StradaOS volume". It asks once. Later it is in Settings, Your vehicle, StradaOS volume.
   - If Android says "Restricted setting": Settings, Your vehicle, App info, three dots, Allow restricted settings. Then try again.
 - [ ] **Turn the volume knob, then use the wheel buttons. Then mute.** Do it on the home screen and with another app open.
-  - See: the StradaOS volume only, the same dash as the climate pop-up, with sound waves. The first time, the factory one may flash while StradaOS learns where it is.
+  - See: the StradaOS volume only, the same dash as the climate pop-up, with violet sound waves. The first time, the factory one may flash while StradaOS learns where it is.
   - Write down: any edge of the factory popup still showing, and if mute says "Muted". A photo helps.
+- [ ] **Move the volume with the heat on, then with A/C, then with climate off.** Try fan 1 and fan 7.
+  - See: orange air, blue air, no air. The small fan turns slow, fast, or stands still.
 - [ ] **Turn the volume to the top and keep turning.** StradaOS shows itself only when the level changes.
   - Write down: if the factory popup shows there.
 - [ ] **Turn the car off and on, then move the volume.**

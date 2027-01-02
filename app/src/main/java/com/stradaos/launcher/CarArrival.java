@@ -10,13 +10,12 @@ import android.widget.FrameLayout;
  * La llegada del carro, al cambiarlo en Ajustes y volver al inicio. El sedán entra de noche a un estacionamiento, da dos
  * donas y de la última cae en su sitio; la SUV sube y baja una loma de piedra en el desierto y se estaciona. Mientras se
  * detiene, el lugar se deshace sobre el mapa y el carro queda siendo el del inicio. Unos 10 segundos, con su sonido.
- * Tocarla, Atrás o empezar a andar la salta. La dibuja {@link CarStage}.
+ * Tocarla, Atrás o empezar a andar la salta. La muestra {@link CarFilm}.
  */
 final class CarArrival extends FrameLayout implements Floating.Greeting {
     interface Host {
         /** ¿El inicio tiene el carro a la izquierda? Si no, el carro se va con el lugar. */
         boolean carHome();
-        boolean lights();
         boolean moving();
         /** Cuánto se ve el carro del inicio: 0 mientras este no ha llegado. */
         void homeCar(float v);
@@ -30,17 +29,16 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         void end();
     }
 
-    private static final long DARK = 260, LOAD_MAX = 7000, SOUND_MAX = 1500, OUT = 350;
+    private static final long DARK = 260, LOAD_MAX = 15000, SOUND_MAX = 1500, OUT = 350;
     private final Host host;
     private final float[] color;
     private final View dark;
     private final long made = SystemClock.uptimeMillis();
-    private CarStage.Kit kit;
-    private CarStage stage;
+    private CarFilm.Reel reel;
+    private CarFilm stage;
     private long ready, darkAt, startAt, leftAt;
-    private float fadeAt;                                            // desde cuándo se deshace el lugar, en segundos
     private boolean ended, sounding;
-    /** Solo pruebas: quieta en ese instante (ms), y paciente: no se salta aunque esta pantalla no alcance a moverla. */
+    /** Solo pruebas: quieta en ese instante (ms), y paciente: espera al decodificador del emulador. */
     long freeze = -1;
     boolean patient;
 
@@ -52,16 +50,15 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         addView(dark, new LayoutParams(-1, -1));
     }
 
-    /** Llegó lo que se lee de assets; null: no se pudo, y se queda el inicio. */
-    void with(CarStage.Kit k) {
-        if (kit != null || ended) return;
-        if (k == null) { skip(); return; }
-        kit = k;
-        while (fadeAt < k.seconds() && k.fade(fadeAt) > 59.5f) fadeAt += 0.05f;
-        stage = new CarStage(getContext(), k, color, new CarStage.Listener() { public void onReady(boolean slow) {
-            if (slow && !patient) { android.util.Log.i("StradaLlegada", "esta pantalla no alcanza a moverla"); skip(); } else ready = SystemClock.uptimeMillis();
+    /** La película del carro elegido; null: no se pudo, y se queda el inicio. */
+    void with(CarFilm.Reel r) {
+        if (reel != null || ended) return;
+        if (r == null) { skip(); return; }
+        reel = r;
+        stage = new CarFilm(getContext(), r, color, new CarFilm.Listener() { public void onReady(boolean failed) {
+            if (failed) { android.util.Log.i("StradaLlegada", "esta pantalla no puede con la película"); skip(); } else ready = SystemClock.uptimeMillis();
         }});
-        stage.still = freeze >= 0;
+        stage.patient = patient;
         addView(stage, new LayoutParams(-1, -1));
     }
 
@@ -87,19 +84,19 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
     /** Un momento de la escena; true cuando terminó. */
     private boolean play(float t) {
         boolean home = host.carHome();
-        float end = home ? kit.seconds() : fadeAt + 1.8f, out = home ? CarWelcome.ramp(t, end - OUT / 1000f, end) : CarWelcome.ramp(t, fadeAt + 0.6f, end);
+        float fadeAt = reel.fadeAt, end = home ? reel.seconds : fadeAt + 1.8f, out = home ? CarWelcome.ramp(t, end - OUT / 1000f, end) : CarWelcome.ramp(t, fadeAt + 0.6f, end);
         if (t > 1 && dark.getVisibility() == VISIBLE) dark.setVisibility(GONE);      // el lugar ya la tapa
         host.homeDrawn(t > fadeAt - 1);                              // un poco antes de verse, para que el mapa ya esté
         host.homeCar(home ? out : 1);
         stage.setAlpha(1 - out);
-        stage.show(Math.min(t, kit.seconds()), host.lights() ? 1 : 0, !Main.LIGHT);
+        stage.show(Math.min(t, reel.seconds));
         return t >= end && freeze < 0;
     }
 
     private void finish() {
         if (ended) return;
         ended = true;
-        if (stage != null) android.util.Log.i("StradaLlegada", "terminó, " + Math.round(stage.pace()) + " ms por cuadro");
+        if (stage != null) android.util.Log.i("StradaLlegada", "terminó, " + stage.report());
         post(new Runnable() { public void run() { host.end(); } });
     }
 
@@ -116,7 +113,7 @@ final class CarArrival extends FrameLayout implements Floating.Greeting {
         if (ended) return 0;
         long now = SystemClock.uptimeMillis();
         if (leftAt != 0) return Math.max(0, leftAt + OUT - now);
-        return Math.max(0, (startAt == 0 ? now + 1000 : startAt) + (kit == null ? 10000 : Math.round(kit.seconds() * 1000)) - now);
+        return Math.max(0, (startAt == 0 ? now + 1000 : startAt) + (reel == null ? 10000 : Math.round(reel.seconds * 1000)) - now);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

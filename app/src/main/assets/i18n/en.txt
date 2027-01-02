@@ -2784,6 +2784,8 @@ Puerta del copiloto abierta	Passenger door open
 Puerta trasera izquierda abierta	Rear left door open
 Puerta trasera derecha abierta	Rear right door open
 Puertas abiertas	Doors open
+Sin datos de puertas	No door data
+La pantalla dejó de mandar los datos de las puertas. Con el carro parado, reiníciala para que vuelvan	The stereo stopped sending door data. Restart it when parked to get it back
 Carro en 3D al abrir una puerta	3D car when a door opens
 Gira hacia el lado de la puerta y la abre	It turns to that door's side and opens it
 Color del carro en 3D	3D car color
@@ -2986,3 +2988,8 @@ Desarrollador: {}	Developer: {}
 Compara la tuya con la última de GitHub	Compares yours with the latest on GitHub
 Buscar ahora	Check now
 Sonido de llegada de la SUV	SUV arrival sound
+No hay internet. Revisa el Wi-Fi o el teléfono que lo comparte	No internet. Check the Wi-Fi or the phone sharing it
+El internet está muy lento. Intenta de nuevo	The internet is very slow. Try again
+No se pudo conectar. Revisa el internet e intenta de nuevo	Could not connect. Check the internet and try again
+El servicio de rutas no está respondiendo bien. Intenta en un momento	The route service is having trouble. Try again in a moment
+El buscador no está respondiendo bien. Intenta en un momento	The search service is having trouble. Try again in a moment

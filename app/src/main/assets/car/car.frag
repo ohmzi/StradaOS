@@ -1,5 +1,12 @@
 precision highp float;
 // WHEEL_F, SPLIT, HIGH and the other names in capitals are this car's measures: they come from its fit.json and go in front of this file
+// Made in four shares, so that each dot pays only for what may be there (see split.py). With none of these names it does everything:
+//   PLAIN  skin that lies in one drawing, with no edge and no lamp: nothing is cut out, and what is behind it can be skipped
+//   CUT    the edges of the skin, and the inside of a panel
+//   REST   wheels, cabin, mirrors, shadow, light on the ground, glow
+#if defined(PLAIN) || defined(CUT) || defined(REST)
+#define NOLAMPS
+#endif
 #ifndef REFLECT
 #define REFLECT 1.0
 #endif
@@ -59,7 +66,7 @@ vec3 cut(vec2 q, vec3 N, vec3 V, vec3 T, vec3 B, float lean, float e) {
 void across(vec3 N, float way, out vec3 T, out vec3 B) { B = normalize(vec3(0.0, 0.0, 1.0) - N * N.z); T = cross(B, N) * way * (vP.y > 0.0 ? 1.0 : -1.0); }
 vec2 sink(vec3 N, vec3 V, vec3 T, vec3 B) { return clamp(vec2(dot(V, T), dot(V, B)) / max(0.40, dot(V, N)), -1.2, 1.2); }     // where a thing below the glass appears
 
-#ifdef LAYERS
+#if defined(LAYERS) && !defined(NOLAMPS)
 // The sedan's. HEAD_*, TAIL_*: their lines, from shape.py
 vec3 tailLamp(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
   float d = 9.0, s = 1.0; TAIL_EDGE(p, d, s); d = s * sqrt(d); float in_ = cov(d, px), on = max(uLight * 0.85, uBrake), spill = clamp(1.0 - d / 0.055, 0.0, 1.0);
@@ -150,7 +157,7 @@ vec3 headLamp(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
   return mix(c, o, in_);
 }
 #endif
-#ifdef SUV
+#if defined(SUV) && !defined(NOLAMPS)
 // The SUV's. HL_*, TL_*: their lines, from suv.py. The lamps are boxes with things standing at several depths behind the glass
 float shut(float d, float s) { return s * sqrt(d); }
 vec3 headSuv(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
@@ -210,7 +217,11 @@ vec3 tailSuv(vec3 c, vec2 p, vec3 N, vec3 V, float turn, float px) {
   o += sky(reflect(-V, N)) * (0.045 + 0.50 * f) * uDim; return mix(c, o, in_);
 }
 #endif
+#ifdef PLAIN
+uniform vec4 uDrawn;                                                          // which drawing this piece takes: side, top, ahead, back
+#endif
 void main() {
+#if !defined(PLAIN) && !defined(CUT)
   if (uKind > 7.5) { float d = length(vP.yz); vec3 g = uGlow * (0.55 * exp(-d * d * 14.0) + 0.45 * pow(max(0.0, 1.0 - d), 2.5)); gl_FragColor = vec4(g, 0.75 * max(g.r, g.b)) * uAlpha; return; }       // glow of a lamp
   if (uKind > 6.5) {                                                            // pools of light: white ahead, red behind
     float y = abs(vW.y), f0 = vW.x - POOL.x, r0 = POOL.y - vW.x; vec3 a = vec3(0.0);
@@ -219,9 +230,14 @@ void main() {
     a *= mix(0.35, 1.0, uNight); gl_FragColor = vec4(a, 0.9 * max(a.r, a.b)) * uAlpha; return;
   }
   if (uKind > 5.5) { vec2 q = vP.xy / vec2(2.95, 1.42); float d = dot(q, q); gl_FragColor = vec4(uGlow * 0.0, 1.0) * (SHADOW * pow(max(0.0, 1.0 - d), 1.4)) * uAlpha; return; }
+#endif
   vec3 N = normalize(vN), V = normalize(uEye - vW); bool back = gl_FrontFacing != (uFlip > 0.0); if (back) N = -N;
   vec3 lampAt = vec3(0.0); float lampPx = 0.004, ay = abs(vP.y), plastic = 0.0; vec4 paint = vec4(0.0), trim = vec4(0.0); float top = 0.0; vec3 relief = vec3(0.5, 0.5, 1.0), flat_ = N;
+#ifndef REST
   if (uKind < 2.5) {
+#ifdef PLAIN
+    vec4 k = uDrawn; top = k.y;
+#else
     top = step(0.70, vS);
 #ifdef LAYERS
     { float a = atan(ay, max(0.05, vP.x-1.3)) * 1.15; if (vP.x > 1.72 && a < 1.25) top = step(BROW_Z(a) + 0.0035, vP.z); }      // a clean edge where the drawing from above meets the one from the front
@@ -231,11 +247,14 @@ void main() {
 #endif
     float fr = mix(step(SPLIT.x, vP.x), step(SPLIT.y, vP.x), top), re = mix(step(vP.x, SPLIT.z), step(vP.x, SPLIT.w), top);
     vec4 k = vec4((1.0-top)*(1.0-fr)*(1.0-re), top*(1.0-fr)*(1.0-re), fr, re);
+#endif
     vec2 a = vec2((vP.x+2.56)*400.0, 620.0-vP.z*HIGH.x), b = vec2((vP.x+2.56)*400.0, 650.0+ay*400.0);
     vec2 c = vec2(10.0+atan(ay, max(0.05, vP.x-1.3))*700.0, 1700.0-vP.z*HIGH.y), d = vec2(1034.0+atan(ay, max(0.05, -1.3-vP.x))*700.0, 1700.0-vP.z*HIGH.z);
     paint = pick(a, b, c, d, k, uPaint); trim = pick(a, b, c, d, k, uTrim);
     float r = min(length(vP.xz - WHEEL_F), length(vP.xz - WHEEL_R));
+#ifndef PLAIN
     if (ay > 0.55 && r < ARCH.x && vP.z < ARCH.y) discard;
+#endif
 #ifdef LAYERS
     { bool ahead = vP.x > 0.0; vec2 l = vec2((ahead ? c.x - 10.0 : d.x - 1034.0) / 700.0 * 1.15, vP.z); lampPx = footprint(l);                       // measured everywhere: a slope needs its neighbours too
       lampAt = vec3(l, ahead ? (vP.x > SPLIT.x ? HEAD_BOX(l.x, l.y) : 0.0) : (vP.x < SPLIT.z ? TAIL_BOX(l.x, l.y) : 0.0)); if (!ahead) lampAt.x = -l.x; }
@@ -250,6 +269,7 @@ void main() {
 #ifdef SUV
     plastic = max(smoothstep(0.515, 0.500, r), smoothstep(0.50, 0.46, vP.z) * (1.0 - k.z * smoothstep(0.350, 0.362, vP.z) * step(ay, 0.74)));       // bare black plastic: sills, arches, lower bumpers
 #endif
+#ifndef PLAIN
     float side = k.x, id = 0.0;                                                  // which moving panel this point belongs to
     if (side > 0.5) id = trim.g > 0.5 ? (vP.y > 0.0 ? 1.0 : 2.0) : trim.b > 0.5 ? (vP.y > 0.0 ? 3.0 : 4.0) : 0.0;
     else if (k.y > 0.5 && trim.g > 0.5) id = 5.0; else if (k.y + k.w > 0.5 && trim.b > 0.5) id = 6.0;
@@ -258,7 +278,9 @@ void main() {
       float o = id < 0.5 ? 0.0 : id < 1.5 ? uDoors.x : id < 2.5 ? uDoors.y : id < 3.5 ? uDoors.z : id < 4.5 ? uDoors.w : id < 5.5 ? uLids.x : uLids.y;
       if (o > 0.002) discard;
     }
+#endif
   }
+#endif
   vec3 R = reflect(-V, N); float f = pow(1.0 - max(0.0, dot(N, V)), 4.0), up = N.z * 0.5 + 0.5;
   vec3 L = normalize(vec3(0.35, 0.25, 0.9)); float dif = max(0.0, dot(N, L)); vec3 c; float al = 1.0;
 #ifdef WORLD
@@ -269,6 +291,7 @@ void main() {
     if (uPart > 4.5) {                                                           // under the hood lid and the trunk lid: pressed ribs
       vec2 q = uPart < 5.5 ? HOOD_Q : TRUNK_Q; float ed = max(abs(q.x), q.y);
       float rib = min(min(abs(ed - 0.86) * 0.5, abs(q.y - 0.30 - 0.32 * q.x) * 0.5), 1.0); c *= mix(1.45, 0.72, smoothstep(0.03, 0.07, rib)); } }
+#if !defined(PLAIN) && !defined(CUT)
   else if (uKind > 2.5 && uKind < 3.5) {
     float r = length(vP.xz); vec3 sk = sky(R);
     if (vS < 0.15) { c = vec3(0.030) + 0.045 * dif + 0.05 * f; c *= 1.0 - 0.45 * smoothstep(0.0035, 0.0, abs(r - 0.306)) ; if (abs(vP.y) < 0.095) c *= 0.75 + 0.25 * step(0.25, fract(vP.y * 26.0));
@@ -295,12 +318,17 @@ void main() {
     else if (vS > 0.65) c = vec3(1.0,0.40,0.03) * li + k * 0.08;
     else if (vS > 0.55) c = vec3(0.42,0.435,0.455) * li + k * 0.38;
     else if (vS > 0.3) c = vec3(0.014,0.015,0.018) * (0.6 + dif) + k * 0.035;
-  } else {
-    float ao = mix(0.42, 1.0, smoothstep(0.14, 0.66, vP.z)); if (uKind > 4.5) {                                                           // mirrors: painted cap, black below, a light strip and the glass
+  }
+#endif
+  else {
+    float ao = mix(0.42, 1.0, smoothstep(0.14, 0.66, vP.z));
+#if !defined(PLAIN) && !defined(CUT)
+    if (uKind > 4.5) {                                                           // mirrors: painted cap, black below, a light strip and the glass
       float my = ay - MIRROR.x, mz = vP.z - MIRROR.y, cut = 0.985 + 0.02 * (my - 0.90), tn = vP.y > 0.0 ? uTurn.x : uTurn.y; vec3 bl = vec3(0.022,0.024,0.028) + sky(R) * (0.06 + 0.40 * f), mb;
       if (N.x < -0.80 && my > 0.925) { gl_FragColor = vec4(stage(mix(vec3(0.10,0.13,0.17), vec3(0.46,0.53,0.62), smoothstep(0.95, 1.07, mz)) + 0.20 * sky(R), N, V), 1.0) * uAlpha; return; }
       if (mz < cut) { gl_FragColor = vec4(stage(bl, N, V), 1.0) * uAlpha; return; }
       if (mz < cut + 0.0075 && my > 0.95) { gl_FragColor = vec4(mix(vec3(0.20,0.18,0.16) * uDim, vec3(1.40,0.66,0.09), tn), 1.0) * uAlpha; return; } }     // mirrors: black below
+#endif
     float face = max(0.0, dot(N, V)), flop = pow(face, 2.2);                     // metallic: bright where it faces you, deep at the edges
     float fl = fract(sin(dot(floor(vP * 260.0), vec3(12.99, 78.23, 37.72))) * 43758.55);
     vec3 pearl = mix(uCol * vec3(0.86,0.90,1.02), uCol, flop) * (0.30 + 0.62 * flop) + uCol * (0.34 * dif + 0.26 * up * up);
@@ -316,6 +344,7 @@ void main() {
     float hole = uKind < 1.5 ? mix(0.30, 1.0, smoothstep(0.15, 0.95, vO)) * relief.b : 1.0;       // less light in the hollows
     if (uKind < 1.5) { c = (pearl * 0.80 + uCol * 0.10 * (fl - 0.5) * flop) * ao * hole + (room * 0.24 + room * room * 0.10 + 0.72 * f * room) * mix(0.5, 1.0, ao) * mix(0.35, 1.0, hole); }      // clear coat
 #endif
+#ifndef REST
     if (uKind < 1.5) {
       vec3 g = mix(vec3(0.020,0.024,0.031), vec3(0.060,0.070,0.085), smoothstep(GLASS.x, GLASS.y, vP.z)) + room * (0.13 + 0.70 * f); c = mix(c, g, paint.r);
       c = mix(c, vec3(0.022,0.025,0.030) + room * 0.05, paint.g * (1.0 - paint.r * 0.6));
@@ -332,21 +361,22 @@ void main() {
       if (vP.x < 0.0)
 #endif
       if (vP.x > 0.0) c = mix(c, mix(mix(vec3(0.46,0.49,0.54) * uDim, vec3(1.30), uLight), mix(vec3(0.50,0.22,0.04) * uDim, vec3(1.35,0.62,0.08), vP.y > 0.0 ? uTurn.x : uTurn.y), trim.r), paint.b); else c = mix(c, mix(vec3(0.42,0.035,0.045) * uDim, vec3(1.0,0.10,0.12), max(uLight * 0.75, uBrake) * REFLECT), paint.b);
-#ifdef SUV
+#if defined(SUV) && !defined(NOLAMPS)
       if (paint.b > 0.01 && vP.x > 1.5) {                                        // the fog lamp: a clear glass over a cut mirror, with a bulb cap in the middle
         vec2 q = vec2((ay - FOG.x) / 0.74, vP.z - FOG.y) / FOG.z; float l = length(q); vec3 T, B; across(N, 1.0, T, B); vec2 cell = fract(q * vec2(2.2, 2.8) + 0.5) * 2.0 - 1.0;
         vec3 m = vec3(0.10,0.105,0.115) + 0.55 * cut(cell, N, V, T, B, 0.9, 0.12) + 0.35 * sky(reflect(-V, normalize(N - 0.9 * (q.x * T + q.y * B)))) * smoothstep(0.25, 0.9, l);
         m = mix(m, vec3(0.16,0.165,0.18) + 0.5 * sky(reflect(-V, normalize(N + 1.6 * (q.x * T + q.y * B)))), smoothstep(0.34, 0.28, l)) * mix(1.0, 0.45, smoothstep(0.86, 1.0, l)) + room * 0.10;
         c = mix(c, mix(m * uDim, vec3(1.35,1.34,1.28) * (0.80 + 0.25 * exp(-l * l * 2.0)), uLight), paint.b); }
 #endif
-#ifdef LAYERS
+#if defined(LAYERS) && !defined(NOLAMPS)
       if (lampAt.z > 0.5) c = lampAt.x > 0.0 ? headLamp(c, lampAt.xy, N, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx) : tailLamp(c, vec2(-lampAt.x, lampAt.y), N, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx);
 #endif
-#ifdef SUV
+#if defined(SUV) && !defined(NOLAMPS)
       if (lampAt.z > 0.5) c = vP.x > 0.0 ? headSuv(c, lampAt.xy, flat_, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx) : tailSuv(c, lampAt.xy, flat_, V, vP.y > 0.0 ? uTurn.x : uTurn.y, lampPx);
 #endif
       if (TAIL_TURN) c = mix(c, vec3(1.30,0.58,0.07), smoothstep(0.15, 0.40, trim.r) * (vP.y > 0.0 ? uTurn.x : uTurn.y));
     }
+#endif
   }
   c = pow(max(c, 0.0), vec3(0.92));
 #ifdef WORLD

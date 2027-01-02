@@ -205,31 +205,22 @@ public class Nav {
             public void run() {
                 if (app != null) Net.init(app);
                 List<Place> out = null;
-                String err = null;
+                int fail = NetFail.NONE;
                 boolean tryOfflineFirst = !hasNetwork(app) || LiveMapView.isOffline();
                 if (tryOfflineFirst) {
                     out = searchOfflineMap(q, null, biasLat, biasLon, mph, 10);
                 }
                 if (out == null || out.isEmpty()) {
-                    try {
-                        out = searchPhoton(app, q, biasLat, biasLon);
-                    } catch (Throwable e) {
-                        err = shortErr(e);
-                    }
-                    if (out == null || out.isEmpty()) {
-                        try {
-                            List<Place> nom = searchNominatim(app, q);
-                            if (nom != null && !nom.isEmpty()) { out = nom; err = null; }
-                            else if (out == null) out = nom;
-                        } catch (Throwable e) {
-                            if (err == null) err = shortErr(e);
-                        }
-                    }
+                    List<Place> web = new ArrayList<Place>();
+                    fail = searchWeb(app, q, biasLat, biasLon, web);
+                    out = web;
                 }
-                if ((out == null || out.isEmpty()) && !tryOfflineFirst) {
+                if (out.isEmpty() && !tryOfflineFirst) {
                     List<Place> off = searchOfflineMap(q, null, biasLat, biasLon, mph, 10);
-                    if (off != null && !off.isEmpty()) { out = off; err = null; }
+                    if (off != null && !off.isEmpty()) out = off;
                 }
+                if (out.isEmpty() && fail != NetFail.NONE) out = null;
+                final String err = I18n.t(NetFail.search(fail));
                 final List<Place> fout = out;
                 final String ferr = fout == null ? err : null;
                 UI.post(new Runnable() {
@@ -237,6 +228,25 @@ public class Nav {
                 });
             }
         }).start();
+    }
+
+    /** Photon y, si no da nada, Nominatim; con un corte breve se insiste. Deja lo encontrado en out y dice qué falló (NONE si contestaron). */
+    private static int searchWeb(final Context app, final String q, final double lat, final double lon, final List<Place> out) {
+        return NetFail.insist(new NetFail.Try() { public int run() {
+            if (!hasNetwork(app)) return NetFail.NO_NET;
+            int a = NetFail.NONE, b = NetFail.NONE;
+            try { out.addAll(searchPhoton(app, q, lat, lon)); } catch (Throwable e) { a = failed("buscar, Photon", e); }
+            if (!out.isEmpty()) return NetFail.NONE;
+            try { out.addAll(searchNominatim(app, q)); } catch (Throwable e) { b = failed("buscar, Nominatim", e); }
+            // si uno contestó que no hay nada, es eso: no un problema de internet
+            return !out.isEmpty() || a == NetFail.NONE || b == NetFail.NONE ? NetFail.NONE : NetFail.known(a, b);
+        }});
+    }
+
+    /** El error entero va al registro; a la pantalla solo llega su clase. */
+    private static int failed(String what, Throwable e) {
+        android.util.Log.w("StradaNav", what + ": " + e + (e.getCause() != null ? " / " + e.getCause() : ""));
+        return NetFail.kind(e);
     }
 
     /**
@@ -250,23 +260,20 @@ public class Nav {
         new Thread(new Runnable() { public void run() {
             final List<Place> local = searchOfflineMap(q, null, lat, lon, mph, 8);
             final boolean some = local != null && !local.isEmpty(), net = hasNetwork(app) && !LiveMapView.isOffline();
-            if (some || !net) UI.post(new Runnable() { public void run() { cb.onResult(local == null ? new ArrayList<Place>() : local, null); } });
-            if (!net) return;
+            if (some) UI.post(new Runnable() { public void run() { cb.onResult(local, null); } });
+            if (some && !net) return;
             Net.init(app);
-            List<Place> web = null;
-            String err = null;
-            try { web = searchPhoton(app, q, lat, lon); } catch (Throwable e) { err = shortErr(e); }
-            if (web == null || web.isEmpty()) try { web = searchNominatim(app, q); } catch (Throwable e) { if (err == null) err = shortErr(e); }
-            if (some && (web == null || web.isEmpty())) return;             // ya está lo local
+            List<Place> web = new ArrayList<Place>();
+            final int fail = searchWeb(app, q, lat, lon, web);
+            if (some && web.isEmpty()) return;             // ya está lo local
             final List<Place> all = new ArrayList<Place>();
             if (some) all.addAll(local);
-            if (web != null) for (Place w : web) {
+            for (Place w : web) {
                 boolean same = false;
                 for (Place l : all) same |= OfflineMap.distM(l.lat, l.lon, w.lat, w.lon) < 60;
                 if (!same) all.add(w);
             }
-            if (err != null && all.isEmpty()) android.util.Log.w("StradaNav", "buscar: " + err);
-            UI.post(new Runnable() { public void run() { cb.onResult(all, null); } });
+            UI.post(new Runnable() { public void run() { cb.onResult(all.isEmpty() && fail != NetFail.NONE ? null : all, I18n.t(NetFail.search(fail))); } });
         }}).start();
     }
 
@@ -277,10 +284,12 @@ public class Nav {
             Net.init(app);
             boolean net = hasNetwork(app) && !LiveMapView.isOffline();
             List<Place> out = null;
-            if (net) try { out = searchPhoton(app, q, lat, lon); } catch (Throwable ignored) { }
+            int fail = hasNetwork(app) ? NetFail.NONE : NetFail.NO_NET;
+            if (net) try { out = searchPhoton(app, q, lat, lon); } catch (Throwable e) { fail = failed("sugerir", e); }
             if (out == null || out.isEmpty()) out = searchOfflineMap(q, null, lat, lon, mph, 10, 2500L);
-            final List<Place> f = out == null ? new ArrayList<Place>() : out;
-            UI.post(new Runnable() { public void run() { cb.onResult(f, null); } });
+            final List<Place> f = out != null && !out.isEmpty() ? out : fail != NetFail.NONE ? null : new ArrayList<Place>();
+            final String err = I18n.t(NetFail.search(fail));
+            UI.post(new Runnable() { public void run() { cb.onResult(f, err); } });
         }}).start();
     }
 
@@ -386,7 +395,7 @@ public class Nav {
                                 + photonLang();
                         out = photonPlaces(new String(navGet(app, url, 8000), "UTF-8"));
                     } catch (Throwable e) {
-                        android.util.Log.w("StradaNav", "dirección del punto: " + shortErr(e));
+                        failed("dirección del punto", e);
                     }
                 }
                 final List<Place> fout = out;
@@ -807,13 +816,13 @@ public class Nav {
             public void run() {
                 if (app != null) Net.init(app);
                 SharedPreferences sp = app != null ? app.getSharedPreferences("launcher", 0) : null;
-                boolean avoidTolls = sp != null && sp.getBoolean("nav_avoid_tolls", false);
-                boolean avoidHighways = sp != null && sp.getBoolean("nav_avoid_motorways", false);
+                final boolean avoidTolls = sp != null && sp.getBoolean("nav_avoid_tolls", false);
+                final boolean avoidHighways = sp != null && sp.getBoolean("nav_avoid_motorways", false);
                 boolean useTraffic = sp != null && sp.getBoolean("map_traffic", false);
                 boolean checkIncidents = sp != null && sp.getBoolean("nav_incidents", false);
                 boolean checkCameras = sp != null && sp.getBoolean("nav_speed_cams", false);
-                String ttKey = sp != null ? sp.getString("tomtom_key", "").trim() : "";
-                String customOsrm = sp != null ? normalizeOsrmBase(sp.getString("nav_route_url", "")) : null;
+                final String ttKey = sp != null ? sp.getString("tomtom_key", "").trim() : "";
+                final String customOsrm = sp != null ? normalizeOsrmBase(sp.getString("nav_route_url", "")) : null;
 
                 List<Route> routes = null;
                 String err = null;
@@ -826,15 +835,23 @@ public class Nav {
                         if (cached != null) { routes = new ArrayList<Route>(1); routes.add(cached); }
                     }
                 }
-                if ((routes == null || routes.isEmpty()) && hasNetwork(app)) {
-                    String[] errOut = new String[1];
-                    if (useTraffic && ttKey.length() > 0 && customOsrm == null) {
-                        routes = fetchTomTomList(app, ttKey, lat1, lon1, head, stopsCopy, wantAlternatives, avoidTolls, avoidHighways, errOut);
-                    }
-                    if (routes == null || routes.isEmpty()) {
-                        routes = fetchOsrmList(app, customOsrm, lat1, lon1, head, stopsCopy, wantAlternatives, avoidTolls, avoidHighways, errOut);
-                    }
-                    if (routes == null || routes.isEmpty()) err = errOut[0];
+                if (routes == null || routes.isEmpty()) {
+                    final boolean tomtom = useTraffic && ttKey.length() > 0 && customOsrm == null;
+                    final List<Route> got = new ArrayList<Route>();
+                    NetFail.Try ask = new NetFail.Try() { public int run() {
+                        if (!hasNetwork(app)) return NetFail.NO_NET;
+                        int[] fail = new int[1];
+                        List<Route> l = null;
+                        if (tomtom) l = fetchTomTomList(app, ttKey, lat1, lon1, head, stopsCopy, wantAlternatives, avoidTolls, avoidHighways, fail);
+                        if (l == null || l.isEmpty()) l = fetchOsrmList(app, customOsrm, lat1, lon1, head, stopsCopy, wantAlternatives, avoidTolls, avoidHighways, fail);
+                        if (l == null || l.isEmpty()) return fail[0] == NetFail.NONE ? NetFail.NO : fail[0];
+                        got.addAll(l);
+                        return NetFail.NONE;
+                    }};
+                    // con el mapa descargado no se insiste: la ruta aproximada sale ya
+                    int fail = LiveMapView.fileMap != null ? ask.run() : NetFail.insist(ask);
+                    routes = got;
+                    if (got.isEmpty()) err = I18n.t(NetFail.route(fail));
                 }
                 if ((routes == null || routes.isEmpty()) && !offlineMode) {
                     routes = routeFromOfflineList(lat1, lon1, stopsCopy, avoidTolls, avoidHighways);
@@ -857,9 +874,6 @@ public class Nav {
                 }
                 final List<Route> fr = routes != null && !routes.isEmpty() ? routes : null;
                 String fallbackErr = err != null ? err : I18n.t("No se encontró ruta");
-                if (fr == null && offlineMode && LiveMapView.fileMap == null) {
-                    fallbackErr = I18n.t("Para rutas largas o sin mapa local hace falta internet");
-                }
                 final String fe = fr == null ? fallbackErr : null;
                 UI.post(new Runnable() {
                     public void run() { cb.onRoutes(fr, fe); }
@@ -880,7 +894,7 @@ public class Nav {
     }
 
     private static List<Route> fetchTomTomList(Context c, String key, double lat1, double lon1, float head, List<Place> stops,
-                                               boolean wantAlternatives, boolean avoidTolls, boolean avoidHighways, String[] errOut) {
+                                               boolean wantAlternatives, boolean avoidTolls, boolean avoidHighways, int[] fail) {
         try {
             StringBuilder coords = new StringBuilder();
             coords.append(String.format(Locale.US, "%.6f,%.6f", lat1, lon1));
@@ -907,7 +921,7 @@ public class Nav {
             }
             return parseTomTomList(raw, stops);
         } catch (Throwable e) {
-            if (errOut != null) errOut[0] = shortErr(e);
+            failed("ruta TomTom", e);      // después se prueba OSRM: manda lo que diga él
             return null;
         }
     }
@@ -928,7 +942,7 @@ public class Nav {
     }
 
     private static List<Route> fetchOsrmList(Context c, String customOsrm, double lat1, double lon1, float head, List<Place> stops,
-                                             boolean wantAlternatives, boolean avoidTolls, boolean avoidHighways, String[] errOut) {
+                                             boolean wantAlternatives, boolean avoidTolls, boolean avoidHighways, int[] fail) {
         StringBuilder coords = new StringBuilder();
         coords.append(String.format(Locale.US, "%.6f,%.6f", lon1, lat1));
         for (Place st : stops) coords.append(String.format(Locale.US, ";%.6f,%.6f", st.lon, st.lat));
@@ -937,6 +951,7 @@ public class Nav {
         boolean tryHeading = !Float.isNaN(head);
 
         for (int attempt = 0; attempt < 4; attempt++) {
+            fail[0] = NetFail.NONE;      // un 400 por una opción que se quita no dice nada del siguiente intento
             StringBuilder tail = new StringBuilder(coords);
             tail.append("?overview=full&geometries=polyline&steps=true");
             if (tryHeading) {
@@ -960,17 +975,17 @@ public class Nav {
             boolean[] http400Out = new boolean[1];
             List<Route> res;
             if (customOsrm != null) {
-                res = fetchOsrm(c, new String[]{customOsrm}, tailStr, stops, errOut, sslOut, http400Out);
+                res = fetchOsrm(c, new String[]{customOsrm}, tailStr, stops, fail, sslOut, http400Out);
             } else {
                 res = fetchOsrm(c, new String[]{
                     "https://router.project-osrm.org/route/v1/driving/",
                     "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
-                }, tailStr, stops, errOut, sslOut, http400Out);
+                }, tailStr, stops, fail, sslOut, http400Out);
                 if ((res == null || res.isEmpty()) && sslOut[0] && !Canal.PLAY) {   // Play (Android 6+): nunca sin cifrar
                     res = fetchOsrm(c, new String[]{
                         "http://router.project-osrm.org/route/v1/driving/",
                         "http://routing.openstreetmap.de/routed-car/route/v1/driving/"
-                    }, tailStr, stops, errOut, null, http400Out);
+                    }, tailStr, stops, fail, null, http400Out);
                 }
             }
             if (res != null && !res.isEmpty()) return res;
@@ -984,7 +999,7 @@ public class Nav {
     }
 
     private static List<Route> fetchOsrm(Context c, String[] hosts, String tail, List<Place> stops,
-                                         String[] errOut, boolean[] sslOut, boolean[] http400Out) {
+                                         int[] fail, boolean[] sslOut, boolean[] http400Out) {
         for (String host : hosts) {
             try {
                 String raw = new String(navGet(c, host + tail, 12000), "UTF-8");
@@ -995,7 +1010,7 @@ public class Nav {
                 if (sslOut != null && isSsl(e)) sslOut[0] = true;
                 String em = String.valueOf(e.getMessage());
                 if (http400Out != null && (em.indexOf("400") >= 0 || em.indexOf("InvalidValue") >= 0)) http400Out[0] = true;
-                if (errOut != null) errOut[0] = shortErr(e);
+                fail[0] = NetFail.known(fail[0], NetFail.kind(e));
             }
         }
         return null;
@@ -1013,6 +1028,12 @@ public class Nav {
 
     /** Descarga HTTPS/HTTP solo para rutas y búsqueda de navegación; TLS ampliado es opcional (apagado por defecto). */
     static byte[] navGet(Context c, String url, int timeoutMs) throws Exception {
+        byte[] b = navGet0(c, url, timeoutMs);
+        LiveMapView.reached();
+        return b;
+    }
+
+    private static byte[] navGet0(Context c, String url, int timeoutMs) throws Exception {
         if (c != null && url != null && url.startsWith("https://")
                 && c.getSharedPreferences("launcher", 0).getBoolean("nav_tls_compat", false)) {
             SSLSocketFactory sf = navSocketFactory(c);
@@ -2624,14 +2645,6 @@ public class Nav {
             try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) { }
             tts = null;
         }
-    }
-
-    private static String shortErr(Throwable e) {
-        String m = String.valueOf(e.getMessage());
-        if (e instanceof java.net.UnknownHostException) return I18n.t("sin internet / DNS");
-        if (e instanceof java.net.SocketTimeoutException) return I18n.t("tiempo agotado");
-        if (m.startsWith("HTTP")) return m;
-        return e.getClass().getSimpleName();
     }
 
     // ───────────────────────── ícono vectorial de maniobra y carriles ─────────────────────────

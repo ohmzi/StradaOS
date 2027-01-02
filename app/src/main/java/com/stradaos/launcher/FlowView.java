@@ -202,6 +202,24 @@ final class FlowView extends View {
 
     void number(int i, String v, String u) { val[i] = v; unit[i] = u; }
 
+    private final String[] temp = new String[2], tempName = new String[2];
+    private final int[] tempLevel = new int[2];
+
+    /** Temperatura del motor (0 refrigerante, 1 aceite): null = no llega y no ocupa lugar; level: {@link Obd#OK}, WARN o CRIT. */
+    void temp(int i, String v, String name, int level) { temp[i] = v; tempName[i] = name; tempLevel[i] = level; }
+
+    /** Las que haya, una al lado de la otra desde x (o hacia la izquierda si al es RIGHT), cada una de ancho cw. */
+    private void temps(Canvas c, float x, float y, float cw, Paint.Align al) {
+        boolean right = al == Paint.Align.RIGHT;
+        for (int j = 0; j < 2; j++) {
+            int i = right ? 1 - j : j;
+            if (temp[i] == null) continue;
+            text(c, temp[i], x, y, 46, tempLevel[i] == Obd.CRIT ? 0xFFFF4838 : tempLevel[i] == Obd.WARN ? AMBER : INK, light, al, cw - 16);
+            text(c, tempName[i], x, y + 27, 19, SOFT, regular, al, cw - 16);
+            x += right ? -cw : cw;
+        }
+    }
+
     /** Nombre de la vista del computador de viaje que se está mostrando (se cambia tocando los números). */
     void group(String name, int i, int n) { groupName = name; groupAt = i; groupN = n; }
 
@@ -628,8 +646,10 @@ final class FlowView extends View {
     void turnSignal(int v) { if (v != turnSig) { turnSig = v; invalidate(); } }
 
     private void indicators(Canvas c) {
-        boolean beat = CarView.beat(SystemClock.uptimeMillis());
-        litL += ((beat && (turnSig & 1) != 0 ? 1 : 0) - litL) * 0.45f; litR += ((beat && (turnSig & 2) != 0 ? 1 : 0) - litR) * 0.45f;
+        long at = SystemClock.uptimeMillis(); boolean beat = CarView.beat(at);
+        float goalL = beat && (turnSig & 1) != 0 ? 1 : 0, goalR = beat && (turnSig & 2) != 0 ? 1 : 0;
+        litL += (goalL - litL) * 0.55f; litR += (goalR - litR) * 0.55f;
+        if (Math.abs(goalL - litL) < 0.06f) litL = goalL; if (Math.abs(goalR - litR) < 0.06f) litR = goalR;
         for (int d = -1; d <= 1; d += 2) {                          // hacia adelante = x; la izquierda queda en y negativa
             float a = d < 0 ? litL : litR;
             if (a < 0.02f) continue;
@@ -637,7 +657,9 @@ final class FlowView extends View {
             s.setStrokeCap(Paint.Cap.ROUND); s.setStrokeWidth(13); s.setColor(alpha(0xFFFFB43C, a));
             c.drawLine(905, 142 * d, 955, 118 * d, s); if (suv) c.drawLine(50, 134 * d, 82, 164 * d, s); else c.drawLine(22, 98 * d, 40, 126 * d, s);
         }
-        if (turnSig != 0 || litL > 0.02f || litR > 0.02f) postInvalidateDelayed(33);
+        // solo se repinta mientras la luz cambia; entre destello y destello, nada: la señal puede durar mucho junto al mapa
+        if (litL != goalL || litR != goalR) postInvalidateDelayed(33);
+        else if (turnSig != 0) postInvalidateDelayed(CarView.untilBeat(at));
     }
 
     private void body(Canvas c) {
@@ -919,6 +941,7 @@ final class FlowView extends View {
         text(c, detail, m, 106, 22, SOFT, regular, Paint.Align.LEFT, w * 0.5f);
         text(c, val[0], m - 6, 388, 168, INK, light, Paint.Align.LEFT, col);
         text(c, unit[0], m, 432, 28, SOFT, regular, Paint.Align.LEFT, col);
+        temps(c, m, 506, Math.max(130, col / 2), Paint.Align.LEFT);
         text(c, groupName, w - m, 158, 21, INK, medium, Paint.Align.RIGHT, col);
         dots(c, w - m - 4, 180, -1);
         for (int i = 2; i < 4; i++) {
@@ -943,6 +966,7 @@ final class FlowView extends View {
         text(c, unit[0], m, y + 148, 26, SOFT, regular, Paint.Align.LEFT, w * 0.5f);
         text(c, groupName, w - m, y + 60, 24, INK, medium, Paint.Align.RIGHT, w * 0.45f);
         dots(c, w - m - 4, y + 86, -1);
+        temps(c, w - m, y - 8, w * 0.21f, Paint.Align.RIGHT);
         hit.set(0, y + 170, w, y + 290);
         for (int i = 1; i < 4; i++) {
             float x = m + (i - 1) * (w - 2 * m) / 3;

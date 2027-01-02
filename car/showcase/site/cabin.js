@@ -1,4 +1,4 @@
-// What the climate and the volume pop-ups share, as in ClimaView.java and Wheel.java: the colors, the cabin seen from the seats,
+// What the climate and the volume pop-ups share, as in ClimaFace.java and Wheel.java: the colors, the cabin seen from the seats,
 // and how a card comes in and leaves. Each layer of the cabin is drawn once.
 const CABIN=(()=>{
  const CW=1240,CH=430,CX=620,IN=320,OUT=240;
@@ -47,16 +47,21 @@ const CABIN=(()=>{
  const beat=(at,ms=420)=>{const q=(N.t-at)/ms;return q>=0&&q<1?Math.sin(Math.PI*Math.sqrt(q)):0};                                       // 0, 1, 0 just after a change
 
  // ---- the card: panel, dash, paint.air(g) between the dash and the wheel, paint.rest(g) on top
- const sheet=off(CW*Z,CH*Z);
- function card(g,{born,since,stay,hues,on,close},paint){if(since>=stay+OUT)return;if(!back)cabin();
-  const i=cl((N.t-born)/IN,0,1),x=i-1,ease=1+2.2*x**3+1.2*x*x,out=cl((since-stay)/OUT,0,1),all=Math.min(1,i*1.6)*(1-out);if(all<.01)return;
+ // One pop-up for the climate and the volume: when the other one moves while it is open, the cabin stays and what
+ // is on it fades to the new one. The numbers sit in the same place, so the old ones are almost gone when the new ones come
+ const[sheet,top,was,wasTop]=[0,0,0,0].map(()=>off(CW*Z,CH*Z)),SWAP=420,soft=q=>(q=cl(q,0,1))*q*(3-2*q);let who='',seenAt=-1e9,swapAt=-1e9,joined=null;
+ function card(g,{name,born,since,stay,hues,on,glow=on,close},paint){if(since>=stay+OUT)return;if(!back)cabin();
+  if(name!==who){if(N.t>=seenAt&&N.t-seenAt<150){for(const[a,b]of[[was,sheet],[wasTop,top]]){const w=a.getContext('2d');w.clearRect(0,0,a.width,a.height);w.drawImage(b,0,0)}swapAt=N.t;joined=born}who=name}
+  seenAt=N.t;const q=(N.t-swapAt)/SWAP,i=joined===born?1:cl((N.t-born)/IN,0,1),x=i-1,ease=1+2.2*x**3+1.2*x*x,out=cl((since-stay)/OUT,0,1),all=Math.min(1,i*1.6)*(1-out);if(all<.01)return;
   const s=sheet.getContext('2d');s.setTransform(Z,0,0,Z,0,0);s.clearRect(0,0,CW,CH);s.lineCap=s.lineJoin='round';s.globalAlpha=1;
   s.save();const p=box(1,1,CW-2,CH-2,40);s.clip(p);fill(s,p,lg(s,0,0,0,CH,'#1b1f26','#13161b','#0f1114'));
-  hues.forEach((h,i)=>blob(s,i?840:400,210,330,210,h,.13*on));
+  hues.forEach((h,i)=>blob(s,i?840:400,210,330,210,h,.13*glow));
   s.globalAlpha=.6+.4*on;s.drawImage(back,0,0,CW,CH);s.globalAlpha=1;if(on>.02)paint.air(s);s.globalAlpha=.7+.3*on;s.drawImage(front,0,0,CW,CH);s.globalAlpha=1;
-  s.save();s.beginPath();s.rect(543,175,154,92);s.clip();hues.forEach((h,i)=>blob(s,i?674:566,262,92,74,h,.55*on));s.restore();                // the screen in the cabin reflects it
-  paint.rest(s);edge(s,p,'rgba(255,255,255,.15)',1.5);s.restore();
+  s.save();s.beginPath();s.rect(543,175,154,92);s.clip();hues.forEach((h,i)=>blob(s,i?674:566,262,92,74,h,.55*glow));s.restore();                // the screen in the cabin reflects it
+  edge(s,p,'rgba(255,255,255,.15)',1.5);s.restore();
+  const o=top.getContext('2d');o.setTransform(Z,0,0,Z,0,0);o.clearRect(0,0,CW,CH);o.lineCap=o.lineJoin='round';o.globalAlpha=1;o.save();o.clip(p);paint.rest(o);o.restore();
   const z=(.94+.06*ease-.03*out)*1220/CW,w=CW*z,h=CH*z,y=H/2-6+((1-ease)*46+out*14);
-  veil(g,W/2,y+14,w*.62,h*.85,.5*all,[0,0,0]);g.globalAlpha=all;g.drawImage(sheet,(W-w)/2,y-h/2,w,h);g.globalAlpha=1;if(all>.9)hit((W-w)/2,y-h/2,w,h,close)}
+  veil(g,W/2,y+14,w*.62,h*.85,.5*all,[0,0,0]);const put=(i,a)=>{if(a>.005){g.globalAlpha=all*a;g.drawImage(i,(W-w)/2,y-h/2,w,h)}};
+  if(q>=0&&q<1){put(was,1);put(sheet,soft(q));put(wasTop,soft(1-q/.62));put(top,soft((q-.38)/.62))}else{put(sheet,1);put(top,1)}g.globalAlpha=1;if(all>.9)hit((W-w)/2,y-h/2,w,h,close)}
  return{CW,CH,CX,IN,OUT,COLD,MILD,INK,SOFT,OFF,WHITE,GREEN:[53,224,143],tint,bow,path,curve,box,fill,edge,bar,scale,beat,card}
 })();

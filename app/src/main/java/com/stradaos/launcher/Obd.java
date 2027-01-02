@@ -248,6 +248,9 @@ public class Obd {
         TIMING, O2_1, O2_2, RUN_TIME, MIL_DIST, EGR, WARMUPS, CLEAR_DIST, BARO, CAT1, CAT2, ABS_LOAD, LAMBDA, THROTTLE_REL, THROTTLE_B, PEDAL_D, PEDAL_E,
         THROTTLE_CMD, MIL_TIME, CLEAR_TIME, O2_TRIM_1, O2_TRIM_2, HYBRID, ODO};
 
+    /** ¿Lo está entregando el auto ahora? Conectado y con una lectura de hace menos de un minuto. */
+    static boolean fresh(Sensor s) { return status == LIVE && s.has() && android.os.SystemClock.elapsedRealtime() - s.at < 60000; }
+
     /** Todos los demás datos estándar que el auto entrega (PID → bytes), leídos de a poco para no frenar las alertas. */
     static final java.util.TreeMap<Integer, byte[]> extra = new java.util.TreeMap<Integer, byte[]>();
     /** Respuesta del PID 01 (luz del motor y monitores de emisiones). */

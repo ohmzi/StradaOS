@@ -1,7 +1,7 @@
-"""Bakes the air of the climate animation (ClimaView.java) into loops the app only has to tint and play.
+"""Bakes the air of the climate animation (ClimaFace.java) into loops the app only has to tint and play.
     pip install skia-python numpy scipy pillow; python bake.py ../stradaos/app/src/main/assets/clima
 Each file is a sheet of 24 frames (6 x 4), only transparency: air<n>a = soft body, air<n>b = fine threads.
-0 windshield, 1 face, 2 feet. Passenger side; the driver's is its mirror. Same numbers as Jet in ClimaView.java.
+0 windshield, 1 face, 2 feet. Passenger side; the driver's is its mirror. Same numbers as Jet in ClimaFace.java.
 """
 import skia, numpy as np, math, sys, os
 from scipy.ndimage import gaussian_filter

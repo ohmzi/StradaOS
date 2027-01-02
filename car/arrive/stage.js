@@ -1,4 +1,4 @@
-// The arrival in a browser, drawn with the same files, shaders and steps as the app (CarStage.java). stage(canvas, {...}) gives draw(t, pose)
+// The arrival in a browser. film.js films it for the app. stage(canvas, {...}) gives draw(t, pose)
 const X = {
   mul(a, b) { const r = new Float32Array(16); for (let c = 0; c < 4; c++) for (let i = 0; i < 4; i++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+i]*b[c*4+k]; r[c*4+i] = s } return r },
   id() { return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]) },
@@ -84,7 +84,7 @@ async function stage(canvas, {scene, car, color = [.335,.345,.362], mark = '', l
     drawCar(vp, eye, B, p, false);
     if (p.fade > .01) { gl.depthMask(false); if (scene.after) scene.after({gl, use, part, glow, p, t, eye, f, B, fit}); use('puff'); part('smoke'); gl.depthMask(true) }
     gl.disable(gl.DEPTH_TEST); const v = use('veil'); v('uDark', Math.max(0, 1 - t/.45)); v('uEdge', (scene.edge || .55)*Math.min(1, Math.max(0, (p.fade - 6)/40))); flat();
-  }, {pose, END: (FR - 1)/60});
+  }, {pose, END: (FR - 1)/60, color});      // color: change its numbers to paint the car again
 }
 const SCENES = {
   lot: {dir: '/arrive/lot/', light: 'light.glsl', shaders: ['stage.vert', 'floor.frag', 'wall.frag', 'thing.frag', 'puff.frag', 'mark.frag'], mirror: true, floor: [.055, .048, .045], span: [0, Math.PI/3, 15*Math.PI/180, -Math.PI/180],

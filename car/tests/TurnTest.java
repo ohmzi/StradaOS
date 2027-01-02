@@ -16,6 +16,15 @@ public class TurnTest {
         is("about once a minute for an hour: " + n, n >= 55 && n <= 65);
     }
 
+    /** When it lets go of the doors because the stereo is about to close every app. */
+    static void hold() {
+        is("power off", Mtc.Hold.off("com.microntek.bootcheck", "poweroff")); is("other news", !Mtc.Hold.off("com.microntek.bootcheck", "poweron") && !Mtc.Hold.off("com.microntek.bootcheck", null));
+        is("screen off", Mtc.Hold.off("android.intent.action.SCREEN_OFF", null)); is("screen on", !Mtc.Hold.off("android.intent.action.SCREEN_ON", null));
+        Mtc.Hold d = new Mtc.Hold(); is("nothing held", !d.over(99999, true));
+        d.take(1000, Mtc.Hold.POWER); d.take(2000, Mtc.Hold.AWAY); is("the longer one wins", !d.over(6500, true) && d.over(11000, true)); is("not in the dark", !d.over(11000, false));
+        d.drop(); is("dropped", !d.held() && !d.over(99999, true));
+    }
+
     public static void main(String[] a) throws Exception {
         Mtc.Car c = new Mtc.Car();
         c.extra(MtcTest.h("24 02 41 02")); if (c.doors != 1 || c.lights != 0 || c.reverse) throw new AssertionError("driver door");
@@ -23,10 +32,11 @@ public class TurnTest {
         c.extra(MtcTest.h("24 02 01 03")); if (!c.reverse || c.doors != 0) throw new AssertionError("reverse");
         // the link went quiet: nothing may stay open on the screen, and the lights stay as they were
         Mtc.Car q = new Mtc.Car(); if (q.lost()) throw new AssertionError("nothing to lose"); q.extra(MtcTest.h("24 02 41 07")); q.extra(MtcTest.h("D1 02 00 04"));
-        if (!q.lost() || q.doors != 0 || q.reverse || q.high || q.lights != 1) throw new AssertionError("lost"); q.extra(MtcTest.h("24 02 41 06")); if (q.doors != 1) throw new AssertionError("back");
+        if (!q.lost() || q.doors != 0 || q.reverse || q.turn != 0 || q.lights != 1) throw new AssertionError("lost"); q.extra(MtcTest.h("24 02 41 06")); if (q.doors != 1) throw new AssertionError("back");
         silence();
+        hold();
         c.extra(MtcTest.h("29 02 C6 0E")); if (Math.abs(c.wheel - 378.2) > .1) throw new AssertionError("" + c.wheel); c.extra(MtcTest.h("29 02 C9 FD")); if (Math.abs(c.wheel + 56.7) > .1) throw new AssertionError("" + c.wheel);
-        c.extra(MtcTest.h("24 02 01 06")); if (c.lights != 1 || !Float.isNaN(c.wheel)) throw new AssertionError("lights"); c.extra(MtcTest.h("D1 02 00 04")); if (!c.high) throw new AssertionError("high");
+        c.extra(MtcTest.h("24 02 01 06")); if (c.lights != 1 || !Float.isNaN(c.wheel)) throw new AssertionError("lights"); c.extra(MtcTest.h("D1 02 00 04")); if (!"00 04".equals(c.rawD1) || c.lights != 1) throw new AssertionError("D1"); if (c.turn != 1) throw new AssertionError("left"); c.extra(MtcTest.h("D1 02 00 80")); if (c.turn != 2) throw new AssertionError("right"); c.extra(MtcTest.h("D1 02 00 00")); if (c.turn != 0) throw new AssertionError("off");
         for (int k = 0; k < 6; k++) { Random g = new Random(k); double[] up = unit(g), t = unit(g), rt = cross(t, up); Turn w = new Turn(); long now = 1000; double err = 0; int n = 0;
             for (int i = 0; i < 3000; i++) { now += 40; double sec = i * .04, mph = sec < 5 ? 0 : 18 + 14 * Math.sin(sec / 9), v = mph * .44704, deg = sec < 5 ? 0 : 12 * Math.sin(sec / 4), yaw = -v * Math.tan(Math.toRadians(deg)) / Turn.BASE;     // right is +, yaw to the left is +
                 w.accel(now, (float) (9.81 * up[0] + g.nextGaussian() * .4), (float) (9.81 * up[1] + g.nextGaussian() * .4), (float) (9.81 * up[2] + g.nextGaussian() * .4));

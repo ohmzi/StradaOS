@@ -11,6 +11,7 @@ import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.AnimationUtils;
 import android.widget.FrameLayout;
 
 /**
@@ -50,7 +51,7 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
     private float hold = HOLD;          // cuándo empieza a irse: espera a la voz
     private int winks;
     private boolean noCar, impacted, ended, quick;
-    private float u = 1;
+    private float u = 1, lit = -1;
     /** Solo pruebas: quieta en ese instante (ms). */
     long freeze = -1;
 
@@ -86,12 +87,12 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
 
     /** Avanza un cuadro; false cuando terminó. */
     private boolean frame() {
-        long now = SystemClock.uptimeMillis();
+        long now = AnimationUtils.currentAnimationTimeMillis();      // la hora del cuadro: avanza parejo
         if (clock < 0) {
             if (car.ready()) clock = 0;
             else if (now - made > LOAD_MAX) { noCar = true; clock = ON - 200; }      // sin 3D: solo el saludo
             else return true;
-        } else clock += Math.min(55, now - seen);
+        } else clock += Math.max(0, Math.min(34, now - seen));
         seen = now;
         if (now - made > WALL_MAX && freeze < 0) skip();
         float t = time();
@@ -121,7 +122,7 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
         float t = time();
         if (quick || ended) return;
         freeze = -1;
-        if (clock < 0) { clock = 0; seen = SystemClock.uptimeMillis(); }
+        if (clock < 0) { clock = 0; seen = AnimationUtils.currentAnimationTimeMillis(); }
         if (t >= hold) return;
         impacted = true; quick = true; hold = t;
         words.invalidate();
@@ -173,7 +174,8 @@ final class CarWelcome extends FrameLayout implements Floating.Greeting {
         @Override protected void onDraw(Canvas c) {
             boolean go = frame();
             float t = time();
-            back.invalidate();
+            float dawn = ramp(t, ON - 60, ON + 1100);
+            if (dawn != lit) { lit = dawn; back.invalidate(); }      // el fondo solo cambia mientras aclara
             c.save();
             c.scale(u, u);
             float room = Math.max(300, getWidth() / u * 0.30f), x = 110;
