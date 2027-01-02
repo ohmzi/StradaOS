@@ -33,6 +33,9 @@ Microntek / HCT units send the broadcast `com.microntek.VOLUME_CHANGED` with fou
 
 ## Battery level and car ahead
 
+- Coolant and oil temperature: OBD port, standard requests `0105` and `015C` (`A-40` °C). With a Bluetooth OBD adapter the power flow screen shows
+  the ones the car answers, and hides them a minute after the last reading or when the adapter disconnects. Checked in an emulator against a
+  simulated adapter, not in a car. Whether the 2020 Accord Hybrid answers `015C` is not known
 - Battery: OBD port, standard request `015B` (`A*100/255`), seen in public replies of 2020 Accord Hybrids
   ([OBDb](https://github.com/OBDb/Honda-Accord-Hybrid), CC BY-SA 4.0). Needs a Bluetooth OBD adapter. With it the drawn battery
   fills to the real level; without it no level is shown. Not compared with Honda's gauge yet

@@ -202,6 +202,24 @@ final class FlowView extends View {
 
     void number(int i, String v, String u) { val[i] = v; unit[i] = u; }
 
+    private final String[] temp = new String[2], tempName = new String[2];
+    private final int[] tempLevel = new int[2];
+
+    /** Temperatura del motor (0 refrigerante, 1 aceite): null = no llega y no ocupa lugar; level: {@link Obd#OK}, WARN o CRIT. */
+    void temp(int i, String v, String name, int level) { temp[i] = v; tempName[i] = name; tempLevel[i] = level; }
+
+    /** Las que haya, una al lado de la otra desde x (o hacia la izquierda si al es RIGHT), cada una de ancho cw. */
+    private void temps(Canvas c, float x, float y, float cw, Paint.Align al) {
+        boolean right = al == Paint.Align.RIGHT;
+        for (int j = 0; j < 2; j++) {
+            int i = right ? 1 - j : j;
+            if (temp[i] == null) continue;
+            text(c, temp[i], x, y, 46, tempLevel[i] == Obd.CRIT ? 0xFFFF4838 : tempLevel[i] == Obd.WARN ? AMBER : INK, light, al, cw - 16);
+            text(c, tempName[i], x, y + 27, 19, SOFT, regular, al, cw - 16);
+            x += right ? -cw : cw;
+        }
+    }
+
     /** Nombre de la vista del computador de viaje que se está mostrando (se cambia tocando los números). */
     void group(String name, int i, int n) { groupName = name; groupAt = i; groupN = n; }
 
@@ -919,6 +937,7 @@ final class FlowView extends View {
         text(c, detail, m, 106, 22, SOFT, regular, Paint.Align.LEFT, w * 0.5f);
         text(c, val[0], m - 6, 388, 168, INK, light, Paint.Align.LEFT, col);
         text(c, unit[0], m, 432, 28, SOFT, regular, Paint.Align.LEFT, col);
+        temps(c, m, 506, Math.max(130, col / 2), Paint.Align.LEFT);
         text(c, groupName, w - m, 158, 21, INK, medium, Paint.Align.RIGHT, col);
         dots(c, w - m - 4, 180, -1);
         for (int i = 2; i < 4; i++) {
@@ -943,6 +962,7 @@ final class FlowView extends View {
         text(c, unit[0], m, y + 148, 26, SOFT, regular, Paint.Align.LEFT, w * 0.5f);
         text(c, groupName, w - m, y + 60, 24, INK, medium, Paint.Align.RIGHT, w * 0.45f);
         dots(c, w - m - 4, y + 86, -1);
+        temps(c, w - m, y - 8, w * 0.21f, Paint.Align.RIGHT);
         hit.set(0, y + 170, w, y + 290);
         for (int i = 1; i < 4; i++) {
             float x = m + (i - 1) * (w - 2 * m) / 3;

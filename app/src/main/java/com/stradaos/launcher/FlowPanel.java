@@ -112,8 +112,16 @@ final class FlowPanel extends FrameLayout {
         String d = TripsPanel.dist(v.km), a = TripsPanel.avg(v);
         num(2, d.substring(0, d.lastIndexOf(' ')), Units.unit("km"));
         num(3, a.substring(0, a.lastIndexOf(' ')), Units.unit("L/100 km"));
+        temp(0, Obd.COOLANT, "Refrigerante");
+        temp(1, Obd.OILT, "Aceite");
         src.outside(view);
         view.set(s, t, I18n.t(Flow.detail(s, split)), kmh / 1.609344f, bar);
+    }
+
+    /** Temperaturas del motor: la caja CAN no las manda, solo un escáner OBD. Sin lectura reciente no se ve nada. */
+    private void temp(int i, Obd.Sensor s, String name) {
+        boolean on = Obd.fresh(s);
+        view.temp(i, on ? s.text() : null, on ? I18n.t(name) + " · " + s.dunit() : "", s.level);
     }
 
     private void num(int i, String v, String u) { view.number(i, v == null ? "—" : v, u); }
