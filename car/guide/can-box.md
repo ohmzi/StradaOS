@@ -12,11 +12,15 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
 - `29` steering wheel, little endian x0.1 degrees, sent only in reverse. `24` and `29` and `D1` come only through the unit's CAN service
 - `D1` d1 04 high beams (probable)
 - `20` steering wheel buttons, `D0`, `D1`, `14`, `FF` not fully understood
+- Not sent: speed, rpm, hybrid power flow, battery level, car ahead. `33` d6-7 looks like a battery level but climbs like an average
+
+
+## When the car or the stereo turns on
+
 - `32` (10 bytes), `33` with length `12`, `14` and `FF` change when the car or the stereo turns on. Meaning unknown. `32` may be the car's settings (guess)
 - `D0` d0 was 40 on one day and 54 on another, steady for the whole drive, and FF for a moment at start. Unknown
 - After the stereo went off and on, the unit's CAN service took a new listener and then sent it nothing, while the broadcasts went on. Seen once.
   CAN Probe 3.3 registers again after 15 s of silence. Whether that brings the messages back on a real unit is not known yet
-- Not sent: speed, rpm, hybrid power flow, battery level, car ahead. `33` d6-7 looks like a battery level but climbs like an average
 
 
 ## Volume (from the stereo, not the CAN box)
@@ -36,7 +40,7 @@ Microntek / HCT units send the broadcast `com.microntek.VOLUME_CHANGED` with fou
   fills to the real level; without it no level is shown. Not compared with Honda's gauge yet
 - Battery from the box itself: **not found.** Tried in the car with [CAN Probe](test-battery.md): the dash went from 5 to 8 bars in 8 minutes, over 1,572 messages.
   Nothing moved but `33` (economy gauge, both averages, trip, range) and two bits of `D1` that come and go by themselves. `D0` and `24` stayed the same
-  `33` d6-7 rose by 10 for those 3 bars, and by 103 in an earlier drive, always with the average mpg: a second average (guess), not a battery
+  `33` d6-7 rose by 10 for those 3 bars, and by 103 in an earlier drive, always with the average mpg: an average, not a battery
 - Car ahead: Honda uses CAN messages `30C` (icon) and `39F` (distance) on F-CAN B. Not known whether the OBD port repeats them.
   To be checked with an adapter in listen-only mode before drawing anything
 

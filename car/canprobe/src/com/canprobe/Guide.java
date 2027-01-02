@@ -81,6 +81,17 @@ final class Guide {
     /** The quiet step teaches what changes with nobody touching anything. */
     synchronized void quiet(boolean yes) { listening = !yes; }
 
+    /**
+     * Is the answer of a step worth anything? With the direct link to the CAN service, messages must have come during the step, without a gap.
+     * Without it (other stereos may not have that service) the broadcasts are all there is. They come only when something changes, so a quiet
+     * step is an answer too, as long as they do come here.
+     * direct: the link is up now. messages: from it since the app started. during: from it in this step. gap: it went quiet. broadcasts: since the app started.
+     */
+    static boolean counts(boolean direct, long messages, long during, boolean gap, long broadcasts, boolean found) {
+        if (messages > 0 || direct && !found) return during > 0 && !gap;       // up but silent: the broadcasts that go on do not have everything
+        return broadcasts > 0;
+    }
+
     /** What moved while the thing was on, or "" if nothing did. want: how many "on" phases there were. */
     synchronized String result(int want) {
         StringBuilder b = new StringBuilder();
