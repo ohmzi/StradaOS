@@ -10,7 +10,7 @@
 <a href="https://stradaos.ohmz.cloud"><img src="/car/showcase/buttons/demo.svg" height="44" alt="Try the live demo"></a>&nbsp;
 <a href="#the-original-stradaos"><img src="/car/showcase/buttons/original.svg" height="44" alt="The original StradaOS"></a>
 
-<a href="#download"><img src="https://img.shields.io/badge/version-26-FE3211?labelColor=16181d" alt="Version 26"></a>
+<a href="#download"><img src="https://img.shields.io/badge/version-27-FE3211?labelColor=16181d" alt="Version 27"></a>
 <a href="#will-it-work-in-my-car"><img src="https://img.shields.io/badge/car_data-Honda_so_far-FE3211?labelColor=16181d" alt="Car data: Honda so far"></a>
 <a href="/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-FE3211?labelColor=16181d" alt="License: GPL-3.0"></a>
 
@@ -216,7 +216,7 @@ Every picture is the real design, playing in the demo. The drive and its numbers
 | [**StradaOS-Car.apk**](https://github.com/ohmzi/StradaOS/raw/main/car/download/StradaOS-Car.apk) | The home screen |
 | [CanProbe.apk](https://github.com/ohmzi/StradaOS/raw/main/car/download/CanProbe.apk) | Optional. Records what your CAN box sends, to help add other cars, and [looks for the hybrid battery level](/car/guide/test-battery.md). Version 3.3 |
 
-Version 26: climate and volume share one pop-up, with the air that is really blowing. The car shows its turn signals, and its 3D drawing is lighter. Map and search recover by themselves after an internet cut. Coolant and oil temperature show with an OBD adapter. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
+Version 27: climate and volume share one pop-up, with the air that is really blowing. The car shows its turn signals, and its 3D drawing is lighter. Map and search recover by themselves after an internet cut. Coolant and oil temperature show with an OBD adapter. A new version installs over the old one, and your data stays. Had **StradaOS Accord** (version 13)? This is a separate app: uninstall the old one, its trips do not carry over.
 
 ### Will it work in my car?
 
