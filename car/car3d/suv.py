@@ -230,3 +230,4 @@ fit(OUT, dict(WHEEL_F='vec2(1.33, 0.355)', WHEEL_R='vec2(-1.33, 0.355)', ARCH='v
         TAIL_TURN='false', SUV='1', FOG='vec3(.822, .572, .0345)', PLATE='vec3(.1500, .955, .0735)', REFLECT='1.0', **lamps),
     length=4.60, wheels=[[WF, .772, WZ], [WR, .776, WZ]], front=[.84, .88, .7], rear=[-.21, .88, .7], hood=[.93, 1.20, -44], trunk=[-1.66, 1.60, 84],
     halos=[[2.02, .72, .93, 1, .35, .50, .42, 0], [-2.14, .74, 1.14, -1, .45, .44, .55, 1], [1.96, .62, .90, .9, .5, .40, .95, 2], [-2.06, .80, 1.07, -.9, .6, .42, .95, 2], [.66, .99, 1.18, .5, 1, .24, .7, 2]])
+import split; split.split(OUT)                                     # last: it reads the drawings and the measures

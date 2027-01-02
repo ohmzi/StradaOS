@@ -104,11 +104,16 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     /** Cuánto se achica el dibujo si la pantalla no alcanza; se queda donde funcionó. */
     private static final float[] SIZES = {1, 0.8f, 0.64f, 0.5f};
     private static int size;
-    private static final float GOOD = 30, BAD = 85;                 // milisegundos por cuadro: más de GOOD, se achica; más de BAD ya en lo más chico, no se muestra
+    /** Milisegundos por cuadro: más de good(), se achica, al último tamaño solo si no llega ni a 30 por segundo; más de BAD ya en lo más chico, no se muestra. */
+    private static final float BAD = 85;
+    private static float good() { return size < SIZES.length - 2 ? 15 : 30; }
+    /** El tamaño que de verdad tiene el cuadro: TextureView pone el suyo por su cuenta, y dibujar para otro lo deja grande y cortado. */
+    private int dw, dh;
+    private long sentAt;
     private int late;
     /** Solo pruebas: del tamaño completo, sin medir nada. */
     boolean still;
-    private float paceMs;
+    private volatile float paceMs;
 
     CarStage(Context c, Kit kit, float[] color, Listener l) {
         super(c);
@@ -122,10 +127,11 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
 
     /** Un cuadro. t: segundos; lights y night: cómo está el carro de verdad, que es como termina. false: el anterior no ha terminado. */
     boolean show(final float t, final float lights, final boolean night) {
-        if (surface == null || busy || !ready) return false;
-        busy = true;
+        long at = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (surface == null || busy || !ready || paceMs > 15 && at - sentAt < 28) return false;      // si no alcanza a 60 por segundo, 30 parejos
+        busy = true; sentAt = at;
         gl.post(new Runnable() { public void run() {
-            try { if (ready) { long a = SystemClock.uptimeMillis(); render(t, lights, night); EGL14.eglSwapBuffers(dpy, win); pace(SystemClock.uptimeMillis() - a); } } catch (Throwable e) { Guard.log("Llegada: " + e); }
+            try { if (ready) { real(); long a = SystemClock.uptimeMillis(); render(t, lights, night); GLES20.glFinish(); a = SystemClock.uptimeMillis() - a; EGL14.eglSwapBuffers(dpy, win); pace(a); } } catch (Throwable e) { Guard.log("Llegada: " + e); }
             busy = false;
         }});
         return true;
@@ -134,10 +140,16 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     /** Si va atrasada varios cuadros seguidos, los siguientes se dibujan más chicos. */
     private void pace(long ms) {
         paceMs = paceMs == 0 ? ms : paceMs * 0.85f + ms * 0.15f;
-        late = ms > GOOD ? late + 1 : 0;
+        late = ms > good() ? late + 1 : Math.max(0, late - 1);
         if (late >= 8 && !still && size < SIZES.length - 1) { size++; late = -6; fit(); android.util.Log.i("StradaLlegada", "más chico: " + w + " x " + h); }
     }
     float pace() { return paceMs; }
+
+    private void real() {
+        SurfaceTexture s = surface; if (s != null) s.setDefaultBufferSize(w, h);      // vale desde el siguiente
+        int[] n = new int[1]; EGL14.eglQuerySurface(dpy, win, EGL14.EGL_WIDTH, n, 0); dw = n[0]; EGL14.eglQuerySurface(dpy, win, EGL14.EGL_HEIGHT, n, 0); dh = n[0];
+        if (dw <= 0 || dh <= 0) { dw = w; dh = h; }
+    }
 
     private void fit() {
         w = Math.max(16, Math.round(viewW * SIZES[size])); h = Math.max(16, Math.round(viewH * SIZES[size]));
@@ -167,7 +179,8 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     private final HashMap<String, Program> programs = new HashMap<String, Program>();
     private final HashMap<String, Integer> tex = new HashMap<String, Integer>();
     private final HashMap<String, int[]> parts = new HashMap<String, int[]>(), carParts = new HashMap<String, int[]>();
-    private Program car;
+    private final Program[] car = new Program[4];                    // ver CarGl.SHARES
+    private CarGl.Piece skin;
     private int[] carTex;
     private int sceneV, sceneI, carV, carI, quad, mirrorF, mirrorT, mirrorW, mirrorH, shadeF, shadeT;
 
@@ -185,14 +198,15 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
         ctx = EGL14.eglCreateContext(dpy, cf[0], EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
         win = EGL14.eglCreateWindowSurface(dpy, cf[0], surface, new int[]{EGL14.EGL_NONE}, 0);
         if (!EGL14.eglMakeCurrent(dpy, win, win, ctx)) throw new RuntimeException("eglMakeCurrent " + EGL14.eglGetError());
+        EGL14.eglSwapInterval(dpy, 0);                               // el ritmo lo pone quien manda los cuadros
 
         for (String[] p : ALWAYS) programs.put(p[0], program(kit.text.get(p[1]), kit.text.get(p[2]), "aPos", "aNor", "aCol"));
         for (String[] p : kit.place.programs) programs.put(p[0], program(kit.text.get(p[1]), FINE + kit.text.get(kit.place.light) + kit.text.get(p[2]), "aPos", "aNor", "aCol"));
-        car = program(kit.car.vert, kit.car.frag.replaceFirst("\n", "\n#define WORLD\n"), "aPos", "aSec", "aNor");       // el sombreador del carro, con el lugar alrededor
+        for (int i = 0; i < 4; i++) car[i] = program(kit.car.vert, CarGl.share(kit.car.frag.replaceFirst("\n", "\n#define WORLD\n"), i), "aPos", "aSec", "aNor");       // el sombreador del carro, con el lugar alrededor
 
         int[] b = new int[5]; GLES20.glGenBuffers(5, b, 0); sceneV = b[0]; sceneI = b[1]; carV = b[2]; carI = b[3]; quad = b[4];
         ByteBuffer s = kit.scene; upload(s, 24, 4, sceneV, sceneI, parts);
-        ByteBuffer c = ByteBuffer.allocateDirect(kit.car.mesh.length).order(ByteOrder.LITTLE_ENDIAN); c.put(kit.car.mesh).position(0); upload(c, 16, 2, carV, carI, carParts);
+        ByteBuffer c = ByteBuffer.allocateDirect(kit.car.mesh.length).order(ByteOrder.LITTLE_ENDIAN); c.put(kit.car.mesh).position(0); upload(c, 16, 2, carV, carI, carParts); skin = CarGl.pieces(carParts)[CarGl.BODY];
         FloatBuffer q = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer(); q.put(new float[]{-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, 32, q, GLES20.GL_STATIC_DRAW);
 
@@ -209,14 +223,15 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
 
     /** Dibuja unos momentos sin mostrarlos: la tarjeta gráfica termina de prepararse y se ve qué tamaño aguanta. true: no alcanza. */
     private boolean warm() {
+        dw = w; dh = h;
         if (still) { size = 0; fit(); return false; }
         float end = kit.seconds(); render(0.3f * end, 1, true); render(0.85f * end, 1, true); GLES20.glFinish();
         while (true) {
             long a = SystemClock.uptimeMillis(); for (int i = 0; i < 3; i++) render((0.15f + 0.2f * i) * end, 1, true); GLES20.glFinish(); float ms = (SystemClock.uptimeMillis() - a) / 3f;
             android.util.Log.i("StradaLlegada", "tamaño " + SIZES[size] + ": " + ms + " ms por cuadro");
-            if (ms <= GOOD * 0.8f) return false;
+            if (ms <= good() * 0.8f) return false;
             if (size == SIZES.length - 1) return ms > BAD;
-            size++; fit();                                           // la ventana cambia en el siguiente eglSwapBuffers; para medir basta con el área que se pinta
+            size++; fit(); dw = w; dh = h;                            // la ventana cambia en el siguiente eglSwapBuffers; para medir basta con el área que se pinta
         }
     }
 
@@ -309,7 +324,7 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
         f4("uCar", p[PX], p[PY], (float) Math.cos(p[HEADING]), (float) Math.sin(p[HEADING]));
         f4("uLamps", p[LIGHT], Math.max(p[LIGHT] * 0.38f, p[BRAKE] * 1.25f), p[LEFT], p[RIGHT]);
         f4("uFade", p[PX], p[PY], p[FADE], Math.min(7, 0.8f + p[FADE] * 0.55f));
-        f2("uScreen", w, h); f1("uTime", time); f3("uRight", r[0], r[1], r[2]); f3("uUp", up[0], up[1], up[2]); f3("uToEye", f[0], f[1], f[2]);
+        f2("uScreen", dw, dh); f1("uTime", time); f3("uRight", r[0], r[1], r[2]); f3("uUp", up[0], up[1], up[2]); f3("uToEye", f[0], f[1], f[2]);
         float[] d = kit.place.wind, s = kit.place.span; f4("uWind", d[0], d[1], d[2], 0); f1("uAlpha", 1);
         f2("uView", (float) Math.atan2(-f[0], -f[1]), -p[CPITCH]); f4("uLens", lens[0], lens[1], lens[2], lens[3]); f4("uSpan", s[0], s[1], s[2], s[3]);
     }
@@ -357,7 +372,7 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
             Matrix.scaleM(vpDown, 0, vp, 0, 1, 1, -1); eye[2] = -eye[2]; f[2] = -f[2]; drawCar(vpDown, true, night); eye[2] = -eye[2]; f[2] = -f[2];
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
         }
-        GLES20.glViewport(0, 0, w, h); GLES20.glDepthMask(true); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        GLES20.glViewport(0, 0, dw, dh); GLES20.glDepthMask(true); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         if (p[CPITCH] < 1.2f && world) { GLES20.glDisable(GLES20.GL_DEPTH_TEST); use("far"); flat(); }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         if (p[FADE] > 0.01f) {
@@ -409,26 +424,38 @@ final class CarStage extends TextureView implements TextureView.SurfaceTextureLi
     }
 
     private void go(String part, float kind, float[] model, float flip) {
-        int[] q = carParts.get(part); f1("uFlip", flip); f1("uKind", kind); f1("uPart", 0); f1("uShrink", 0); mat("uModel", model);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, q[1], GLES20.GL_UNSIGNED_SHORT, q[0] * 2);
+        int[] q = carParts.get(part); go(q[0], q[1], kind, model, flip);
+    }
+    private void go(int from, int count, float kind, float[] model, float flip) {
+        f1("uFlip", flip); f1("uKind", kind); f1("uPart", 0); f1("uShrink", 0); mat("uModel", model);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, count, GLES20.GL_UNSIGNED_SHORT, from * 2);
     }
 
     /** El carro de {@link CarView}, con el lugar reflejado y su luz. down: de cabeza, para el piso mojado. */
     private void drawCar(float[] vp, boolean down, boolean night) {
-        now = car; GLES20.glUseProgram(car.id);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, carV); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, carI);
         GLES20.glVertexAttribPointer(0, 3, GLES20.GL_SHORT, true, 16, 0); GLES20.glVertexAttribPointer(1, 1, GLES20.GL_SHORT, true, 16, 6); GLES20.glVertexAttribPointer(2, 4, GLES20.GL_SHORT, true, 16, 8);
-        bind(0, carTex[0], "uPaint"); bind(1, carTex[1], "uTrim"); if (carTex.length > 2) bind(2, carTex[2], "uRelief"); bind(3, tex.get("room"), "uRoom");
         float[] v4 = {eye[0], eye[1], eye[2], 1}, e = new float[4], sun = {p[KEY], p[KEY + 1], p[KEY + 2], 0}, ks = new float[4], all = new float[16]; Matrix.multiplyMV(e, 0, back, 0, v4, 0); Matrix.multiplyMV(ks, 0, back, 0, sun, 0); Matrix.multiplyMM(all, 0, vp, 0, body, 0);
         GLES20.glFrontFace(down ? GLES20.GL_CW : GLES20.GL_CCW);
+        float[] fl = kit.place.floor;
+        GLES20.glDisable(GLES20.GL_BLEND);                           // nada de la carrocería es transparente
+        for (int k = CarGl.PLAIN; k <= CarGl.REST; k++) {            // primero la pintura, luego los bordes y las luces, al final lo demás
+        now = car[k]; GLES20.glUseProgram(now.id);
+        bind(0, carTex[0], "uPaint"); bind(1, carTex[1], "uTrim"); if (carTex.length > 2) bind(2, carTex[2], "uRelief"); bind(3, tex.get("room"), "uRoom");
         mat("uVP", all); f3("uEye", e[0], e[1], e[2]); f3("uCol", color[0], color[1], color[2]); f3("uGlow", 0, 0, 0); f1("uAlpha", 1); f1("uDim", 1); f1("uSweep", 0); f4("uDoors", 0, 0, 0, 0); f3("uLids", 0, 0, 0);
         f1("uLight", p[LIGHT]); f1("uBrake", p[BRAKE]); f1("uNight", night ? 1 : p[WORLD]); f2("uTurn", p[LEFT], p[RIGHT]);
-        float[] fl = kit.place.floor; f1("uWorld", p[WORLD]); mat("uToWorld", body); f3("uAmb", p[AMB], p[AMB + 1], p[AMB + 2]); f3("uKey", ks[0], ks[1], ks[2]); f3("uKeyCol", p[KEYCOL], p[KEYCOL + 1], p[KEYCOL + 2]); f3("uFloor", fl[0], fl[1], fl[2]);
-        go("body", 0, id, 1); go("body", 0, id, -1); go("seats", 4, id, 1); go("cabin", 4, id, 1); go("wells", 4, id, 1); go("steer", 4, id, 1);
+        f1("uWorld", p[WORLD]); mat("uToWorld", body); f3("uAmb", p[AMB], p[AMB + 1], p[AMB + 2]); f3("uKey", ks[0], ks[1], ks[2]); f3("uKeyCol", p[KEYCOL], p[KEYCOL + 1], p[KEYCOL + 2]); f3("uFloor", fl[0], fl[1], fl[2]);
+        for (int s = 1; s >= -1; s -= 2) {
+            if (k == CarGl.PLAIN) for (int[] g : skin.plain) { f4("uDrawn", g[1] == 0 ? 1 : 0, g[1] == 1 ? 1 : 0, g[1] == 2 ? 1 : 0, g[1] == 3 ? 1 : 0); go(g[2], g[3], 0, id, s); }
+            else if (k == CarGl.CUT && skin.edge != null) go(skin.edge[0], skin.edge[1], 0, id, s);
+            else if (k == CarGl.LAMP && skin.lamp != null) go(skin.lamp[0], skin.lamp[1], 0, id, s);
+        }
+        }
+        go("seats", 4, id, 1); go("cabin", 4, id, 1); go("wells", 4, id, 1); go("steer", 4, id, 1);
         if (carParts.containsKey("rails")) go("rails", 3, id, 1);
         go("mirror", 5, id, 1); go("mirror", 5, id, -1);
         for (int i = 0; i < 4; i++) { wheel(i); go("wheel", 3, m, 1); }
-        GLES20.glDepthMask(false);                                   // el resplandor de cada luz
+        GLES20.glEnable(GLES20.GL_BLEND); GLES20.glDepthMask(false);  // el resplandor de cada luz
         float l = (float) Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), fx = e[0] / l, fy = e[1] / l, fz = e[2] / l, rl = (float) Math.hypot(fx, fy), rx = rl > 1e-3f ? -fy / rl : 0, ry = rl > 1e-3f ? fx / rl : 1;
         for (int s = -1; s <= 1; s += 2) for (float[] g : kit.car.fit.halos) {
             int k = (int) g[7]; float a = g[6] * (k == 0 ? p[LIGHT] : k == 1 ? Math.max(p[LIGHT], 1.7f * p[BRAKE]) : s > 0 ? p[LEFT] : p[RIGHT]), face = Math.max(0, (fx * g[3] + fy * g[4] * s) / (float) Math.hypot(g[3], g[4]));

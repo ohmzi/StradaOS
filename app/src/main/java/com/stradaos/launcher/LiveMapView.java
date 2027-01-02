@@ -946,8 +946,32 @@ public class LiveMapView extends View {
         return e.getClass().getSimpleName();
     }
 
+    /**
+     * Parado, el GPS sigue dando una lectura por segundo, unos metros aquí o allá. Cada una ponía a deslizar el mapa entero un
+     * segundo, así que se dibujaba 30 veces por segundo sin que nada se moviera, y todo lo demás iba a tirones.
+     */
+    private boolean parked(double la, double lo, float br, float kmh, long now) {
+        if (!(kmh < 1) || Double.isNaN(tLat) || now - aStart < aDur || now - lastFixAt > 5000) return false;
+        if (!userZoom && !exploring && autoLevel(kmh) != zoom) return false;
+        if (!Float.isNaN(br) && (Float.isNaN(tBr) || Math.abs(((br - tBr) % 360 + 540) % 360 - 180) > 3)) return false;
+        double dy = (la - tLat) * 111320, dx = (lo - tLon) * 111320 * Math.cos(Math.toRadians(la));
+        return dx * dx + dy * dy < 64;                               // 8 m
+    }
+
+    /**
+     * Quieto, el mapa queda como una sola imagen en la tarjeta gráfica. Si no, cada cuadro de lo que se mueve encima (el carro en
+     * 3D) lo vuelve a pintar entero: teselas, nombres y botones, unos 17 ms en la pantalla de un Accord. Andando o con el dedo no
+     * conviene, porque cambia en cada cuadro.
+     */
+    void rest(boolean yes) {
+        int l = yes && !exploring && Nav.active == null ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
+        if (getLayerType() != l) setLayerType(l, null);
+    }
+
     public void setPosition(double la, double lo, float br, float speedKmh) {
         long now = SystemClock.uptimeMillis();
+        if (parked(la, lo, br, speedKmh, now)) { lastFixAt = now; lastKmh = speedKmh; rest(true); if (now - lastDrawAt > 15000) invalidate(); return; }
+        rest(false);
         step(now);
         boolean snap = Double.isNaN(dLat) || now - lastFixAt > 5000
                 || Math.abs(la - dLat) > 0.003 || Math.abs(lo - dLon) > 0.003;   // ~300 m: salto, no movimiento
@@ -1255,7 +1279,7 @@ public class LiveMapView extends View {
         if (Double.isNaN(la)) return;
         eX = wx(lo); eY = wy(la);
         savedZoom = zoom; savedUserZoom = userZoom;
-        exploring = true;
+        exploring = true; rest(false);
         lastTouch = SystemClock.uptimeMillis();
         ui.removeCallbacks(returnCheck);
         ui.postDelayed(returnCheck, 1000);
@@ -2671,13 +2695,17 @@ public class LiveMapView extends View {
 
     private final HashMap<Long, Integer> tries = new HashMap<Long, Integer>();
 
+    /** Sin internet fallan todas las teselas a la vez: un cuadro para todas, no uno por cada una. */
+    private boolean again;
+    private final Runnable redo = new Runnable() { public void run() { again = false; invalidate(); } };
+
     private void retryLater(final long k) {
         synchronized (queue) { failed.add(k); }
         if (tries.size() > 400) tries.clear();
         int t = tries.containsKey(k) ? tries.get(k) : 0;
         tries.put(k, t + 1);
         ui.postDelayed(new Runnable() {
-            public void run() { synchronized (queue) { failed.remove(k); } invalidate(); }
+            public void run() { synchronized (queue) { failed.remove(k); } if (!again) { again = true; ui.postDelayed(redo, 700); } }
         }, rounds >= 2 ? 60000 : t == 0 ? 2500 : t == 1 ? 6000 : 15000);      // un corte corto no deja el hueco 15 s
         trimDisk();
     }
