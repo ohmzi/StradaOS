@@ -65,7 +65,9 @@ final class CarGl {
     private EGLContext ctx = EGL14.EGL_NO_CONTEXT;
     private CarView.Fit fit;
     private final HashMap<String, int[]> parts = new HashMap<String, int[]>();
-    private Piece[] skins;
+    /** [0] completo, [1] con menos triángulos, para cuando se mueve (car3d/lighter.py). */
+    private final Piece[][] skins = new Piece[2][];
+    private int lod;
     private Share[] shares;
     private float cost;                                              // milisegundos por millón de puntos
     private CarGl(String id) { this.id = id; }
@@ -203,9 +205,9 @@ final class CarGl {
     /** Qué parte del carro cuesta: con adb shell setprop log.tag.StradaCar3D DEBUG antes de abrir. */
     private void detail(Window w) {
         int[] full = actual(w); int W = Math.round(w.viewW * w.fine), H = Math.round(w.viewH * w.fine);
-        for (int d = 0; d < 2; d++) {
-            Pose p = new Pose(); p.yaw = 38; p.pitch = 19; p.len = w.canvasW * 0.68f; p.cx = w.canvasW * 0.54f; p.cy = w.canvasH * 0.52f; p.light = 1; p.color = new float[]{0.335f, 0.345f, 0.362f}; p.open[0] = d;
-            StringBuilder t = new StringBuilder(d == 0 ? "cerrado" : "puerta abierta");
+        for (int d = 0; d < 3; d++) {                                  // el último, con todos los triángulos
+            Pose p = new Pose(); p.yaw = 38; p.pitch = 19; p.len = w.canvasW * 0.68f; p.cx = w.canvasW * 0.54f; p.cy = w.canvasH * 0.52f; p.light = 1; p.color = new float[]{0.335f, 0.345f, 0.362f}; p.open[0] = Math.min(1, d); p.still = d == 2;
+            StringBuilder t = new StringBuilder(d == 0 ? "cerrado" : d == 1 ? "puerta abierta" : "puerta abierta, completo");
             float k0 = Math.min(1, full[0] / (float) W);
             for (float k : new float[]{1, 0.75f, 0.5f, 0.02f}) t.append(", a ").append(k * k0).append(": ").append(time(w, p, W * k * k0, H * k * k0));
             for (only = 1; only <= 8; only *= 2) t.append(only == 1 ? "; pintura " : only == 2 ? ", bordes " : only == 4 ? ", luces " : ", resto ").append(time(w, p, W * k0, H * k0));
@@ -230,10 +232,12 @@ final class CarGl {
     static final class Piece { final ArrayList<int[]> plain = new ArrayList<int[]>(); int[] edge, lamp; }
     /** body, front, rear, hood, trunk. */
     static final int BODY = 0, FRONT = 1, REAR = 2, HOOD = 3, TRUNK = 4;
-    static Piece[] pieces(Map<String, int[]> parts) {
+    static Piece[] pieces(Map<String, int[]> parts) { return pieces(parts, '+'); }
+    /** sign: '+' los completos, '-' los ligeros. */
+    static Piece[] pieces(Map<String, int[]> parts, char sign) {
         Piece[] r = new Piece[5]; for (int i = 0; i < 5; i++) r[i] = new Piece();
         for (Map.Entry<String, int[]> e : parts.entrySet()) {
-            String n = e.getKey(); if (n.charAt(0) != '+') continue;
+            String n = e.getKey(); if (n.charAt(0) != sign || parts.containsKey(n.substring(1))) continue;
             int[] q = e.getValue(); Piece p = r["bfrht".indexOf(n.charAt(1))]; char k = n.charAt(2);
             if (k == 'E') p.edge = q; else if (k == 'L') p.lamp = q; else p.plain.add(new int[]{k - '0', "stab".indexOf(n.charAt(3)), q[0], q[1]});
         }
@@ -270,7 +274,7 @@ final class CarGl {
             for (int k = 0; k < 8 && mesh.get(o + k) != 0; k++) nm.append((char) mesh.get(o + k));
             parts.put(nm.toString(), new int[]{mesh.getInt(o + 8), mesh.getInt(o + 12)});
         }
-        skins = pieces(parts);
+        skins[0] = pieces(parts, '+'); skins[1] = parts.containsKey("-bE") ? pieces(parts, '-') : skins[0];
         int[] buf = new int[2]; GLES20.glGenBuffers(2, buf, 0);
         mesh.position(o); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buf[0]); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices * 16, mesh, GLES20.GL_STATIC_DRAW);
         mesh.position(o + vertices * 16); GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, buf[1]); GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, indices * 2, mesh, GLES20.GL_STATIC_DRAW);
@@ -308,11 +312,11 @@ final class CarGl {
         GLES20.glUniformMatrix4fv(u("uModel"), 1, false, model, 0);
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, count, GLES20.GL_UNSIGNED_SHORT, from * 2);
     }
-    private void go(String part, float kind, float[] model, float flip) { int[] r = parts.get(part); go(r[0], r[1], kind, model, 0, 0, flip); }
+    private void go(String part, float kind, float[] model, float flip) { int[] r = lod == 0 ? null : parts.get("-" + part); if (r == null) r = parts.get(part); go(r[0], r[1], kind, model, 0, 0, flip); }
 
     /** Un pedazo de la carrocería, lo que le toca a este sombreador. panel 0: fijo; si no, abierto, con su grosor por dentro. */
     private void skin(int share, int piece, int panel, float[] model, float flip, float[] o) {
-        Piece q = skins[piece]; float kind = panel == 0 ? 0 : 1;
+        Piece q = skins[lod][piece]; float kind = panel == 0 ? 0 : 1;
         if (share == PLAIN) {
             for (int[] g : q.plain) {
                 if (panel == 0 && away(g[0], flip, o)) continue;
@@ -346,6 +350,7 @@ final class CarGl {
     }
 
     private void draw(Window w, Pose p, int width, int height) {
+        lod = p.still ? 0 : 1;
         GLES20.glViewport(0, 0, width, height);
         GLES20.glDepthMask(true);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
