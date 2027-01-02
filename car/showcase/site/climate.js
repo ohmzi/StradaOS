@@ -1,4 +1,4 @@
-// The climate pop-up, as in ClimaView.java: it comes when the temperature, the fan, the A/C or the vents change, and leaves by itself.
+// The climate pop-up, as in ClimaFace.java: it comes when the temperature, the fan, the A/C or the vents change, and leaves by itself.
 // The numbers roll, the old one out and the new one in. N.dl and N.dr are the two temperatures, which the home screen shows too.
 // turnTo() turns both knobs there degree by degree. The air is the app's own, made by car/clima-air/bake.py: 24 drawings, only their shape; the color goes on here.
 const climate=(()=>{
@@ -63,7 +63,7 @@ const climate=(()=>{
     for(let i=0;i<2;i++){edge(g,path(p=>p.arc(0,0,15,-1.3614,.6981)),c,2.8);g.save();g.rotate(.6981);g.translate(15,0);ln(g,c,2.8,[0,1,-7,-5],[0,1,6,-6]);g.restore();g.rotate(Math.PI)}g.restore();
     if(see.block>.02){const n=42*see.block-21;ln(g,'#13161b',8,[-21,-21,n,n]);ln(g,rgb(mix(OFF,SOFT,.7)),3,[-21,-21,n,n])}});                                  // off: the air comes from outside, and a line crosses it
   spot(996,beat(hits.auto),()=>{blob(g,0,0,70,46,INK,glow(see.auto)*.8);F(g,'AUTO',0,8,22,500,rgb(mix(OFF,INK,see.auto)),'center')})}
- const show=g=>{const hue=dial.map(d=>tint(d.warm));card(g,{born,since:N.t-at,stay:STAY,hues:hue,on:1,close:()=>close()},{air:s=>blow(s),rest(s){side(s,0,122,'Driver',hue[0]);side(s,1,CW-122,'Passenger',hue[1]);row(s,tint((dial[0].warm+dial[1].warm)/2))}})};
+ const show=g=>{const hue=dial.map(d=>tint(d.warm));card(g,{name:'climate',born,since:N.t-at,stay:STAY,hues:hue,on:1,close:()=>close()},{air:s=>blow(s),rest(s){side(s,0,122,'Driver',hue[0]);side(s,1,CW-122,'Passenger',hue[1]);row(s,tint((dial[0].warm+dial[1].warm)/2))}})};
  return{show,close,set,LOW,HIGH,car:()=>car,still,hues,blow,wheel,fan:()=>see.fan,
   put(i,v){goal=null;put(i,v)},
   turnTo(l,r,o,ms=230){if(o)set(o);else news();goal=[l,r];step=ms;click=N.t},

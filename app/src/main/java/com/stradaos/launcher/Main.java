@@ -556,6 +556,7 @@ public class Main extends Activity {
         if (pinAsk != null) h.post(new Runnable() { public void run() { askPin(); } });   // 2.56
         trialPollNow();   // 2.51: volvió del navegador o del celular con la prueba pedida
         resumed = true;
+        if (mtc != null) mtc.wake();
         front = true;
         Volume.home = volHome;
         h.removeCallbacks(volReady); h.postDelayed(volReady, 6000);
@@ -17833,6 +17834,10 @@ public class Main extends Activity {
                 updateCarData();
                 updateFloatTemps();
                 if (mtc != null && mtc.car.reverse != Volume.reverse) { Volume.reverse = mtc.car.reverse; if (Volume.reverse) Volume.gone(); }
+                if (mtc != null && mtc.car.lost != lostWas) {
+                    lostWas = mtc.car.lost;
+                    if (lostWas) Toast.makeText(Main.this, I18n.t("La pantalla dejó de mandar los datos de las puertas. Con el carro parado, reiníciala para que vuelvan"), Toast.LENGTH_LONG).show();
+                }
                 if (mtc != null && mtc.car.lights != lightsWas) {       // claro u oscuro según las luces, sin parpadear con un destello
                     lightsWas = mtc.car.lights;
                     if (themeUses("lights")) { h.removeCallbacks(themeRecheck); h.postDelayed(themeRecheck, 1200); }
@@ -18353,6 +18358,7 @@ public class Main extends Activity {
     }
 
     private int lightsWas = -1;
+    private boolean lostWas;
 
     /** Aviso con la cabina: el clima del carro o el volumen, lo último que se movió. Solo con StradaOS a la vista. */
     private CabinView cabin;
@@ -18469,7 +18475,7 @@ public class Main extends Activity {
     private float hybridLevel() { return hybrid() && obdOn() && Obd.HYBRID.has() && SystemClock.elapsedRealtime() - Obd.HYBRID.at < 60000 ? Obd.HYBRID.value : -1; }
 
     private void showCardFlow(Mtc.Car c, int st, float kmh) {
-        String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.reverse ? "Reversa" : Flow.title(st);
+        String t = (c.doors & 16) != 0 ? "Cajuela abierta" : (c.doors & 32) != 0 ? "Capó abierto" : c.doors == 1 ? "Puerta del conductor abierta" : c.doors == 2 ? "Puerta del copiloto abierta" : c.doors == 4 ? "Puerta trasera izquierda abierta" : c.doors == 8 ? "Puerta trasera derecha abierta" : c.doors != 0 ? "Puertas abiertas" : c.lost && !(kmh >= 3) ? "Sin datos de puertas" : c.reverse ? "Reversa" : Flow.title(st);
         Units.load(prefs);
         cardFlow.number(0, Float.isNaN(kmh) ? "--" : I18n.integer(Math.round(useMph() ? kmh / 1.609344f : kmh)), useMph() ? "mph" : "km/h");
         cardFlow.number(1, Double.isNaN(c.range) ? "" : I18n.integer(Math.round(Units.to("km", (float) c.range))) + " " + Units.unit("km"), Double.isNaN(c.range) ? "" : I18n.t("Autonomía"));
@@ -24513,8 +24519,10 @@ public class Main extends Activity {
                 i.setDataAndType(Uri.fromFile(f), "application/vnd.android.package-archive");
             }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (mtc != null) mtc.rest();
             startActivity(i);
         } catch (Exception e) {
+            if (mtc != null) mtc.wake();
             toast("No se pudo abrir el instalador para " + name);
         }
         }

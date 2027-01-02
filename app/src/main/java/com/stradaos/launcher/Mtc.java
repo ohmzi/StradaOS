@@ -76,6 +76,8 @@ final class Mtc extends BroadcastReceiver {
         /** Lo que sopla con esa temperatura elegida: sin A/C no puede salir frío, solo fresco de afuera. */
         float air(int v) { float w = warm(v); return ac ? w : Math.max(0, w); }
 
+        /** La caja habla pero la app CAN de fábrica dejó de pasar las puertas, las luces y la reversa: no se sabe cómo están. */
+        boolean lost;
         /** Alguien acaba de cambiar el clima: lo apaga quien muestra el aviso. */
         boolean climaNews;
         private int climaKey;
@@ -202,16 +204,22 @@ final class Mtc extends BroadcastReceiver {
         private volatile long heardAt;      // 0: nada todavía con este enlace
         private long openedAt, nextTry;
         private int tries;
+        /** Avisos de la caja por el otro camino ({@link #SYNC}) desde la última trama de este. */
+        private volatile int others;
+        private long since;
+        private boolean resting = true;
 
         void open() {
-            tries = 0; nextTry = 0;
+            tries = 0; nextTry = 0; heardAt = 0; others = 0; resting = false;
+            since = android.os.SystemClock.elapsedRealtime();
             bind();
             h.removeCallbacks(watchdog); h.postDelayed(watchdog, 4000);
         }
 
         /**
-         * Visto en el carro: después de un corte el servicio seguía ahí y aceptaba el registro, pero no mandaba nada. Así que tras un
-         * silencio se suelta y se registra de nuevo, cada vez más espaciado. Solo escucha: «ya no» (3) y «avísame» (2).
+         * Visto en el carro: el servicio seguía ahí y recibía la caja, pero no le pasaba nada a nadie. Por lo que se lee en esa app, se
+         * atasca si quien escucha muere justo cuando le está hablando, y entonces solo la destraba reiniciar la pantalla. Por eso se avisa
+         * ({@link Car#lost}). También se suelta y se registra de nuevo, cada vez más espaciado: sirve si solo olvidó a quién avisar.
          */
         private final Runnable watchdog = new Runnable() { public void run() {
             if (!on) return;
@@ -223,8 +231,13 @@ final class Mtc extends BroadcastReceiver {
                 unbind();
                 bind();
             }
+            // cada aviso del otro camino es una trama que también debió llegar por este
+            boolean lost = known(type) && box != null && others >= 3 && now - Math.max(heardAt, since) >= 20000;
+            if (lost != car.lost) { car.lost = lost; if (lost) { car.doors = 0; car.reverse = false; } listener.onCarData(); }
             h.postDelayed(this, 4000);
         }};
+
+        private final Runnable back = new Runnable() { public void run() { if (on && car.lost) { car.lost = false; listener.onCarData(); } } };
 
         private void bind() {
             openedAt = android.os.SystemClock.elapsedRealtime();
@@ -234,7 +247,7 @@ final class Mtc extends BroadcastReceiver {
             } catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
         }
 
-        void close() { h.removeCallbacks(watchdog); unbind(); }
+        void close() { resting = true; h.removeCallbacks(watchdog); unbind(); }
 
         private void unbind() {
             if (box != null && callback != null) call(3);
@@ -250,7 +263,7 @@ final class Mtc extends BroadcastReceiver {
                 if (code < 1 || code > 2) return super.onTransact(code, d, r, flags);
                 d.enforceInterface(CALLBACK);
                 if (code == 1) {
-                    if (this == callback) heardAt = android.os.SystemClock.elapsedRealtime();
+                    if (this == callback) { heardAt = android.os.SystemClock.elapsedRealtime(); others = 0; if (car.lost) h.post(back); }
                     byte[] b = d.createByteArray();     // 2E orden largo datos… suma
                     int c = b == null || b.length < 5 || (b[0] & 0xFF) != 0x2E ? 0 : b[1] & 0xFF;
                     if (c == 0x24 || c == 0x29 || c == 0xD1) {
@@ -322,8 +335,14 @@ final class Mtc extends BroadcastReceiver {
         link.close();
     }
 
+    /** Antes de instalar otra versión: deja de escuchar las puertas, para no irse a mitad de una llamada de la app CAN. */
+    void rest() { if (on) link.close(); }
+    /** Y si al final no se instaló, vuelve. */
+    void wake() { if (on && link.resting) link.open(); }
+
     @Override public void onReceive(Context c, Intent i) {
         try {
+            link.others++;
             if (on && car.frame(i.getByteArrayExtra("syncdata"))) listener.onCarData();
         } catch (Throwable e) { Guard.log("Microntek CAN: " + e); }
     }

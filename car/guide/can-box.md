@@ -24,6 +24,16 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
 - Why `33` d6-7 is the trip A average: trip A miles divided by it gives fuel that keeps growing across both drives (0.45 gallons at 1.4 miles,
   0.68 at 9.8, 1.14 at 19.5), which a battery level or a temperature would not do
 
+## When doors, lights and reverse stop
+
+Seen on the stereo on 2027-01-01, right after installing a new StradaOS over the running one: the unit's CAN app went on reading the box (28 raw frames in
+40 s) and called no listener, while its broadcasts went on. Only the frames that come through its service are lost: `24`, `29`, `D1`.
+
+- Likely cause, read from that app's code, not seen live: it walks its listeners with `RemoteCallbackList`. If one dies during its call, the walk never ends,
+  and every later one fails. Then only a restart of the stereo helps
+- So StradaOS answers each call at once, unregisters before it opens the installer for an update, and never stops or restarts the CAN app
+- `Mtc.Car.lost`: three broadcasts and 20 s without one frame from the service. The home screen says **No door data** and the doors are not taken as closed
+- It also registers again after a silence, slower each time. That helps if the service only forgot its listeners. It does not repair the jam
 
 ## Volume (from the stereo, not the CAN box)
 
