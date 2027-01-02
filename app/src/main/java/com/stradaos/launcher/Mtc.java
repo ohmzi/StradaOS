@@ -96,7 +96,6 @@ final class Mtc extends BroadcastReceiver {
         boolean reverse;
         /** Luces: 1 encendidas, 0 apagadas, -1 sin datos. */
         int lights = -1;
-        boolean high;
         /** Volante en grados (izquierda +); la caja solo lo manda en reversa. */
         float wheel = Float.NaN;
         /** Lo último que llegó de cada una, para comprobar qué significa. */
@@ -118,7 +117,7 @@ final class Mtc extends BroadcastReceiver {
                 wheel = (short) (y << 8 | x) * 0.1f;
             } else if (cmd == 0xD1) {
                 rawD1 = hex(x) + " " + hex(y);
-                high = (y & 0x04) != 0;
+                turn = ((y & 0x04) != 0 ? 1 : 0) | ((y & 0x80) != 0 ? 2 : 0);       // visto en el carro; las dos juntas, las de parqueo, es una suposición
             }
         }
 
@@ -237,6 +236,8 @@ final class Mtc extends BroadcastReceiver {
             h.postDelayed(this, 4000);
         }};
 
+        /** La direccional no se queda prendida si dejan de llegar datos. */
+        private final Runnable dark = new Runnable() { public void run() { if (car.turn != 0) { car.turn = 0; if (on) listener.onCarData(); } } };
         private final Runnable back = new Runnable() { public void run() { if (on && car.lost) { car.lost = false; listener.onCarData(); } } };
 
         private void bind() {
@@ -271,7 +272,12 @@ final class Mtc extends BroadcastReceiver {
                         for (int i = 1; i < b.length - 1; i++) sum += b[i] & 0xFF;
                         if (((sum ^ 0xFF) & 0xFF) == (b[b.length - 1] & 0xFF)) {
                             final byte[] f = java.util.Arrays.copyOfRange(b, 1, b.length - 1);
-                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) { car.extra(f); listener.onCarData(); } } });
+                            h.post(new Runnable() { public void run() { if (on && Callback.this == callback) {
+                                car.extra(f);
+                                h.removeCallbacks(dark);
+                                if (car.turn != 0) h.postDelayed(dark, 7000);       // encendida se repite cada 2 s
+                                listener.onCarData();
+                            } } });
                         }
                     }
                 }

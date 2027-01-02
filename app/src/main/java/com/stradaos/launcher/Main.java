@@ -18463,7 +18463,7 @@ public class Main extends Activity {
     /** Luces, puertas, reversa y hacia dónde van las ruedas. */
     private void outside(FlowView v) {
         Mtc.Car c = car();
-        v.outside(c.lights, c.high, c.reverse, c.doors, wheels, turn.curve());
+        v.outside(c.lights, false, c.reverse, c.doors, wheels, turn.curve());
         if (v == cardFlow && car3d != null) {
             if (c.doors != 0 && liveMap != null && !(currentKmh() >= 1)) liveMap.rest(true);
             car3d.set(c.doors, c.lights, !LIGHT, c.turn);
@@ -19215,7 +19215,7 @@ public class Main extends Activity {
     private String mtcSignals() {
         Mtc.Car c = mtc.car;
         String on = I18n.t("Encendidas"), off = I18n.t("Apagadas");
-        return I18n.t("Luces") + ": " + (c.lights < 0 ? "?" : c.lights == 1 ? on : off) + "  ·  " + I18n.t("Altas") + ": " + (c.high ? on : off) + "  ·  " + I18n.t("Reversa") + ": " + I18n.t(c.reverse ? "Sí" : "No") + "\n" + I18n.t("Puertas") + ": " + (c.doors == 0 ? I18n.t("Cerradas") : Integer.toBinaryString(c.doors)) + "  ·  " + I18n.t("Ventilador") + ": " + c.fan + "  ·  " + I18n.t("Aire") + ": " + (c.up ? "↑ " : "") + (c.mid ? "→ " : "") + (c.down ? "↓" : "")
+        return I18n.t("Luces") + ": " + (c.lights < 0 ? "?" : c.lights == 1 ? on : off) + "  ·  " + I18n.t("Reversa") + ": " + I18n.t(c.reverse ? "Sí" : "No") + "\n" + I18n.t("Puertas") + ": " + (c.lost ? "?" : c.doors == 0 ? I18n.t("Cerradas") : Integer.toBinaryString(c.doors)) + "  ·  " + I18n.t("Ventilador") + ": " + c.fan + "  ·  " + I18n.t("Aire") + ": " + (c.up ? "↑ " : "") + (c.mid ? "→ " : "") + (c.down ? "↓" : "")
             + "\n" + I18n.t("Volante") + ": " + (Float.isNaN(c.wheel) ? "—" : Math.round(c.wheel * turn.sign) + "°") + "  ·  " + I18n.t("Giroscopio") + ": " + I18n.t(turn.hasGyro() ? "Sí" : "No")
             + "\n21: " + c.raw21 + "\n24: " + c.raw24 + "  ·  D1: " + c.rawD1 + "  ·  29: " + c.raw29;
     }
