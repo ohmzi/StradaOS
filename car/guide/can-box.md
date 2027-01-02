@@ -12,7 +12,8 @@ Frames are `2E cmd len data checksum`. The unit's app repeats some as the broadc
 - `24` doors: d0 40 driver, 10 rear left, 08 trunk seen; d1 01 reverse and 04 lights are likely
 - `29` steering wheel, little endian x0.1 degrees, sent only in reverse. `24` and `29` and `D1` come only through the unit's CAN service
 - `D1` d1 `04` left signal, `80` right signal. Seen on the car on 2027-01-01, parked, left first and then right: 04 for about 7 s, 80 for about 8.5 s. Steady while on,
-  not blinking, repeated about every 2 s, `00` otherwise. Hazards were on too and no frame changed: the box did not send them. Both bits together as hazards is a **guess**
+  not blinking, repeated about every 2 s, `00` otherwise. This box does not send the hazards: on in two runs, `D1` stayed `00 00` in all 37
+  frames of the second one and `24` stayed `01 02` in all 15, no new frame. StradaOS would take both bits together for hazards, a **guess**
   Before this, 04 was taken for the high beams. That was wrong: the high beams are unknown, and StradaOS no longer draws them
 - `24` d1 went from 02 to 03 when the car went into reverse, which supports 01 = reverse
 - `20` steering wheel buttons, `D0`, `D1`, `14`, `FF` not fully understood

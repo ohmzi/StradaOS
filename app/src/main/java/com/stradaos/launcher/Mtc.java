@@ -90,7 +90,7 @@ final class Mtc extends BroadcastReceiver {
         /** Puertas abiertas: 1 conductor, 2 pasajero, 4 atrás izquierda, 8 atrás derecha, 16 cajuela, 32 capó. */
         /** Asientos con calefacción, 0 a 3. La caja tipo 21 no lo manda, comprobado en el carro: siempre 0, y con 0 el icono no se ve. */
         int seatL, seatR;
-        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. Tampoco ha aparecido en lo grabado: el carro no lo mandó en 35 minutos (siempre 0). */
+        /** Direccionales: 1 izquierda, 2 derecha, 3 las dos. */
         int turn;
         int doors;
         boolean reverse;
