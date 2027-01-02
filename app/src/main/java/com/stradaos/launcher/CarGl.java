@@ -8,6 +8,7 @@ import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
+import android.opengl.GLES30;
 import android.opengl.GLUtils;
 import android.opengl.Matrix;
 import android.os.Handler;
@@ -27,7 +28,7 @@ import java.util.Map;
  */
 final class CarGl {
     /** Lo que se dibuja en un cuadro. still: ya no se mueve, así que va al tamaño completo. */
-    static final class Pose { float yaw, pitch, len, cx, cy, light, tl, tr, night, dim = 1, sweep; boolean still; long at, ui; final float[] open = new float[6]; float[] color; }
+    static final class Pose { float yaw, pitch, len, cx, cy, light, tl, tr, night, dim = 1, sweep; boolean still, again; long at, ui; final float[] open = new float[6]; float[] color; }
 
     /** Donde se dibuja una vista. Salvo ready y slow, solo lo toca el hilo de dibujo. */
     static final class Window {
@@ -102,12 +103,11 @@ final class CarGl {
             EGLDisplay d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
             int[] v = new int[2], n = new int[1];
             EGL14.eglInitialize(d, v, 0, v, 1);
+            dpy = d; three = three();
             EGLConfig[] cf = new EGLConfig[1];
-            for (int ms = 4; ms >= 0 && n[0] == 0; ms -= 4)
-                EGL14.eglChooseConfig(d, new int[]{EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
-                    EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_SAMPLE_BUFFERS, ms > 0 ? 1 : 0, EGL14.EGL_SAMPLES, ms, EGL14.EGL_NONE}, 0, cf, 0, 1, n, 0);
-            if (cf[0] == null) throw new RuntimeException("sin configuración EGL");
-            dpy = d; config = cf[0];
+            for (int ms = three ? 0 : 4; ms >= 0 && n[0] == 0; ms -= 4) EGL14.eglChooseConfig(d, config(ms, EGL14.EGL_WINDOW_BIT), 0, cf, 0, 1, n, 0);
+            if (cf[0] == null) { dpy = EGL14.EGL_NO_DISPLAY; throw new RuntimeException("sin configuración EGL"); }
+            config = cf[0];
             ctx = EGL14.eglCreateContext(dpy, config, EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
         }
         size(w, 1);
@@ -120,8 +120,8 @@ final class CarGl {
         float full = w.viewW * w.fine * w.viewH * w.fine / 1e6f;
         if (first) {                                                 // unos cuadros sin mostrarlos: los primeros siempre tardan más, y se ve qué tamaño aguanta
             Pose p = new Pose(); p.yaw = 60; p.pitch = 30; p.len = w.canvasW * 0.62f; p.cx = w.canvasW / 2; p.cy = w.canvasH / 2; p.light = 1; p.color = new float[]{0.3f, 0.3f, 0.3f}; p.open[0] = 1;
-            int[] s = actual(w); draw(w, p, s[0], s[1]); GLES20.glFinish();
-            long b = SystemClock.uptimeMillis(); for (int i = 0; i < 2; i++) draw(w, p, s[0], s[1]); GLES20.glFinish();
+            int[] s = three ? dots(w, SIZES[SIZES.length - 1]) : actual(w); paint(w, p, s[0], s[1]); GLES20.glFinish();
+            long b = SystemClock.uptimeMillis(); for (int i = 0; i < 2; i++) paint(w, p, s[0], s[1]); GLES20.glFinish();
             cost = (SystemClock.uptimeMillis() - b) / 2f / Math.max(0.01f, s[0] * s[1] / 1e6f);
         }
         while (w.level < SIZES.length - 1 && cost * full * SIZES[w.level] * SIZES[w.level] > GOOD * 0.8f) w.level++;
@@ -129,8 +129,88 @@ final class CarGl {
         size(w, SIZES[w.level]);                                     // se entrega uno vacío (la vista aún no se ve): el lienzo de la prueba es el completo y el primer cuadro saldría lentísimo
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT); EGL14.eglSwapBuffers(dpy, w.win);
         if (first && android.util.Log.isLoggable("StradaCar3D", android.util.Log.DEBUG)) detail(w);
+        if (three) { int[] d = dots(w, SIZES[w.level]); spot(d[0], d[1]); }      // que no falte al empezar a moverse
         w.ready = true;
-        android.util.Log.i("StradaCar3D", "listo: leer " + (t1 - t0) + " ms, preparar " + (t2 - t1) + " ms, " + Math.round(cost) + " ms por millón de puntos, tamaño " + SIZES[w.level]);
+        android.util.Log.i("StradaCar3D", "listo: leer " + (t1 - t0) + " ms, preparar " + (t2 - t1) + " ms, " + Math.round(cost) + " ms por millón de puntos, tamaño " + SIZES[w.level] + (three ? ", ES 3" : ", ES 2"));
+    }
+
+    private static int[] config(int ms, int surface) {
+        return new int[]{EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, surface, EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_SAMPLE_BUFFERS, ms > 0 ? 1 : 0, EGL14.EGL_SAMPLES, ms, EGL14.EGL_NONE};
+    }
+
+    // ── el lienzo de la pantalla siempre del mismo tamaño ──
+    // Cambiarle el tamaño al empezar y al terminar de moverse obliga a pedir memoria nueva, y eso se ve como un tirón de 100 a 200 ms.
+    // Con OpenGL ES 3 el carro se pinta aparte, en el tamaño que toque, y de ahí se pasa a la pantalla. Con ES 2, como antes.
+    private boolean three;
+    private int blit;
+    private final ArrayList<int[]> spots = new ArrayList<int[]>();   // ancho, alto, lienzo con bordes suaves, color, fondo, lienzo ya alisado, su dibujo
+
+    /** ¿La tarjeta da OpenGL ES 3 al pedir 2, como casi todas? */
+    private boolean three() {
+        if (android.os.Build.VERSION.SDK_INT < 18) return false;
+        EGLConfig[] cf = new EGLConfig[1]; int[] n = new int[1]; boolean r = false;
+        EGL14.eglChooseConfig(dpy, config(0, EGL14.EGL_PBUFFER_BIT), 0, cf, 0, 1, n, 0);
+        if (n[0] == 0 || cf[0] == null) return false;
+        EGLContext c = EGL14.eglCreateContext(dpy, cf[0], EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface s = EGL14.eglCreatePbufferSurface(dpy, cf[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
+        if (EGL14.eglMakeCurrent(dpy, s, s, c)) { String v = GLES20.glGetString(GLES20.GL_VERSION); r = v != null && v.startsWith("OpenGL ES 3"); }
+        EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); current = EGL14.EGL_NO_SURFACE;
+        EGL14.eglDestroySurface(dpy, s); EGL14.eglDestroyContext(dpy, c);
+        return r;
+    }
+
+    private int[] spot(int w, int h) {
+        for (int[] s : spots) if (s[0] == w && s[1] == h) return s;
+        while (spots.size() > 3) drop(spots.get(0));
+        int[] s = {w, h, 0, 0, 0, 0, 0}, max = new int[1];
+        GLES20.glGetIntegerv(GLES30.GL_MAX_SAMPLES, max, 0); int soft = Math.min(4, max[0]);
+        GLES20.glGenFramebuffers(1, s, 2); GLES20.glGenRenderbuffers(2, s, 3); GLES20.glGenFramebuffers(1, s, 5); GLES20.glGenTextures(1, s, 6);
+        GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, s[3]); GLES30.glRenderbufferStorageMultisample(GLES20.GL_RENDERBUFFER, soft, GLES30.GL_RGBA8, w, h);
+        GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, s[4]); GLES30.glRenderbufferStorageMultisample(GLES20.GL_RENDERBUFFER, soft, GLES30.GL_DEPTH_COMPONENT24, w, h);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, s[2]);
+        GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_RENDERBUFFER, s[3]); GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT, GLES20.GL_RENDERBUFFER, s[4]);
+        int bad = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE3); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, s[6]); GLES30.glTexStorage2D(GLES20.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, w, h);
+        for (int k : new int[]{GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER}) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_LINEAR);
+        for (int k : new int[]{GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T}) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, s[5]); GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, s[6], 0);
+        spots.add(s);
+        if (bad != GLES20.GL_FRAMEBUFFER_COMPLETE || GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) { drop(s); throw new RuntimeException("lienzo " + bad); }
+        return s;
+    }
+    private void drop(int[] s) {
+        spots.remove(s); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        GLES20.glDeleteFramebuffers(1, s, 2); GLES20.glDeleteRenderbuffers(2, s, 3); GLES20.glDeleteFramebuffers(1, s, 5); GLES20.glDeleteTextures(1, s, 6);
+    }
+
+    private static final int[] DEPTH = {GLES20.GL_DEPTH_ATTACHMENT}, COLOR = {GLES20.GL_COLOR_ATTACHMENT0};
+    /** Un cuadro de width × height puntos en el lienzo de la pantalla. */
+    private void paint(Window w, Pose p, int width, int height) {
+        int[] at = actual(w);
+        if (!three) { draw(w, p, width, height); return; }
+        int[] s = spot(width, height);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, s[2]); draw(w, p, width, height);
+        GLES30.glInvalidateFramebuffer(GLES20.GL_FRAMEBUFFER, 1, DEPTH, 0);
+        GLES20.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, s[5]);
+        GLES30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_NEAREST);
+        GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 1, COLOR, 0);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glViewport(0, 0, at[0], at[1]);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        if (blit == 0) blit = sheet();
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE3); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, s[6]);
+        GLES20.glUseProgram(blit); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+    private static int sheet() {
+        int pr = GLES20.glCreateProgram(); int[] n = new int[1];
+        String[] src = {"#version 300 es\nout vec2 at; void main() { at = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0); }",
+            "#version 300 es\nprecision mediump float; in highp vec2 at; uniform sampler2D uIt; out vec4 c; void main() { c = texture(uIt, at); }"};
+        for (int i = 0; i < 2; i++) { int sh = GLES20.glCreateShader(i == 0 ? GLES20.GL_VERTEX_SHADER : GLES20.GL_FRAGMENT_SHADER); GLES20.glShaderSource(sh, src[i]); GLES20.glCompileShader(sh); GLES20.glAttachShader(pr, sh); GLES20.glDeleteShader(sh); }
+        GLES20.glLinkProgram(pr); GLES20.glGetProgramiv(pr, GLES20.GL_LINK_STATUS, n, 0); if (n[0] == 0) throw new RuntimeException(GLES20.glGetProgramInfoLog(pr));
+        GLES20.glUseProgram(pr); GLES20.glUniform1i(GLES20.glGetUniformLocation(pr, "uIt"), 3);
+        return pr;
     }
 
     private void make(Window w) {
@@ -140,11 +220,14 @@ final class CarGl {
     }
 
     /** TextureView pone por su cuenta el tamaño de la vista; por eso el nuestro se pide en cada cuadro. Vale desde el siguiente. */
-    private static int[] size(Window w, float k) {
-        int[] s = {Math.max(16, Math.round(w.viewW * w.fine * k)), Math.max(16, Math.round(w.viewH * w.fine * k))};
+    private int[] size(Window w, float k) {
+        int[] s = three ? new int[]{Math.max(16, w.viewW), Math.max(16, w.viewH)} : dots(w, k);
         w.at.setDefaultBufferSize(s[0], s[1]);
         return s;
     }
+
+    /** Los puntos del carro: los de la vista, más grandes para tener bordes suaves, por k. */
+    private static int[] dots(Window w, float k) { return new int[]{Math.max(16, Math.round(w.viewW * w.fine * k)), Math.max(16, Math.round(w.viewH * w.fine * k))}; }
 
     /** El tamaño que de verdad tiene este cuadro. Dibujar para otro lo deja grande y cortado. */
     private int[] actual(Window w) {
@@ -159,15 +242,17 @@ final class CarGl {
     private void frame(Window w, Pose p) {
         make(w);
         for (int i = 0; i < 3; i++) {
-            int[] want = size(w, p.still ? 1 : SIZES[w.level]), s = actual(w);
+            float k = p.still ? 1 : SIZES[w.level];
             long a = SystemClock.uptimeMillis();
-            draw(w, p, s[0], s[1]);
+            int[] want = size(w, k), s = actual(w), d = three ? dots(w, k) : s;
+            paint(w, p, d[0], d[1]);
             GLES20.glFinish();                                       // se entrega terminado: si no, el que espera es el resto de la pantalla
             float ms = SystemClock.uptimeMillis() - a;
             if (p.still && s[0] == want[0] && s[1] == want[1]) size(w, SIZES[w.level]);      // el próximo ya será de los de moverse
             if (!EGL14.eglSwapBuffers(dpy, w.win)) throw new RuntimeException("eglSwapBuffers " + EGL14.eglGetError());
             if (!p.still) { pace(w, ms); note(w, p, a, ms); return; }
             done(w);
+            if (three && w.level > 0 && !p.again) drop(spot(d[0], d[1]));        // el completo ocupa 40 MB y se usa una vez
             if (s[0] == want[0] && s[1] == want[1]) {                // quieto y completo: de paso se ve si aguantaría moverse más grande
                 if (w.level > 0 && ms * SIZES[w.level - 1] * SIZES[w.level - 1] < GOOD * 0.7f) { w.level--; w.pace = 0; }
                 return;
@@ -204,7 +289,7 @@ final class CarGl {
     private int only = 15;                                           // los sombreadores que se dibujan; menos solo para medir
     /** Qué parte del carro cuesta: con adb shell setprop log.tag.StradaCar3D DEBUG antes de abrir. */
     private void detail(Window w) {
-        int[] full = actual(w); int W = Math.round(w.viewW * w.fine), H = Math.round(w.viewH * w.fine);
+        int[] full = three ? dots(w, 1) : actual(w); int W = Math.round(w.viewW * w.fine), H = Math.round(w.viewH * w.fine);
         for (int d = 0; d < 3; d++) {                                  // el último, con todos los triángulos
             Pose p = new Pose(); p.yaw = 38; p.pitch = 19; p.len = w.canvasW * 0.68f; p.cx = w.canvasW * 0.54f; p.cy = w.canvasH * 0.52f; p.light = 1; p.color = new float[]{0.335f, 0.345f, 0.362f}; p.open[0] = Math.min(1, d); p.still = d == 2;
             StringBuilder t = new StringBuilder(d == 0 ? "cerrado" : d == 1 ? "puerta abierta" : "puerta abierta, completo");
@@ -217,8 +302,8 @@ final class CarGl {
     }
     private float time(Window w, Pose p, float width, float height) {
         int a = Math.max(8, Math.round(width)), b = Math.max(8, Math.round(height));
-        draw(w, p, a, b); GLES20.glFinish();
-        long t = System.nanoTime(); for (int i = 0; i < 4; i++) { draw(w, p, a, b); GLES20.glFinish(); }
+        paint(w, p, a, b); GLES20.glFinish();
+        long t = System.nanoTime(); for (int i = 0; i < 4; i++) { paint(w, p, a, b); GLES20.glFinish(); }
         return Math.round((System.nanoTime() - t) / 4e5f) / 10f;
     }
 
