@@ -196,7 +196,6 @@ final class Mtc extends BroadcastReceiver {
         private static final String SERVICE = "android.microntek.canbus.aidl.CanBusServiceInf", CALLBACK = "android.microntek.canbus.aidl.ICanBusAidlCallBack";
         private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         private android.os.IBinder box;
-        private boolean bound;
         private volatile Callback callback;
         /** Una caja encendida dice algo cada pocos segundos, también parado: tanto silencio es un enlace muerto. */
         private static final long SILENT = 15000, FIRST = 8000;
@@ -230,9 +229,11 @@ final class Mtc extends BroadcastReceiver {
                 unbind();
                 bind();
             }
+            // callado, ninguna puerta ni la reversa se queda abierta en la pantalla: la alerta sonaría todo el viaje. Al volver, la caja las repite cada 5 s
+            if (quiet >= SILENT && (car.doors != 0 || car.reverse || !Float.isNaN(car.wheel))) { car.doors = 0; car.reverse = false; car.wheel = Float.NaN; listener.onCarData(); }
             // cada aviso del otro camino es una trama que también debió llegar por este
             boolean lost = known(type) && box != null && others >= 3 && now - Math.max(heardAt, since) >= 20000;
-            if (lost != car.lost) { car.lost = lost; if (lost) { car.doors = 0; car.reverse = false; } listener.onCarData(); }
+            if (lost != car.lost) { car.lost = lost; listener.onCarData(); }
             h.postDelayed(this, 4000);
         }};
 
@@ -244,7 +245,7 @@ final class Mtc extends BroadcastReceiver {
             openedAt = android.os.SystemClock.elapsedRealtime();
             try {
                 // 0 y no BIND_AUTO_CREATE: se une al servicio si ya está andando; nunca lo arranca
-                bound = ctx.bindService(new Intent("com.microntek.canbusserver").setComponent(new android.content.ComponentName(PKG, PKG + ".CanBusServer")), this, 0);
+                ctx.bindService(new Intent("com.microntek.canbusserver").setComponent(new android.content.ComponentName(PKG, PKG + ".CanBusServer")), this, 0);
             } catch (Throwable e) { Guard.log("Microntek CAN, enlace: " + e); }
         }
 
@@ -253,8 +254,7 @@ final class Mtc extends BroadcastReceiver {
         private void unbind() {
             if (box != null && callback != null) call(3);
             box = null; callback = null;
-            if (bound) try { ctx.unbindService(this); } catch (Throwable ignored) { }
-            bound = false;
+            try { ctx.unbindService(this); } catch (Throwable ignored) { }      // también si no había servicio: Android guarda el pedido igual
         }
 
         /** La app de fábrica espera cada respuesta: se copia y se vuelve enseguida. */
