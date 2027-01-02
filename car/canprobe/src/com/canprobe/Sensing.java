@@ -31,16 +31,17 @@ final class Sensing {
     static boolean known(String key, int i, int bit) {
         if (!key.startsWith("RAW ") || key.length() < 6) return false;
         String c = key.substring(4, 6);
-        if (c.equals("33")) return key.endsWith(" 0F") && i >= 3;                                       // trip computer
+        if (c.equals("33")) return (key.endsWith(" 0F") || key.endsWith(" 12")) && i >= 3;              // trip computer; 12 comes when the car or the stereo turns on
         if (c.equals("21") || c.equals("24") || c.equals("29") || c.equals("20")) return i >= 3;      // climate, doors and lights, steering angle, wheel buttons
         if (c.equals("D0")) return i == 3;
         if (c.equals("D1")) return i == 4 && (0x84 >> bit & 1) != 0;
-        if (c.equals("FF")) return (i == 4 || i == 6) && bit == 0;
+        if (c.equals("FF")) return (i == 4 || i == 5 || i == 6) && bit == 0 || i == 3 && bit == 1;
+        if (c.equals("32") || c.equals("14")) return i >= 3;                                            // both change when the car or the stereo turns on
         return false;
     }
 
     static boolean knownKind(String key) {
-        return key.endsWith(" 0F") && key.startsWith("RAW 33") || !key.startsWith("RAW 33") && key.length() >= 6 && " 14 20 21 24 29 30 D0 D1 FF ".contains(" " + key.substring(4, 6) + " ");
+        return (key.endsWith(" 0F") || key.endsWith(" 12")) && key.startsWith("RAW 33") || !key.startsWith("RAW 33") && key.length() >= 6 && " 14 20 21 24 29 30 32 D0 D1 FF ".contains(" " + key.substring(4, 6) + " ");
     }
 
     /** The drive: watches every message, and compares it with the passenger's marks if there are any. */

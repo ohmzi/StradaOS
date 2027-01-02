@@ -9,7 +9,8 @@ import java.util.*;
 
 /**
  * Sends the recorded frames as com.microntek.sync broadcasts, with the original timing.
- * Extras: speed (int, 1 = real time), from (HH:MM:SS, where to start), loop (boolean), frame ("33 0F ..." = send one and stop), stop.
+ * Extras: speed (int, 1 = real time), from (HH:MM:SS, where to start), loop (boolean), frame ("33 0F ..." = send one and stop), stop,
+ * forget (drop every listener and go on, like the real service did after the stereo went off and on).
  */
 public class Player extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -95,6 +96,7 @@ public class Player extends Service {
     @Override public int onStartCommand(Intent i, int f, int id) {
         if (i != null && i.hasExtra("lat")) { lat = Double.parseDouble(i.getStringExtra("lat")); lon = Double.parseDouble(i.getStringExtra("lon")); }
         if (i == null) return START_NOT_STICKY;
+        if (i.hasExtra("forget")) { android.microntek.canbus.CanBusServer.forget(); return START_NOT_STICKY; }
         h.removeCallbacks(step);
         if (i.hasExtra("frame")) { send("FRAME", i.getStringExtra("frame")); return START_NOT_STICKY; }
         if (i.getBooleanExtra("stop", false)) { stopSelf(); return START_NOT_STICKY; }

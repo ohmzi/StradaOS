@@ -12,6 +12,10 @@ public class GuideTest {
         g.begin(); g.phase(true); g.frame(K, f(0x2E, 0x24, 2, 0, 6, 1)); g.phase(false); g.end(); is("nothing", g.result(1).equals(""));
         // a box that only talks when something changes, and a kind of frame never seen before
         g.begin(); g.phase(true); g.frame("RAW 21 climate", f(0x2E, 0x21, 1, 3, 9)); g.frame("RAW 21 climate", f(0x2E, 0x21, 1, 2, 9)); g.phase(false); g.end(); r = g.result(1); is("new kind: " + r, r.contains("RAW 21 climate  first message ever: 2E 21 01 03 09") && r.contains("RAW 21 climate  byte 3 bit 0")); g.begin(); g.phase(true); g.phase(false); g.end(); is("said once", g.result(1).equals(""));
+        // does a step count?  direct, messages, during, gap, broadcasts, found
+        is("link, quiet step", Guide.counts(true, 500, 9, false, 80, false)); is("link, gap", !Guide.counts(true, 500, 9, true, 80, true)); is("link lost", !Guide.counts(false, 500, 0, true, 80, false));
+        is("link up, never a message", !Guide.counts(true, 0, 0, true, 80, false)); is("but a broadcast answered", Guide.counts(true, 0, 0, true, 80, true));
+        is("no link here", Guide.counts(false, 0, 0, true, 80, true) && Guide.counts(false, 0, 0, true, 80, false)); is("nothing at all", !Guide.counts(false, 0, 0, true, 0, false));
         is("steps", Guide.steps().size() == 15 && Guide.steps().get(4).phases.length == 4);
         System.out.println("Guide OK");
     }

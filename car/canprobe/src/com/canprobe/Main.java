@@ -134,7 +134,8 @@ public class Main extends Activity {
     private void drawBattery() {
         boolean raw = app.linked(), moving = app.moving(), on = app.battOn;
         double g = app.byBars.guess();
-        bSmall.setText("HYBRID BATTERY. NOT TESTED IN THE CAR YET.\nCAN box: " + (raw ? "connected, " + app.total + " messages" : app.raw == null ? "-" : app.raw.state) + (on ? "\nRecording by itself, " + (android.os.SystemClock.elapsedRealtime() - app.driveAt) / 60000 + " min, marks: " + app.byBars.count() : ""));
+        bSmall.setText("HYBRID BATTERY. Tried in one car with CAN type 21: not found.\n" + app.link() + (on ? "\nRecording by itself, " + (android.os.SystemClock.elapsedRealtime() - app.driveAt) / 60000 + " min, marks: " + app.byBars.count() : ""));
+        bSmall.setTextColor(app.mute() ? ORANGE : 0xFFB4BDCB);
         boolean has = !Double.isNaN(g);
         bBig.setText(has ? "GUESS: " + Math.max(0, Math.round(g)) + " bars" : on ? "Searching" : "Battery level"); bBig.setTextColor(has ? GREEN : Color.WHITE);
         bSay.setText(on ? "Stay parked, A/C on.\n1. Open each of the stereo's own car pages for 30 seconds, then come back\n2. When the battery bars on the dash change, set the number and tap it. 8 marks or more, going up and down"
@@ -198,7 +199,7 @@ public class Main extends Activity {
         other = big(top, "", 1, 0xFF333A46, new Runnable() { public void run() { app.sensing(!app.sensing); } });
         side.addView(top);
         LinearLayout second = new LinearLayout(this);
-        hybrid = big(second, "Hybrid battery (not tested yet)", 1, 0xFF333A46, new Runnable() { public void run() { show(2); } });
+        hybrid = big(second, "Hybrid battery", 1, 0xFF333A46, new Runnable() { public void run() { show(2); } });
         side.addView(second);
         list = text(15);
         ScrollView sv = new ScrollView(this);
@@ -225,7 +226,8 @@ public class Main extends Activity {
     private void drawGuide() {
         int n = app.steps.size(), k = app.step;
         boolean raw = app.raw != null && "listening".equals(app.raw.state);
-        String link = raw ? "CAN box: connected, " + app.total + " messages" : "CAN box: " + (app.raw == null ? "-" : app.raw.state);
+        String link = app.link();
+        small.setTextColor(app.mute() ? ORANGE : 0xFFB4BDCB);
         boolean rec = app.recording;
         if (openAt > 0 && android.os.SystemClock.elapsedRealtime() - openAt > 60000) openAt = 0;       // locks itself again
         row.setVisibility(rec ? View.GONE : View.VISIBLE);
@@ -243,7 +245,7 @@ public class Main extends Activity {
             if (app.phase < 0) {
                 small.setText((app.sensing ? "NOT TESTED YET. Only useful once the camera is repaired and the dash shows no warning.\n" : "") + link + (app.sensing && app.moving() ? "   The car is moving: park first" : "") + "\nStep " + (k + 1) + " of " + n + (s.extra ? "  (extra: helps, but you can stop here)" : "") + (app.saved.length() > 0 ? "\nSaved so far: " + app.saved : ""));
                 big.setText(s.name + "\n"); SpannableStringBuilder b = new SpannableStringBuilder(s.name + "\n");
-                int at = b.length(); b.append(s.prepare + ". Then tap START."); b.setSpan(new android.text.style.RelativeSizeSpan(0.45f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
+                int at = b.length(); b.append(s.result.equals(App.NO_DATA) ? "No data came from the CAN box, so this step does not count. Wait until the top line is no longer orange, then tap START again." : s.prepare + ". Then tap START."); b.setSpan(new android.text.style.RelativeSizeSpan(0.45f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
                 big.setText(b); big.setTextColor(Color.WHITE); bar2.setProgress(0);
             } else {
                 Guide.Phase p = s.phases[Math.min(app.phase, s.phases.length - 1)];
@@ -256,9 +258,9 @@ public class Main extends Activity {
         SpannableStringBuilder b = new SpannableStringBuilder();
         for (int i = 0; i < n; i++) {
             Guide.Step s = app.steps.get(i);
-            boolean none = s.result.startsWith("nothing");
-            add(b, (i == k ? "> " : "   ") + s.name + (s.result.length() == 0 ? "" : none ? ": nothing changed" : i == 0 ? ": done" : ": FOUND") + "\n", i == k ? Color.WHITE : s.result.length() == 0 ? GREY : none ? ORANGE : GREEN);
-            if (s.result.length() > 0 && !none && i > 0) add(b, "      " + s.result.replace("\n", "\n      ") + "\n", GREY);
+            boolean none = s.result.startsWith("nothing"), lost = s.result.equals(App.NO_DATA);
+            add(b, (i == k ? "> " : "   ") + s.name + (s.result.length() == 0 ? "" : lost ? ": no data" : none ? ": nothing changed" : i == 0 ? ": done" : ": FOUND") + "\n", i == k ? Color.WHITE : s.result.length() == 0 ? GREY : none || lost ? ORANGE : GREEN);
+            if (s.result.length() > 0 && !none && !lost && i > 0) add(b, "      " + s.result.replace("\n", "\n      ") + "\n", GREY);
         }
         list.setText(b);
     }
@@ -273,6 +275,7 @@ public class Main extends Activity {
                 : "In Downloads:\n" + app.saved + "\nSend that file, whatever it says.";
             if (!raw) t = "The CAN box is not connected, so there is nothing to record.";
             else if (app.moving()) t = "The car is moving. Park first.";
+            else if (app.mute()) t = "No data comes from the CAN box. Wait until it says connected.";
             startB.setVisibility(raw && !app.moving() ? View.VISIBLE : View.INVISIBLE);
             bar2.setProgress(0);
         } else {
@@ -291,7 +294,7 @@ public class Main extends Activity {
         int at = b.length(); b.append(t); b.setSpan(new android.text.style.RelativeSizeSpan(0.42f), at, b.length(), 0); b.setSpan(new ForegroundColorSpan(0xFFB4BDCB), at, b.length(), 0);
         big.setText(b); big.setTextColor(rec ? GREEN : Color.WHITE);
         SpannableStringBuilder l = new SpannableStringBuilder();
-        for (Guide.Step x : app.steps) add(l, "   " + x.name + (x.result.length() == 0 ? "" : x.result.startsWith("nothing") ? ": nothing changed" : x == app.steps.get(0) ? ": done" : ": FOUND") + "\n", GREY);
+        for (Guide.Step x : app.steps) add(l, "   " + x.name + (x.result.length() == 0 ? "" : x.result.equals(App.NO_DATA) ? ": no data" : x.result.startsWith("nothing") ? ": nothing changed" : x == app.steps.get(0) ? ": done" : ": FOUND") + "\n", GREY);
         add(l, "> The drive\n", Color.WHITE);
         if (app.watch != null) {
             String n = app.watch.news(), k = app.watch.links(now);
@@ -329,7 +332,7 @@ public class Main extends Activity {
         if (guided.getVisibility() == View.VISIBLE) { drawGuide(); return; }
         SpannableStringBuilder b = new SpannableStringBuilder();
         synchronized (app) {
-            head.setText("Raw link: " + (app.raw == null ? "-" : app.raw.state) + "   Speed: " + (app.kmh < 0 ? "-" : Math.round(app.kmh / 1.609344f) + " mph")
+            head.setText(app.link() + "   Speed: " + (app.kmh < 0 ? "-" : Math.round(app.kmh / 1.609344f) + " mph")
                 + "   Tap what the dash power flow shows\nMessages: " + app.total + "   Frame types: " + app.rows.size()
                 + "   Orange = byte that has changed\nLog: " + app.file);
             if (app.rows.isEmpty()) add(b, "No CAN frames yet. Engine on, then open a door or press the A/C buttons.\n\n", ORANGE);

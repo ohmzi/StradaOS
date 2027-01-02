@@ -106,6 +106,26 @@ public class App extends Application {
     }
 
     Raw raw;
+
+    /** What the screen says about the box. */
+    String link() {
+        if (raw == null) return "CAN box: -";
+        if (raw.alive()) return "CAN box: connected, " + raw.count + " messages";
+        if (indirect()) return "CAN box: no direct link here. Using the stereo's broadcasts, " + broadcasts + " so far";
+        if (!linked() && raw.tries == 0) return "CAN box: " + raw.state;
+        if (raw.silence() * 1000 < Raw.SILENT) return "CAN box: connected, waiting for messages";
+        return "CAN box: NO DATA for " + raw.silence() + " s. Connecting again, try " + raw.tries + (raw.tries >= 3 ? ". Restart the stereo if it stays like this" : "");
+    }
+
+    /** The box went quiet: nothing that is pressed now would be seen. */
+    boolean mute() { return raw == null || !raw.alive() && !indirect() && raw.silence() * 1000 >= Raw.SILENT; }
+
+    /** Frames that came as broadcasts: fewer kinds than the direct link gives, but every Microntek / HCT unit may send them. */
+    private volatile long broadcasts;
+
+    /** This stereo never gave the direct link, and does send broadcasts. */
+    boolean indirect() { return raw != null && raw.count == 0 && !linked() && broadcasts > 0; }
+
     /** GPS speed in km/h, or -1. */
     volatile float kmh = -1;
     private volatile long kmhAt;
@@ -181,6 +201,8 @@ public class App extends Application {
     private int other_;                // the step where the other one was left
     int step, phase = -1;              // phase: -1 waiting for Start
     long phaseAt, phaseMs;
+    private long stepFrom;             // box messages before this step
+    private int stepDrops;             // and silences
     String saved = "";
     private android.media.ToneGenerator tone;
     private final Handler ui = new Handler(android.os.Looper.getMainLooper());
@@ -192,12 +214,15 @@ public class App extends Application {
         } catch (Throwable e) { log("no sound: " + e); }
     }
 
+    static final String NO_DATA = "NO DATA";
+
     void start() {
         if (step >= steps.size() || phase >= 0 || sensing && moving()) return;
         Guide.Step s = steps.get(step);
         log("STEP ===== " + (sensing ? "Sensing: " : "") + s.name + " =====");
         guide.begin();
         guide.quiet(step == 0);
+        stepFrom = raw == null ? 0 : raw.count; stepDrops = raw == null ? 0 : raw.drops;
         phase = -1;
         nextPhase.run();
     }
@@ -218,6 +243,13 @@ public class App extends Application {
         int want = 0;
         for (Guide.Phase p : s.phases) if (p.on) want++;
         String r = step == 0 ? "" : guide.result(want);
+        long n = raw == null ? 0 : raw.count;
+        if (!Guide.counts(linked(), n, n - stepFrom, raw != null && raw.drops != stepDrops || mute(), broadcasts, r.length() > 0)) {       // not an answer: stay on this step
+            s.result = NO_DATA;
+            log("RESULT " + s.name + " | " + NO_DATA + " from the CAN box, the step does not count");
+            phase = -1;
+            return;
+        }
         s.result = step == 0 ? "done" : r.length() == 0 ? "nothing changed" : r;
         log("RESULT " + s.name + " | " + s.result.replace("\n", " ; "));
         phase = -1;
@@ -406,6 +438,7 @@ public class App extends Application {
                     String key = Frames.key(a, k, b);
                     Frames.Row r = rows.get(key);
                     if (r == null) rows.put(key, r = new Frames.Row(key));
+                    broadcasts++;
                     guide.frame(key, b);
                     if (r.add(b, now)) {
                         String g = Frames.guess(b);
